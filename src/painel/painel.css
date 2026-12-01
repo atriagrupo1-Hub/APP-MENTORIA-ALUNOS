@@ -7008,3 +7008,5 @@ html[data-tema="claro"] .eqn-passo-l { background: #ddd7cb; }
 .eqn-cards button { min-height: 46px; padding: 6px 12px; gap: 10px; font-size: 14px; }
 .eqn-cards button i { width: 26px; height: 26px; font-size: 12px; }
 .eqn-cards button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eqn-acx-ctl { display: flex; flex-direction: column; gap: 14px; }
+.eqn-acx-ctl[hidden] { display: none; }

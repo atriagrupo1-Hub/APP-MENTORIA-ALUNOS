@@ -14,7 +14,7 @@
 import "./painel.css";
 import * as seg from "./seguranca";
 import { vigiarVersao, fimDaCarga } from "./versao";
-import { criarColaboradores, AREAS_GRUPOS, FUNCOES, TIPOS as TIPOS_ACESSO } from "./colaboradores";
+import { criarColaboradores, AREAS_GRUPOS, FUNCOES, TIPOS as TIPOS_ACESSO, type Colab as ColabInfo } from "./colaboradores";
 import { supabase } from "@/data/supabase";
 import { enderecoDaMentoria } from "@/enderecos";
 import * as api from "@/data/api";
@@ -877,6 +877,7 @@ export function montar(app: HTMLElement) {
 
   /* ---------- avisos ---------- */
   let tToast: ReturnType<typeof setTimeout> | undefined;
+  let colabEd: ColabInfo | null = null;
   const CX = criarColaboradores({
     h, toast: (t) => toast(t), render: () => render(), chamar: (n, c) => chamarFuncao(n, c),
     rpc: async (n, a) => { const r = await supabase.rpc(n, a); if (r.error) throw new Error(motivo(r.error)); return r.data; },
@@ -884,6 +885,7 @@ export function montar(app: HTMLElement) {
     salvarMensagens: async (m) => { const r = await supabase.from("configuracoes").select("id").limit(1).maybeSingle(); if (!r.data) throw new Error("Configurações não encontradas."); falhou(await supabase.from("configuracoes").update({ mensagens_convite: m }).eq("id", r.data.id).select("id").single()); },
     produtos: () => S.cursos.map((c) => ({ id: c.id, nome: c.nome })),
     novoMembro: () => { fotoNova = null; ui.modal = { tipo: "equipe-nova" }; render(); },
+    editarMembro: (c) => { fotoNova = null; colabEd = c; ui.modal = { tipo: "colab-editar", id: c.id }; render(); },
   });
   function toast(msg: string) {
     toastEl.textContent = msg; toastEl.hidden = false;
@@ -7707,8 +7709,11 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         ${ant.length ? `<p class="rotulo" style="margin:18px 0 2px">Contatos anteriores</p>${ant.slice(0, 4).map((c) => `<div class="mini"><span class="nome"><b class="leve">${h(c.resultado)}${c.obs ? " — " + h(c.obs) : ""}</b><span>${h(c.quem)} · ${dataHora(c.quando)}</span></span></div>`).join("")}` : ""}
         <div class="rodape-modal"><button class="botao">Salvar contato</button><button type="button" class="botao-neutro grande" data-a="fechar">Cancelar</button></div>
       </form>`;
-    } else if (m.tipo === "equipe-editar" || m.tipo === "equipe-nova") {
-      const nova = m.tipo === "equipe-nova", e = nova ? null : pessoa(m.id);
+    } else if (m.tipo === "equipe-editar" || m.tipo === "equipe-nova" || m.tipo === "colab-editar") {
+      const nova = m.tipo === "equipe-nova", ed = m.tipo === "colab-editar", v2 = nova || ed, e = nova ? null : (S.equipe.find((x) => x.id === m.id) || null);
+      const ce = ed ? colabEd : null, nomeAt = ce ? ce.nome : e?.nome ?? "", travado = !!ce && (ce.dono || ce.eu);
+      const tipoAt = ce?.acesso || "personalizado", fnAt = ce?.funcao || "", fnOutro = !!fnAt && !FUNCOES.includes(fnAt), prodTodosAt = !ce || !ce.produtos;
+      const nivelAt = (k: string) => tipoAt === "admin" ? "editar" : tipoAt === "leitura" ? "ver" : tipoAt === "conteudo" ? (k === "cursos" || k === "layout" ? "editar" : "") : ce ? (ce.areas?.[k] || "") : (k === "inicio" || k === "engajamento" ? "ver" : "");
       const papeis: Papel[] = souPrincipal() ? ["Suporte", "Administrador", "Dono"] : eu?.papel === "Dono" ? ["Suporte", "Administrador"] : ["Suporte"];
       const semNome = !nova && !euPode("nome"), semCodigo = !nova && !euPode("codigo");
       const pd = e && e.papel === "Dono" ? e.pode : { adicionar: false, remover: false, codigo: false, nome: false };
@@ -7745,17 +7750,18 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       const cardPapel = (pp: Papel, nomeP: string) => `<section class="eqn-card" data-papel="${pp}">
           <div class="eqn-ccab"><span class="eqn-cic">${ICP[pp]}</span><div><h3>${nomeP}</h3><p>As opções desta função vão ser escolhidas em breve.</p></div></div>
         </section>`;
-      const fotoAtual = e ? S.fotos[e.id] : "";
-      const pc = e ? PERFIL_COM.get(e.id) : undefined, fotoCom = pc?.foto || "", ct = e ? CONTATO_EQ.get(e.id) : undefined;
+      const eid = nova ? "" : m.id;
+      const fotoAtual = eid ? S.fotos[eid] || "" : "";
+      const pc = eid ? PERFIL_COM.get(eid) : undefined, fotoCom = pc?.foto || "", ct = eid ? CONTATO_EQ.get(eid) : undefined;
       const ajuda = (t: string) => `<span class="eqn-aj" tabindex="0" data-dica="${h(t)}" aria-label="${h(t)}">?</span>`;
       const IC_PF_OLHO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
       const SUG_COM = ["Instrutor", "Cardeal", "Missionário", "Teólogo", "Bispo", "Pastor", "Mentor", "Professor", "Doutor", "Especialista"];
       // Membro novo (0144): só os dois perfis. O acesso ao painel é escolhido em Colaboradores (Acesso → editar).
-      const abasEq: [string, string][] = nova ? [["perfil", "Perfil profissional"], ["coment", "Perfil para comentários"], ["acx", "Acesso"]] : [["perfil", "Perfil"], ["acesso", "Acesso ao painel"], ["coment", "Perfil dos comentários"]];
+      const abasEq: [string, string][] = v2 ? [["perfil", "Perfil profissional"], ["coment", "Perfil para comentários"], ["acx", "Acesso"]] : [["perfil", "Perfil"], ["acesso", "Acesso ao painel"], ["coment", "Perfil dos comentários"]];
       corpo = `
-      <form data-f="${nova ? "equipe-add" : "equipe-editar"}" ${e ? `data-id="${e.id}"` : ""} class="eq-form eqn${comPapel ? "" : " eqn-fixo"}" data-papel-fixo="${papelAtual}" novalidate>
-        ${cabModal(nova ? ICONE_MENU.alunas : IC_EQ.lapis, nova ? "Adicionar membro da equipe" : "Editar " + e!.nome, nova ? "Cadastre um novo membro da sua equipe." : "Atualize as informações do membro da equipe.")}
-        ${nova ? `<div class="eqn-cards" role="tablist">${abasEq.map(([k, t], n) => `<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i><span>${t}</span></button>`).join("")}</div>` : ""}<div class="eqn-passos" role="tablist"${nova ? " hidden" : ""}>${abasEq.map(([k, t], n) => `${n ? `<span class="eqn-passo-l" aria-hidden="true"></span>` : ""}<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i>${t}</button>`).join("")}</div>
+      <form data-f="${nova ? "equipe-add" : ed ? "colab-editar" : "equipe-editar"}" ${eid ? `data-id="${eid}"` : ""} class="eq-form eqn${comPapel ? "" : " eqn-fixo"}" data-papel-fixo="${papelAtual}" novalidate>
+        ${cabModal(nova ? ICONE_MENU.alunas : IC_EQ.lapis, nova ? "Adicionar membro da equipe" : "Editar " + nomeAt, nova ? "Cadastre um novo membro da sua equipe." : "Edite cada etapa e clique em Salvar.")}
+        ${v2 ? `<div class="eqn-cards" role="tablist">${abasEq.map(([k, t], n) => `<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i><span>${t}</span></button>`).join("")}</div>` : ""}<div class="eqn-passos" role="tablist"${nova ? " hidden" : ""}>${abasEq.map(([k, t], n) => `${n ? `<span class="eqn-passo-l" aria-hidden="true"></span>` : ""}<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i>${t}</button>`).join("")}</div>
         <div class="eqn-pn eqn-perfil" data-eqn-p="perfil">
           <div class="eqn-pf-foto"><span class="eqn-pf-rot">Foto do perfil <i class="eqn-opc">(opcional)</i></span>
             <button type="button" class="eqn-circ eqn-circ2" id="eqnFoto" data-a="eqn-foto" aria-label="Adicionar ou alterar foto">${fotoAtual ? `<img src="${fotoAtual}" alt="" />` : IC_EQ.pessoa}</button>
@@ -7764,18 +7770,18 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
             <small class="eqn-pf-mov"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>Dá para dar zoom, mover e centralizar.</small></div>
           <div class="eqn-pf-dir">
           <div class="eqn-pf-campos">
-            <label class="eq-campo"><span>Nome <b class="eqn-obr">*</b></span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="pnome" data-eqn-nome value="${h((e?.nome ?? "").trim().split(/\s+/)[0] || "")}" placeholder="Ex.: Joana" autocomplete="off" ${semNome ? "readonly" : ""} /></span></label>
-            <label class="eq-campo"><span>Sobrenome <b class="eqn-obr">*</b></span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="snome" data-eqn-nome value="${h((e?.nome ?? "").trim().split(/\s+/).slice(1).join(" "))}" placeholder="Ex.: Silva" autocomplete="off" ${semNome ? "readonly" : ""} /></span></label>
+            <label class="eq-campo"><span>Nome <b class="eqn-obr">*</b></span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="pnome" data-eqn-nome value="${h(nomeAt.trim().split(/\s+/)[0] || "")}" placeholder="Ex.: Joana" autocomplete="off" ${semNome ? "readonly" : ""} /></span></label>
+            <label class="eq-campo"><span>Sobrenome <b class="eqn-obr">*</b></span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="snome" data-eqn-nome value="${h(nomeAt.trim().split(/\s+/).slice(1).join(" "))}" placeholder="Ex.: Silva" autocomplete="off" ${semNome ? "readonly" : ""} /></span></label>
             <label class="eq-campo"><span>Celular / WhatsApp <b class="eqn-obr">*</b></span><span class="eqn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.6 18.6z"/><path d="M9 8.8c.2-.6.7-.7 1-.6l.6 1.5-.6.8c.5 1 1.3 1.8 2.4 2.4l.8-.6 1.5.6c.1.4 0 .9-.6 1.1-2.7.6-5.7-2.4-5.1-5.2z"/></svg><input class="campo" name="celEq" data-i="celular" type="tel" inputmode="numeric" maxlength="15" value="${h(ct?.cel ? formatarCelular(ct.cel) : "")}" placeholder="(00) 00000-0000" autocomplete="off" /></span></label>
             <label class="eq-campo"><span>E-mail profissional <b class="eqn-obr">*</b></span><span class="eqn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg><input class="campo" name="emailEq" type="email" inputmode="email" data-eqn-nome value="${h(ct?.email || "")}" placeholder="Ex.: joana@aion.com.br" autocomplete="off" /></span></label>
           </div>
           <div class="eqn-pv"><span class="eqn-pv-t">${IC_PF_OLHO}Prévia do perfil</span>
-            <div class="eqn-pv-c"><span class="eqn-circ eqn-pv-f" data-eqn-pvf>${fotoAtual ? `<img src="${fotoAtual}" alt="" />` : IC_EQ.pessoa}</span><span class="eqn-pv-s"></span><div><b data-eqn-pvn>${h(e?.nome || "Nome do membro")}</b><em><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg><span data-eqn-pve>${h(ct?.email || "e-mail profissional")}</span></em></div></div></div>
+            <div class="eqn-pv-c"><span class="eqn-circ eqn-pv-f" data-eqn-pvf>${fotoAtual ? `<img src="${fotoAtual}" alt="" />` : IC_EQ.pessoa}</span><span class="eqn-pv-s"></span><div><b data-eqn-pvn>${h(nomeAt || "Nome do membro")}</b><em><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg><span data-eqn-pve>${h(ct?.email || "e-mail profissional")}</span></em></div></div></div>
           </div>
           <input type="hidden" name="obsEq" value="${h(ct?.obs || "")}" />
-          <input type="hidden" name="nome" value="${h(e?.nome ?? "")}" />
+          <input type="hidden" name="nome" value="${h(nomeAt)}" />
         </div>
-        ${nova ? "" : `
+        ${v2 ? "" : `
         <div class="eqn-pn" data-eqn-p="acesso" hidden>
         <div class="eqn-corpo">
           <div class="eqn-esq">
@@ -7807,20 +7813,23 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
               <div class="eqn-pc-c"><span class="eqn-circ eqn-pc-f" data-eqn-pcf>${(fotoCom || fotoAtual) ? `<img src="${fotoCom || fotoAtual}" alt="" />` : IC_EQ.pessoa}</span><div class="eqn-pc-x"><div class="eqn-pc-h"><b data-eqn-pcn>${h(pc?.nome || "Nome para comentários")}</b><em>Agora</em></div><small>Resposta da equipe</small><i></i><i></i></div></div></div>
           </div>
         </div>
-        ${nova ? `<div class="eqn-pn eqn-acx" data-eqn-p="acx" hidden>
-          <div class="cx-modo" role="group" aria-label="Como convidar"><button type="button" data-a="eqn-modo" data-v="link" aria-pressed="true">Convidar por link</button><button type="button" data-a="eqn-modo" data-v="email" aria-pressed="false">Convidar por e-mail</button><input type="hidden" name="modoEq" value="link" /></div>
+        ${v2 ? `<div class="eqn-pn eqn-acx" data-eqn-p="acx" hidden>
+          ${travado ? `<p class="cx-nota">${ce!.dono ? "O acesso do dono não muda: ele vê e edita tudo." : "O seu próprio acesso não pode ser mudado por você."}</p>` : ""}
+          <div class="eqn-acx-ctl"${travado ? " hidden" : ""}>
+          ${nova ? `<div class="cx-modo" role="group" aria-label="Como convidar"><button type="button" data-a="eqn-modo" data-v="link" aria-pressed="true">Convidar por link</button><button type="button" data-a="eqn-modo" data-v="email" aria-pressed="false">Convidar por e-mail</button><input type="hidden" name="modoEq" value="link" /></div>` : ""}
           <div class="eqn-acx-quem"><span><small>Nome</small><b data-eqn-acx-nome>—</b></span><span><small>E-mail</small><b data-eqn-acx-email>—</b></span></div>
-          <p class="cx-nota" data-eqn-modo-nota>Sem senha aqui: você copia o acesso (nome, e-mail e link) e manda para a pessoa. Ela abre o link, o e-mail já vem reconhecido e ela mesma cria a senha.</p>
-          <label class="eqn-acx-campo"><span class="cx-rot">Função (o que a pessoa faz)</span><select class="campo" name="funcaoEq" data-eqn-funcao><option value="">Escolher função</option>${FUNCOES.map((x) => `<option>${x}</option>`).join("")}<option value="__outro">Outro…</option></select></label>
-          <label class="eqn-acx-campo" data-eqn-outro hidden><span class="cx-rot">Qual função?</span><input class="campo" name="funcaoOutro" maxlength="40" /></label>
+          ${nova ? `<p class="cx-nota" data-eqn-modo-nota>Sem senha aqui: você copia o acesso (nome, e-mail e link) e manda para a pessoa. Ela abre o link, o e-mail já vem reconhecido e ela mesma cria a senha.</p>` : ""}
+          <label class="eqn-acx-campo"><span class="cx-rot">Função (o que a pessoa faz)</span><select class="campo" name="funcaoEq" data-eqn-funcao><option value="">Escolher função</option>${FUNCOES.map((x) => `<option${fnAt === x ? " selected" : ""}>${x}</option>`).join("")}<option value="__outro"${fnOutro ? " selected" : ""}>Outro…</option></select></label>
+          <label class="eqn-acx-campo" data-eqn-outro${fnOutro ? "" : " hidden"}><span class="cx-rot">Qual função?</span><input class="campo" name="funcaoOutro" maxlength="40" value="${h(fnOutro ? fnAt : "")}" /></label>
           <p class="cx-rot">Acesso (o que a pessoa pode ver e editar)</p>
-          <div class="cx-cards">${TIPOS_ACESSO.map(([k, t, dsc]) => `<button type="button" class="cx-card${k === "personalizado" ? " on" : ""}" data-a="eqn-tipo" data-v="${k}" aria-pressed="${k === "personalizado"}"><b>${t}</b><span>${dsc}</span></button>`).join("")}<input type="hidden" name="tipoEq" value="personalizado" /></div>
+          <div class="cx-cards">${TIPOS_ACESSO.map(([k, t, dsc]) => `<button type="button" class="cx-card${k === tipoAt ? " on" : ""}" data-a="eqn-tipo" data-v="${k}" aria-pressed="${k === tipoAt}"><b>${t}</b><span>${dsc}</span></button>`).join("")}<input type="hidden" name="tipoEq" value="${tipoAt}" /></div>
           <div class="cx-areas eqn-areas">${AREAS_GRUPOS.map(([g, itens]) => `<div class="cx-grp"><div class="cx-grp-cab"><span>${g}</span><span class="cx-tudo">Tudo: <button type="button" data-a="eqn-grupo" data-v="${g}|">Sem acesso</button><button type="button" data-a="eqn-grupo" data-v="${g}|ver">Ver</button><button type="button" data-a="eqn-grupo" data-v="${g}|editar">Editar</button></span></div>
-            ${itens.map(([k, t]) => { const ini = k === "inicio" || k === "engajamento" ? "ver" : ""; return `<div class="cx-area"><span>${t}</span><span class="cx-seg eqn-seg" role="radiogroup" aria-label="${t}">${[["", "Sem acesso", "sem"], ["ver", "Ver", "ver"], ["editar", "Editar", "editar"]].map(([v, r, c]) => `<label class="${c}"><input type="radio" name="ar-${k}" value="${v}" data-grupo="${g}" ${v === ini ? "checked" : ""} />${r}</label>`).join("")}</span></div>`; }).join("")}</div>`).join("")}
+            ${itens.map(([k, t]) => { const ini = nivelAt(k); return `<div class="cx-area"><span>${t}</span><span class="cx-seg eqn-seg" role="radiogroup" aria-label="${t}">${[["", "Sem acesso", "sem"], ["ver", "Ver", "ver"], ["editar", "Editar", "editar"]].map(([v, r, c]) => `<label class="${c}"><input type="radio" name="ar-${k}" value="${v}" data-grupo="${g}" ${v === ini ? "checked" : ""}${tipoAt !== "personalizado" ? " disabled" : ""} />${r}</label>`).join("")}</span></div>`; }).join("")}</div>`).join("")}
             <p class="cx-nota">Colaboradores e Histórico de acesso são só do dono. Minha conta e Minha segurança ficam para todos.</p></div>
           <p class="cx-rot">Produtos que a pessoa enxerga</p>
-          <div class="cx-modo"><button type="button" data-a="eqn-prod" data-v="1" aria-pressed="true">Todos os produtos</button><button type="button" data-a="eqn-prod" data-v="0" aria-pressed="false">Escolher produtos</button><input type="hidden" name="prodTodos" value="1" /></div>
-          <div class="cx-prods" data-eqn-prods hidden>${S.cursos.map((c) => `<label><input type="checkbox" name="prodEq" value="${c.id}" /> ${h(c.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>
+          <div class="cx-modo"><button type="button" data-a="eqn-prod" data-v="1" aria-pressed="${prodTodosAt}">Todos os produtos</button><button type="button" data-a="eqn-prod" data-v="0" aria-pressed="${!prodTodosAt}">Escolher produtos</button><input type="hidden" name="prodTodos" value="${prodTodosAt ? "1" : "0"}" /></div>
+          <div class="cx-prods" data-eqn-prods${prodTodosAt ? " hidden" : ""}>${S.cursos.map((c) => `<label><input type="checkbox" name="prodEq" value="${c.id}"${ce?.produtos?.includes(c.id) ? " checked" : ""} /> ${h(c.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>
+          </div>
         </div>` : ""}
         <div class="eq-mbts"><button type="button" class="al-botao" data-a="fechar">Cancelar</button><span style="flex:1"></span><button type="button" class="al-botao eqn-proxb" data-a="eqn-prox">Próximo →</button><button class="al-botao-ouro" data-eqn-salvar ${nova ? "hidden" : ""}>${IC_EQ.mais}${nova ? "Criar e copiar acesso" : "Salvar"}</button></div>
       </form>`;
@@ -10352,6 +10361,30 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         });
         return;
       }
+      case "colab-editar": {
+        const ce = colabEd; if (!ce || ce.id !== id) { toast("Abra de novo o Editar dados."); return; }
+        { const fa = eqnFalta(form); if (fa) { toast(fa.msg); form.querySelector<HTMLElement>(`[data-a="eqn-aba"][data-v="${fa.etapa}"]`)?.click(); return; } }
+        const nome = (v("pnome") + " " + v("snome")).trim(), travado = ce.dono || ce.eu;
+        const tipo = v("tipoEq") || "personalizado", funcao = v("funcaoEq") === "__outro" ? v("funcaoOutro").slice(0, 40) : v("funcaoEq");
+        const areas: Record<string, string> = {};
+        if (tipo === "personalizado") form.querySelectorAll<HTMLInputElement>('.eqn-areas input[type="radio"]:checked').forEach((r) => { if (r.value) areas[r.name.slice(3)] = r.value; });
+        const prods = v("prodTodos") === "1" ? null : [...form.querySelectorAll<HTMLInputElement>('input[name="prodEq"]:checked')].map((x) => x.value);
+        if (!travado && prods && !prods.length) { toast("Escolha pelo menos um produto, ou marque Todos os produtos (etapa Acesso)."); form.querySelector<HTMLElement>('[data-a="eqn-aba"][data-v="acx"]')?.click(); return; }
+        void executar(async () => {
+          if (nome !== ce.nome) await chamarFuncao("colaboradores", { acao: "salvar_nome", id, nome });
+          { const ca = CONTATO_EQ.get(id), cel = v("celEq").replace(/\D/g, ""); if (cel !== (ca?.cel || "") || v("emailEq").toLowerCase() !== (ca?.email || "") || v("obsEq") !== (ca?.obs || "")) { await rpc("salvar_contato_colaborador", { p_id: id, p_celular: cel, p_email: v("emailEq"), p_obs: v("obsEq") }); CONTATO_EQ.set(id, { cel, email: v("emailEq").toLowerCase(), obs: v("obsEq") }); } }
+          { const nc = v("nomeCom"), fc = v("fotoCom"), pa = PERFIL_COM.get(id); if (nc !== (pa?.nome || "") || fc !== (pa?.foto || "")) { await rpc("salvar_perfil_comentario", { p_id: id, p_nome: nc, p_foto: fc || null }); PERFIL_COM.set(id, { nome: nc, foto: fc }); } }
+          if (fotoNova) { const fp = fotoNova; fotoNova = null; await rpc("salvar_foto_aluna", { p_aluna: id, p_foto: fp.foto, p_original: fp.original, p_ajuste: fp.ajuste }); fotosCache[id] = fp.foto; S.fotos[id] = fp.foto; }
+          if (!travado) {
+            if ((funcao || "") !== (ce.funcao || "")) await chamarFuncao("colaboradores", { acao: "salvar_funcao", id, funcao: funcao || null });
+            await chamarFuncao("colaboradores", { acao: "salvar_acesso", id, acesso: tipo, areas, produtos: prods });
+          }
+          await registrar(null, "Editou os dados de " + nome + " na equipe", ["equipe", id]);
+          ui.modal = null; colabEd = null; ui.sujo = null; CX.recarregar();
+          return { msg: "Dados de " + nome + " salvos.", texto: "edição de " + nome + " na equipe" };
+        });
+        return;
+      }
       case "equipe-add": {
         { const fa = eqnFalta(form); if (fa) { toast(fa.msg); form.querySelector<HTMLElement>(`[data-a="eqn-aba"][data-v="${fa.etapa}"]`)?.click(); return; } }
         const emailEq = v("emailEq").trim().toLowerCase();
@@ -10484,7 +10517,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       const fe = formSujo();
       if (fe && fe.classList.contains("eqn")) {
         mostrarAviso(() => acao(a, d, el!, alvo), () => {
-          const fa = fe.dataset.f === "equipe-add" ? eqnFalta(fe) : null;
+          const fa = fe.dataset.f !== "equipe-editar" ? eqnFalta(fe) : null;
           if (fa) { toast("Para salvar, complete todas as etapas. " + fa.msg); fe.querySelector<HTMLElement>(`[data-a="eqn-aba"][data-v="${fa.etapa}"]`)?.click(); return; }
           fe.requestSubmit(fe.querySelector<HTMLButtonElement>("[data-eqn-salvar]") || undefined);
         });
