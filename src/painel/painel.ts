@@ -1244,6 +1244,7 @@ export function montar(app: HTMLElement) {
             <kbd class="tp-tecla" aria-hidden="true">↵</kbd>
             <div id="buscaResultados">${resultadosBusca()}</div>
           </div>
+          <button type="button" class="tp-bt tp-tema" data-a="tema" aria-label="Trocar para tema ${tema === "claro" ? "escuro" : "claro"}" title="Tema ${tema === "claro" ? "escuro" : "claro"}">${tema === "claro" ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>` : `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>`}</button>
           <span class="est3 tp-sino-w"><button type="button" class="tp-bt" data-a="estado-menu" data-v="sino" aria-haspopup="menu" aria-expanded="${ui.estMenu === "sino"}" aria-label="Notificações">${IC_SINO}${tarefasInicio() ? `<i class="tp-ponto">${tarefasInicio() > 99 ? "99+" : tarefasInicio()}</i>` : ""}</button>${ui.estMenu === "sino" ? `<span class="pf-pop tp-sino-pop" role="menu">
             <span class="tp-pop-tit">Para fazer agora</span>
             <button type="button" role="menuitem" data-a="ir-comentarios">${IC_INI.balao}<span>Comentários para moderar</span>${badge(paraResponder().length) || `<em>em dia</em>`}</button>

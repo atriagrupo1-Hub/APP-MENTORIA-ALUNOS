@@ -6958,3 +6958,48 @@ p.cx-rot { margin: 6px 0 0; }
 .eqn-google { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; color: #E2C68C; font-size: 13.5px; font-weight: 650; text-decoration: none; }
 .eqn-google:hover { text-decoration: underline; }
 .eqn-google svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+/* Botão de tema no topo (sol/lua) */
+.tp-tema svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tp-tema:hover { background: rgba(255, 255, 255, .08); }
+
+/* Números do menu lateral: pílula dourada discreta, centralizada (no lugar da bola vermelha) */
+@media (min-width: 901px) {
+  .casca2 .lado .lado-item .badge-alerta { position: static; display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 22px; height: 20px; padding: 0 7px; margin-left: auto; font-size: 11px; font-weight: 800; line-height: 1; color: #E2C68C; background: rgba(214, 179, 106, .16); border: 1px solid rgba(214, 179, 106, .45); border-radius: 999px; }
+}
+
+/* Colaboradores no tema claro: dourado/verde/vermelho escuros o bastante para ler no branco */
+html[data-tema="claro"] .cx-tag.bt { color: #7a5518; border-color: #c9a25c; background: #fbf5ea; }
+html[data-tema="claro"] .cx-tag.amar, html[data-tema="claro"] .cx-st.amar { color: #7a5518; background: #fbf0d6; border-color: #d4a845; }
+html[data-tema="claro"] .cx-tag.ouro { color: #ffffff; background: #a5732a; border-color: #a5732a; }
+html[data-tema="claro"] .cx-acesso em { color: #8a6424; font-weight: 700; }
+html[data-tema="claro"] .cx-st.verde { color: #22663a; background: #e6f4ea; border-color: #8cc7a0; }
+html[data-tema="claro"] .cx-st.verm { color: #a02a20; background: #fbe8e6; border-color: #e3a29b; }
+
+/* Janela de membro da equipe no tema claro (as etapas foram feitas com cores escuras fixas) */
+html[data-tema="claro"] .eqn-perfil .eqn-pf-foto, html[data-tema="claro"] .eqn-pf-dir, html[data-tema="claro"] .eqn-pc { background: #ffffff; border-color: #e6e0d4; }
+html[data-tema="claro"] .eqn-pf-foto small, html[data-tema="claro"] .eqn-pc-t small, html[data-tema="claro"] .eqn-pc-x small, html[data-tema="claro"] .eqn-pc-h em, html[data-tema="claro"] .eqn-sug > span { color: #5f5a50; }
+html[data-tema="claro"] .eqn-ic > svg { stroke: #8a8478; }
+html[data-tema="claro"] .eqn-obr, html[data-tema="claro"] .eqn-pf-dir .eqn-obr { color: #a5732a; }
+html[data-tema="claro"] .eqn-perfil .eqn-pf-foto .eqn-enviar, html[data-tema="claro"] .eqn-com-foto .eqn-enviar { color: #7a5518; background: #fbf5ea; border-color: #c9a25c; }
+html[data-tema="claro"] .eqn-perfil .eqn-circ2, html[data-tema="claro"] .eqn-pv-f, html[data-tema="claro"] .eqn-pc-f { border-color: #c9a25c; }
+html[data-tema="claro"] .eqn-pv { background: #fbf5ea; border-color: #d9bd85; }
+html[data-tema="claro"] .eqn-pv-t, html[data-tema="claro"] .eqn-google { color: #7a5518; }
+html[data-tema="claro"] .eqn-pv-s { background: #d9bd85; }
+html[data-tema="claro"] .eqn-pv-c b, html[data-tema="claro"] .eqn-pc-h b, html[data-tema="claro"] .eqn-com-av p { color: #1d1a14; }
+html[data-tema="claro"] .eqn-pv-c em { color: #4a4539; }
+html[data-tema="claro"] .eqn-com-av { background: #fbf5ea; border-color: #d9bd85; }
+html[data-tema="claro"] .eqn-com-av svg { stroke: #a5732a; }
+html[data-tema="claro"] .eqn-com-esq, html[data-tema="claro"] .eqn-sug { border-color: #e6e0d4; }
+html[data-tema="claro"] .eqn-sug button { color: #7a5518; background: #fbf5ea; border-color: #d9bd85; }
+html[data-tema="claro"] .eqn-sug button:hover, html[data-tema="claro"] .eqn-sug button:focus-visible { background: #f4e6cc; border-color: #a5732a; }
+html[data-tema="claro"] .eqn-pc-i { background: #fbf5ea; color: #a5732a; }
+html[data-tema="claro"] .eqn-pc-c { background: #faf8f4; border-color: #e6e0d4; }
+html[data-tema="claro"] .eqn-pc-x i { background: #ddd7cb; }
+html[data-tema="claro"] .eqn-passos { border-color: #e6e0d4; }
+html[data-tema="claro"] .eqn-passos > button { color: #6b665c; }
+html[data-tema="claro"] .eqn-passos > button[aria-selected="true"] { color: #1d1a14; }
+html[data-tema="claro"] .eqn-passos > button i { border-color: #cfc8ba; }
+html[data-tema="claro"] .eqn-passos > button[aria-selected="true"] i { background: #a5732a; border-color: #a5732a; color: #fff; }
+html[data-tema="claro"] .eqn-passos > button[aria-selected="true"]::after { background: #a5732a; box-shadow: none; }
+html[data-tema="claro"] .eqn-passo-l { background: #ddd7cb; }
