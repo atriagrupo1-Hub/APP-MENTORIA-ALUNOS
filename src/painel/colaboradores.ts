@@ -21,9 +21,11 @@ export type ColabDeps = {
   produtos: () => { id: string; nome: string }[];
   /** + Novo colaborador: abre a janela de 3 etapas do painel (perfil, comentários, acesso). */
   novoMembro: () => void;
+  /** Editar dados: abre a janela de 3 etapas do painel com os dados da pessoa. */
+  editarMembro: (c: Colab) => void;
 };
 
-type Colab = {
+export type Colab = {
   id: string; nome: string; email: string; papel: string; acesso: string | null; areas: Record<string, string>;
   funcao: string | null; produtos: string[] | null; bloqueado: boolean; pendente: boolean; ultimo: string | null; dono: boolean; eu: boolean;
 };
@@ -197,7 +199,7 @@ export function criarColaboradores(D: ColabDeps) {
       const corpo = [
         c.dono ? "" : op("cx-acesso", "Editar acesso", "Tipo de acesso e o que pode ver ou editar em cada tela."),
         c.dono ? "" : op("cx-acesso", "Escolher produtos", "Todos os produtos ou só alguns."),
-        op("cx-dados", "Editar dados", "Nome da pessoa no painel."),
+        op("cx-dados", "Editar dados", "Perfil, comentários e acesso, em etapas."),
         op("cx-copiar", "Copiar acesso", c.pendente && !c.dono ? "Gera um link novo de convite (o anterior deixa de valer)." : "Mensagem com o endereço do painel."),
         c.pendente && !c.dono ? "" : op("cx-link-senha", "Copiar link de nova senha", "Link para a pessoa criar uma senha nova."),
         c.pendente && !c.dono ? "" : op("cx-enviar-senha", "Enviar link de nova senha por e-mail", "A pessoa recebe o link no e-mail dela."),
@@ -264,7 +266,7 @@ export function criarColaboradores(D: ColabDeps) {
       case "cx-prodtodos": f.prodTodos = d.v === "1"; break;
       case "cx-acesso": { const c = colab(d.id); if (c && !c.dono) abrirAcesso(c); break; }
       case "cx-opcoes": jan = { tipo: "opcoes", id: d.id }; break;
-      case "cx-dados": { const c = colab(d.id); if (c) { f = vazio(); f.nomeDados = c.nome; jan = { tipo: "dados", id: c.id }; } break; }
+      case "cx-dados": { const c = colab(d.id); jan = null; if (c) D.editarMembro({ ...c, areas: { ...(c.areas || {}) }, produtos: c.produtos ? [...c.produtos] : null }); return true; }
       case "cx-status": { if (pop?.id === d.id) { pop = null; break; } const r = el?.getBoundingClientRect(); if (r) pop = { id: d.id, x: Math.max(8, Math.min(r.left, innerWidth - 200)), y: r.bottom + 100 > innerHeight ? Math.max(8, r.top - 96) : r.bottom + 6 }; break; }
       case "cx-ativar": { const c = colab(d.id); if (c && c.bloqueado) void exec(async () => { await D.chamar("colaboradores", { acao: "ativar", id: c.id }); D.toast(c.nome + " está ativo de novo."); await recarregar(); }); break; }
       case "cx-bloquear": { const c = colab(d.id); if (c && !c.bloqueado && !c.dono) jan = { tipo: "confirmar", id: c.id, oque: "bloquear" }; break; }

@@ -6924,7 +6924,7 @@ p.cx-rot { margin: 6px 0 0; }
 .cx-op.perigo b { color: #f0928a; }
 
 /* Adicionar membro (0144): as duas etapas como cartões-botão, no padrão do + Novo colaborador */
-.eqn-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
+.eqn-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
 .eqn-cards button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--texto-2); text-align: left; background: var(--aa-cinza); border: 1px solid var(--linha-suave); border-radius: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
 .eqn-cards button:hover { border-color: rgba(214, 179, 106, .6); }
 .eqn-cards button i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; font-style: normal; font-size: 13px; font-weight: 800; color: var(--texto-2); border: 1px solid var(--linha-suave); border-radius: 50%; }
@@ -6951,6 +6951,65 @@ p.cx-rot { margin: 6px 0 0; }
 .eqn-seg label:has(input:disabled) { cursor: default; opacity: .85; }
 .eqn-seg label:has(input:focus-visible) { outline: 2px solid #d6b36a; outline-offset: -2px; }
 .cx-tudo button:disabled { opacity: .5; cursor: default; }
+
+/* Editor de foto: Centralizar + Escolher outra foto; link de fotos no Google (comentários) */
+.ef-acoes { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.ef-acoes .ef-centro { min-height: 38px; padding: 0 16px; }
+.eqn-google { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; color: #E2C68C; font-size: 13.5px; font-weight: 650; text-decoration: none; }
+.eqn-google:hover { text-decoration: underline; }
+.eqn-google svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+/* Botão de tema no topo (sol/lua) */
+.tp-tema svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tp-tema:hover { background: rgba(255, 255, 255, .08); }
+
+/* Números do menu lateral: pílula dourada discreta, centralizada (no lugar da bola vermelha) */
+@media (min-width: 901px) {
+  .casca2 .lado .lado-item .badge-alerta { position: static; display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 22px; height: 20px; padding: 0 7px; margin-left: auto; font-size: 11px; font-weight: 800; line-height: 1; color: #E2C68C; background: rgba(214, 179, 106, .16); border: 1px solid rgba(214, 179, 106, .45); border-radius: 999px; }
+}
+
+/* Colaboradores no tema claro: dourado/verde/vermelho escuros o bastante para ler no branco */
+html[data-tema="claro"] .cx-tag.bt { color: #7a5518; border-color: #c9a25c; background: #fbf5ea; }
+html[data-tema="claro"] .cx-tag.amar, html[data-tema="claro"] .cx-st.amar { color: #7a5518; background: #fbf0d6; border-color: #d4a845; }
+html[data-tema="claro"] .cx-tag.ouro { color: #ffffff; background: #a5732a; border-color: #a5732a; }
+html[data-tema="claro"] .cx-acesso em { color: #8a6424; font-weight: 700; }
+html[data-tema="claro"] .cx-st.verde { color: #22663a; background: #e6f4ea; border-color: #8cc7a0; }
+html[data-tema="claro"] .cx-st.verm { color: #a02a20; background: #fbe8e6; border-color: #e3a29b; }
+
+/* Janela de membro da equipe no tema claro (as etapas foram feitas com cores escuras fixas) */
+html[data-tema="claro"] .eqn-perfil .eqn-pf-foto, html[data-tema="claro"] .eqn-pf-dir, html[data-tema="claro"] .eqn-pc { background: #ffffff; border-color: #e6e0d4; }
+html[data-tema="claro"] .eqn-pf-foto small, html[data-tema="claro"] .eqn-pc-t small, html[data-tema="claro"] .eqn-pc-x small, html[data-tema="claro"] .eqn-pc-h em, html[data-tema="claro"] .eqn-sug > span { color: #5f5a50; }
+html[data-tema="claro"] .eqn-ic > svg { stroke: #8a8478; }
+html[data-tema="claro"] .eqn-obr, html[data-tema="claro"] .eqn-pf-dir .eqn-obr { color: #a5732a; }
+html[data-tema="claro"] .eqn-perfil .eqn-pf-foto .eqn-enviar, html[data-tema="claro"] .eqn-com-foto .eqn-enviar { color: #7a5518; background: #fbf5ea; border-color: #c9a25c; }
+html[data-tema="claro"] .eqn-perfil .eqn-circ2, html[data-tema="claro"] .eqn-pv-f, html[data-tema="claro"] .eqn-pc-f { border-color: #c9a25c; }
+html[data-tema="claro"] .eqn-pv { background: #fbf5ea; border-color: #d9bd85; }
+html[data-tema="claro"] .eqn-pv-t, html[data-tema="claro"] .eqn-google { color: #7a5518; }
+html[data-tema="claro"] .eqn-pv-s { background: #d9bd85; }
+html[data-tema="claro"] .eqn-pv-c b, html[data-tema="claro"] .eqn-pc-h b, html[data-tema="claro"] .eqn-com-av p { color: #1d1a14; }
+html[data-tema="claro"] .eqn-pv-c em { color: #4a4539; }
+html[data-tema="claro"] .eqn-com-av { background: #fbf5ea; border-color: #d9bd85; }
+html[data-tema="claro"] .eqn-com-av svg { stroke: #a5732a; }
+html[data-tema="claro"] .eqn-com-esq, html[data-tema="claro"] .eqn-sug { border-color: #e6e0d4; }
+html[data-tema="claro"] .eqn-sug button { color: #7a5518; background: #fbf5ea; border-color: #d9bd85; }
+html[data-tema="claro"] .eqn-sug button:hover, html[data-tema="claro"] .eqn-sug button:focus-visible { background: #f4e6cc; border-color: #a5732a; }
+html[data-tema="claro"] .eqn-pc-i { background: #fbf5ea; color: #a5732a; }
+html[data-tema="claro"] .eqn-pc-c { background: #faf8f4; border-color: #e6e0d4; }
+html[data-tema="claro"] .eqn-pc-x i { background: #ddd7cb; }
+html[data-tema="claro"] .eqn-passos { border-color: #e6e0d4; }
+html[data-tema="claro"] .eqn-passos > button { color: #6b665c; }
+html[data-tema="claro"] .eqn-passos > button[aria-selected="true"] { color: #1d1a14; }
+html[data-tema="claro"] .eqn-passos > button i { border-color: #cfc8ba; }
+html[data-tema="claro"] .eqn-passos > button[aria-selected="true"] i { background: #a5732a; border-color: #a5732a; color: #fff; }
+html[data-tema="claro"] .eqn-passos > button[aria-selected="true"]::after { background: #a5732a; box-shadow: none; }
+html[data-tema="claro"] .eqn-passo-l { background: #ddd7cb; }
+
+/* Etapas do novo membro: três cartões menores, lado a lado */
+.eqn-cards button { min-height: 46px; padding: 6px 12px; gap: 10px; font-size: 14px; }
+.eqn-cards button i { width: 26px; height: 26px; font-size: 12px; }
+.eqn-cards button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eqn-acx-ctl { display: flex; flex-direction: column; gap: 14px; }
+.eqn-acx-ctl[hidden] { display: none; }
 
 /* Central (0145): volta para o Painel Geral */
 .tp-central { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; font-size: 12.5px; font-weight: 700; color: #d6b36a; text-decoration: none; white-space: nowrap; border: 1px solid rgba(214, 179, 106, .45); border-radius: 7px; }
