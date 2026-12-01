@@ -888,6 +888,11 @@ export function montar(app: HTMLElement) {
     produtos: () => S.cursos.map((c) => ({ id: c.id, nome: c.nome })),
     novoMembro: () => { fotoNova = null; ui.modal = { tipo: "equipe-nova" }; render(); },
     editarMembro: (c) => { fotoNova = null; colabEd = c; ui.modal = { tipo: "colab-editar", id: c.id }; render(); },
+    historico: () => S.historico,
+    sessoes: () => S.sessoes,
+    seg: () => SEG_EQ,
+    perfilCom: (id) => PERFIL_COM.get(id),
+    nomeAluno: (id) => (id ? S.alunas.find((x) => x.id === id)?.nome || "" : ""),
   });
   function toast(msg: string) {
     toastEl.textContent = msg; toastEl.hidden = false;

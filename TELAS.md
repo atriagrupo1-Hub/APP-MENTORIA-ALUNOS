@@ -21,7 +21,7 @@ Prefixo = começo das classes CSS da tela. **Antes de criar/usar uma classe:**
 | Aula | `telaAula` | `ae-`, `pm-` | |
 | Categorias | `telaCategorias`, `telaCategoriaAba` | `ac-`, `cl-`, `catx-` | `.ac-ic`/`.ac-topo` já colidiram com a Visão geral |
 | Comentários | `telaComentarios` | `cm-` | |
-| Colaboradores / Registro | `src/painel/colaboradores.ts` (`criarColaboradores`: tela, janelas), `telaRegistro` | `cx-`, `reg-` | Só o dono principal. Edge Function `colaboradores`; RPC `colaboradores_lista` (0144) |
+| Equipe (Colaboradores) / Registro | `src/painel/colaboradores.ts` (`criarColaboradores`: abas Pessoas · Funções e permissões · Atividade da equipe, `telaFicha`, janelas), `telaRegistro` | `cx-`, `reg-` | Só o dono principal. Edge Function `colaboradores`; RPC `colaboradores_lista` (0144); `equipe_sessoes_abertas`/`encerrar_sessoes_de` (0146); atividade vem de `historico_acoes` (tipos por texto em `TIPOS_AT`) |
 | Configurações (Experiência da aluna) | `telaConfig` | `cfg-` | |
 | Lixeira / Reduzir PDF | `telaLixeira`, `telaReduzir` | `lx-`, `rd-` | |
 
