@@ -12,6 +12,9 @@
  * escolha do tema.
  */
 import "./painel.css";
+import * as seg from "./seguranca";
+import { vigiarVersao, fimDaCarga } from "./versao";
+import { criarColaboradores, AREAS_GRUPOS, FUNCOES, TIPOS as TIPOS_ACESSO } from "./colaboradores";
 import { supabase } from "@/data/supabase";
 import { enderecoDaMentoria } from "@/enderecos";
 import * as api from "@/data/api";
@@ -140,7 +143,7 @@ type Pessoa = {
   cor: string; abasBloq: string[]; perms: string[];
   principal: boolean; pode: { adicionar: boolean; remover: boolean; codigo: boolean; nome: boolean };
 };
-type Eu = { id: string; nome: string; papel: Papel; login: string; cor: string; perms: string[]; abasBloq: string[] };
+type Eu = { id: string; nome: string; papel: Papel; login: string; cor: string; perms: string[]; abasBloq: string[]; acesso: string; areas: Record<string, string>; dono: boolean };
 
 type Dados = {
   /** O que a versão geral (0103) muda por cima da mentoria, como está no banco. */
@@ -190,24 +193,13 @@ function eqnPvCom(f: HTMLFormElement): void {
 }
 const IC_PESSOA_PC = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5"/></svg>`;
 
-/** Novo membro da equipe: primeira etapa incompleta (só salva com as três completas). */
+/** Novo membro: primeira etapa incompleta entre Perfil profissional e Perfil para comentários. */
 function eqnFalta(f: HTMLFormElement): { etapa: string; msg: string } | null {
   const v = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
-  const ep = eqnPerfilErro(f); if (ep) return { etapa: "perfil", msg: ep + " (etapa Perfil)" };
-  if (!/^[a-z0-9._-]{2,40}$/.test(v("login").toLowerCase())) return { etapa: "acesso", msg: "Preencha o nome para login: letras sem acento, números, ponto e hífen (etapa Acesso ao painel)." };
-  if (f.elements.namedItem("codigo") && !/^\d{4,6}$/.test(v("codigo"))) return { etapa: "acesso", msg: "Escolha um código de 4 a 6 números (etapa Acesso ao painel)." };
-  if (!v("nomeCom")) return { etapa: "coment", msg: "Preencha o nome para comentários (etapa Perfil dos comentários)." };
-  if (!v("fotoCom")) return { etapa: "coment", msg: "Envie a foto para comentários (etapa Perfil dos comentários)." };
+  const ep = eqnPerfilErro(f); if (ep) return { etapa: "perfil", msg: ep + " (etapa Perfil profissional)" };
+  if (!v("nomeCom")) return { etapa: "coment", msg: "Preencha o nome para comentários (etapa Perfil para comentários)." };
+  if (!v("fotoCom")) return { etapa: "coment", msg: "Envie a foto para comentários (etapa Perfil para comentários)." };
   return null;
-}
-/** Mostra uma etapa da janela da equipe. */
-function eqnIr(f: HTMLFormElement, alvo: string): void {
-  const ks = [...f.querySelectorAll<HTMLElement>("[data-eqn-p]")].map((x) => x.dataset.eqnP!);
-  f.querySelectorAll<HTMLElement>("[data-eqn-p]").forEach((x) => { x.hidden = x.dataset.eqnP !== alvo; });
-  f.querySelectorAll<HTMLElement>('[data-a="eqn-aba"]').forEach((x) => x.setAttribute("aria-selected", String(x.dataset.v === alvo)));
-  const px = f.querySelector<HTMLElement>('[data-a="eqn-prox"]'); if (px) px.hidden = alvo === ks[ks.length - 1];
-  const sv = f.querySelector<HTMLElement>("[data-eqn-salvar]"); if (sv && f.dataset.f === "equipe-add") sv.hidden = alvo !== ks[ks.length - 1];
-  if (alvo === "coment") eqnPvCom(f);
 }
 
 /** Etapa Perfil do novo membro da equipe: só a foto é opcional. */
@@ -662,7 +654,10 @@ async function quemSouEu(): Promise<Eu | null> {
     const { data } = await supabase.from("profiles").select("permissoes, abas_bloqueadas").eq("id", perfil.id).maybeSingle();
     perms = (data?.permissoes as string[] | null) ?? []; abasBloq = (data?.abas_bloqueadas as string[] | null) ?? [];
   }
-  return { id: perfil.id, nome: perfil.nome, papel: PAPEL[perfil.papel], login: perfil.login ?? "", cor: "", perms, abasBloq };
+  // Acesso por área (0144): o que vê e o que edita. O banco confere de novo em cada gravação.
+  const { data: ac } = await supabase.rpc("meu_acesso");
+  const A = (ac || {}) as { acesso?: string | null; areas?: Record<string, string> | null; dono?: boolean };
+  return { id: perfil.id, nome: perfil.nome, papel: PAPEL[perfil.papel], login: perfil.login ?? "", cor: "", perms, abasBloq, acesso: A.acesso || "", areas: A.areas || {}, dono: !!A.dono };
 }
 
 /** Chama uma Edge Function com a sessão de quem está no painel. */
@@ -709,6 +704,27 @@ export function montar(app: HTMLElement) {
   let S: Dados = { geralRaw: {}, cats: [], catsAba: [], catItens: [], cursos: [], alunas: [], comentarios: [], removidos: [], equipe: [], historico: [], sessoes: [], sugestoes: [], ajudas: {}, fotos: {}, config: { novidades: false, marcaTitulo: "", marcaSub: "", marcaTipo: "texto", marcaLogo: "", topoSaud: "Bem-vindo(a), {nome_completo}", topoEstilo: {}, fraseRetorno: "", saudacao: "Bem-vindo(a), {nome}", comece: "Comece por aqui", exibirDestaques: true, jornada: "", banner: "card", bannerImg: "", bannerVideo: "", estilo: "padrao", telas: {}, perfBotoes: [], menu: { botoes: null, estilo: "padrao", cores: null, tamanho: "medio" }, aparencia: null, notif: notifDe(null), capaGuia: "", estiloAula: null, estiloInicio: null, estiloPerfil: null, estiloNotif: null, divisor: divisorDe(null) }, versiculos: [], destaques: [] };
   let carregando = true;
   let ocupado = false;
+  /** Tela de entrada da equipe (0138): e-mail e senha, código antigo, esqueci a senha, 2FA, nova senha. */
+  const acesso = { modo: "email" as seg.ModoLogin, aviso: "", depois2fa: "" as "" | "novaSenha" };
+  /** Convite da equipe por link (0144): #/convite?t=... */
+  const convite = { t: "", nome: "", email: "", erro: "" };
+  /** Janela "Minha segurança". */
+  let segInfo: null | (seg.Situacao & { qr?: string; segredo?: string; novoFator?: string; etapa?: "intro" | "qr" | "pronto"; prefs?: boolean; exigir?: string[] }) = null;
+  /** Alunos que recebem notificação no celular (têm inscrição de push); null = ainda não carregou. */
+  let COM_NOTIF: Set<string> | null = null;
+  const lerNotif = () => void supabase.rpc("alunos_com_notificacao").then((r) => { if (r.error) return; COM_NOTIF = new Set(((r.data ?? []) as string[]).map(String)); if (eu && (ui.tab === "inicio" || ui.tab === "central")) render(); });
+  /** Etiquetas de cada aluno (0142). */
+  let ETQ = new Map<string, string[]>();
+  const lerEtq = () => void supabase.from("etiquetas_aluna").select("aluna_id, etiqueta").order("etiqueta").then((r) => { if (r.error) return; const m = new Map<string, string[]>(); for (const x of (r.data ?? []) as { aluna_id: string; etiqueta: string }[]) { const l = m.get(x.aluna_id) || []; l.push(x.etiqueta); m.set(x.aluna_id, l); } ETQ = m; if (eu) render(); });
+  /** Aba da Central de atenção. */
+  let centralAba = "tudo";
+  /** Envio em sequência da Central (um WhatsApp por clique, porque o navegador só abre uma janela por clique). */
+  let filaEnvio: { acao: string; ids: string[]; i: number; titulo: string } | null = null;
+  /** Ordem de "Alunos por produto": mais alunos ou mais concluído. */
+  let prodOrd: "alunos" | "conclusao" = "alunos";
+  /** Segurança de cada pessoa da equipe (e-mail e senha, 2FA), para a tela Equipe. */
+  let SEG_EQ = new Map<string, seg.SegEquipe>();
+  const lerSegEq = () => void seg.segurancaDaEquipe().then((m) => { SEG_EQ = m; if (eu && ui.tab === "equipe") render(); });
   /** Os quadros do Início que a pessoa abriu. Começam todos fechados. */
   const inicioAberto = new Set<string>();
   const ui = {
@@ -729,7 +745,7 @@ export function montar(app: HTMLElement) {
     buscaGeral: "", buscaAberta: false, inicioVista: "",
     acessoLista: "", acessoAluna: null as string | null, acessoAba: "geral", aaAnima: "", filtroEng: "todas", guiaEng: true, ajuda: null as string | null,
     sujo: null as null | { f: string; id: string },
-    engDias: 7, engMenu: "" as string,
+    engDias: 7, engMenu: "" as string, engAba: "resumo" as string, engRank: "mais" as string, engPag: 1, engProd: "" as string,
     ceEd: "" as string, pmModoIni: "" as string, vgSec: "alunas" as "conteudo" | "alunas" | "comentarios", vgSub: {} as Record<string, string>, csComFiltro: "moderar", csComPer: "hoje", csComMod: "", csAddMod: false, novaAula: "", novoMod: "", estMenu: "", catxPrevia: "celular", versAberta: false, modOrdemAberta: false, prevEst: { cat: {} as Record<string, Estilo | null>, mod: {} as Record<string, Estilo | null>, aula: undefined as Estilo | null | undefined, inicio: undefined as Estilo | null | undefined, perfil: undefined as Estilo | null | undefined, notif: undefined as Estilo | null | undefined, foco: "" }, modBusca: "", aulaTipo: "", op2Tipo: "", modPagina: null as string | null, aulaMais: null as string | null, csAddAluna: false, csSit: "todas", csPag: 1, csPorPag: 10, relPer: "7", relDe: "", relAte: "",
     cursoAba: "visao", curAlBusca: "", curAlFiltro: "", curAlDe: "", curAlAte: "", curAlMenu: "",
     curMenu: "" as string, prodTipo: "todos" as "todos" | "cursos" | "ebooks" | "audios", pmEditar: false, modSel: new Set<string>(), catVis: "", catTipo: "", rkBusca: "", ctVis: "cont", cursoSt: "", cursoPub: "", kaBusca: "", kaOrdem: "recentes", kaVista: "grade", kaAdd: false, cursoBusca: "", cursoOrdem: "recentes", cursoVista: "grade", cursoCat: "",
@@ -808,12 +824,15 @@ export function montar(app: HTMLElement) {
   }
   const totalModulos = () => S.cursos.reduce((s, c) => s + c.modulos.length, 0);
   const totalAulas = (c: Curso) => c.modulos.reduce((s, m) => s + m.aulas.length, 0);
-  const podeEquipe = () => eu?.papel !== "Suporte";
   /** Quem a pessoa logada pode bloquear, remover e trocar o código. */
   /** Eu na lista da equipe (traz se sou o dono principal e o que posso). */
   const euEq = () => S.equipe.find((x) => x.souEu);
   /** Aba que o dono principal tirou deste dono secundário (aparece no menu com cadeado). */
-  const abaBloq = (id: string) => eu?.papel === "Suporte" ? id === "config" || eu.abasBloq.includes(id) : eu?.papel === "Dono" && !souPrincipal() && !!euEq()?.abasBloq.includes(id);
+  /** Acesso por área (0144): Colaboradores e Histórico só o dono; Administrador o resto; os outros, o que foi marcado. */
+  const SO_DONO = new Set(["equipe", "registro"]);
+  const veArea = (id: string) => !!eu && (eu.papel === "Dono" ? (eu.dono || !SO_DONO.has(id)) : SO_DONO.has(id) ? false : eu.papel === "Administrador" || ["ver", "editar"].includes(eu.areas[id] || ""));
+  const editaArea = (id: string) => !!eu && (eu.papel === "Dono" ? (eu.dono || !SO_DONO.has(id)) : SO_DONO.has(id) ? false : eu.papel === "Administrador" || eu.areas[id] === "editar");
+  const abaBloq = (id: string) => !veArea(id);
   /** Suporte (0093): o que cada membro pode fazer, por aba. Dono e administração: tudo. */
   const GRUPOS_SUP: [string, string, [string, string][]][] = [
     ["alunas", "Alunas", [["al_cadastrar", "Cadastrar aluna nova"], ["al_editar", "Editar nome, login e foto"], ["al_codigo", "Renovar o código de acesso"], ["al_liberar", "Liberar cursos, módulos e aulas"], ["al_tirar", "Tirar liberação"], ["al_validade", "Renovar e mudar a validade do acesso"], ["al_bloquear", "Bloquear e desbloquear aluna"], ["al_excluir", "Excluir aluna"]]],
@@ -837,10 +856,10 @@ export function montar(app: HTMLElement) {
     "cat-visivel": "cat_estado", "catx-pub-toggle": "cat_estado", "catx-publicar": "cat_estado", "capa-ia-abrir": "cur_editar", "capa-ia-gerar": "cur_editar", "capa-ia-usar": "cur_editar", "ia-gerar": "cur_editar", "ia-doc": "cur_editar", "ia-refazer": "cur_editar", "ia-pdf-montar": "cur_editar",
   };
   const ABA_DO_GRUPO: Record<string, string> = { al: "alunas", eng: "engajamento", com: "comentarios", cur: "cursos", cat: "layout" };
-  const podeS = (k: string) => eu?.papel !== "Suporte" || (eu.perms.includes(k) && !abaBloq(ABA_DO_GRUPO[k.split("_")[0]]));
+  const podeS = (k: string) => editaArea(ABA_DO_GRUPO[k.split("_")[0]] || "-");
   /** A aba do menu a que cada tela pertence. */
-  const abaDaTela = (t: string) => t === "ficha" ? "alunas" : t === "curso" || t === "aula" ? "cursos" : t === "catAba" ? "layout" : t;
-  const souPrincipal = () => eu?.papel === "Dono" && !!euEq()?.principal;
+  const abaDaTela = (t: string) => t === "central" ? "inicio" : t === "ficha" ? "alunas" : t === "curso" || t === "aula" ? "cursos" : t === "catAba" ? "layout" : t;
+  const souPrincipal = () => eu?.papel === "Dono" && !!eu.dono;
   /** Posso fazer isto na equipe? Dono principal: tudo; dono secundário: o que o principal marcou; administrador: o de sempre. */
   const euPode = (o: "adicionar" | "remover" | "codigo" | "nome") => eu?.papel !== "Dono" ? o !== "remover" : souPrincipal() || !!euEq()?.pode[o];
   // Igual ao pode_gerir() do banco: o principal gere os outros donos, administradores e suporte;
@@ -858,6 +877,14 @@ export function montar(app: HTMLElement) {
 
   /* ---------- avisos ---------- */
   let tToast: ReturnType<typeof setTimeout> | undefined;
+  const CX = criarColaboradores({
+    h, toast: (t) => toast(t), render: () => render(), chamar: (n, c) => chamarFuncao(n, c),
+    rpc: async (n, a) => { const r = await supabase.rpc(n, a); if (r.error) throw new Error(motivo(r.error)); return r.data; },
+    lerMensagens: async () => { const r = await supabase.from("configuracoes").select("mensagens_convite").limit(1).maybeSingle(); return (r.data?.mensagens_convite as Record<string, string> | null) ?? null; },
+    salvarMensagens: async (m) => { const r = await supabase.from("configuracoes").select("id").limit(1).maybeSingle(); if (!r.data) throw new Error("Configurações não encontradas."); falhou(await supabase.from("configuracoes").update({ mensagens_convite: m }).eq("id", r.data.id).select("id").single()); },
+    produtos: () => S.cursos.map((c) => ({ id: c.id, nome: c.nome })),
+    novoMembro: () => { fotoNova = null; ui.modal = { tipo: "equipe-nova" }; render(); },
+  });
   function toast(msg: string) {
     toastEl.textContent = msg; toastEl.hidden = false;
     clearTimeout(tToast); tToast = setTimeout(() => { toastEl.hidden = true; }, 3400);
@@ -952,9 +979,8 @@ export function montar(app: HTMLElement) {
   ACAO_ABA.comentarios = `<button class="al-botao cm-exportar" data-a="com-exportar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v5.5h14V14"/></svg>Exportar</button>`;
   ACAO_ABA.config = `<button type="button" class="al-botao-ouro cfg-salvar-topo" data-a="cfg-salvar">Salvar alterações</button>`;
   ACAO_ABA.cursos = `<button class="al-botao-ouro" data-a="curso-novo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar novo produto</button>`;
-  ACAO_ABA.equipe = `<button class="al-botao-ouro" data-a="equipe-nova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adicionar membro</button>`;
   const ABAS_EXTRA: [string, string][] = [["config", "Configurações"], ["lixeira", "Lixeira"], ["reduzir", "Reduzir PDF"]];
-  const ABAS = [["inicio", "Visão geral"], ["alunas", "Alunos"], ["engajamento", "Engajamento"], ["cursos", "Todos os produtos"], ["layout", "Categorias"], ["comentarios", "Comentários"], ["equipe", "Equipe"], ["registro", "Registro"]];
+  const ABAS = [["inicio", "Visão geral"], ["alunas", "Alunos"], ["engajamento", "Engajamento"], ["cursos", "Todos os produtos"], ["layout", "Categorias"], ["comentarios", "Comentários"], ["equipe", "Colaboradores"], ["registro", "Registro"]];
 
   function titulo(): [string, string] {
     const ativas = S.alunas.filter((a) => !a.bloqueada && !vencida(a)).length;
@@ -962,6 +988,7 @@ export function montar(app: HTMLElement) {
     const moderar = S.comentarios.filter((k) => k.estado === "moderar").length;
     switch (ui.tab) {
       case "inicio": return ["Visão geral", "o que pede atenção hoje"];
+      case "central": return ["Central de atenção", "o que pede uma ação sua"];
       case "reduzir": return ["Reduzir PDF", ""];
       case "lixeira": return ["Lixeira", lixo ? p(lixo.length, "item", "itens") : ""];
       case "ficha": { const fa = S.alunas.find((x) => x.id === ui.ficha); return fa ? [fa.nome, "Ficha da aluna"] : ["Ficha", "aluna não encontrada"]; }
@@ -1057,7 +1084,10 @@ export function montar(app: HTMLElement) {
     app.querySelectorAll<HTMLElement>("[data-rolagem]").forEach((x) => rolagem.set(x.dataset.rolagem!, x.scrollTop));
     // Configurações: o formulário rola por dentro; redesenhar (abrir um menu de ícones, trocar uma opção) não o devolve ao topo.
     const cfgAntes = app.querySelector<HTMLElement>(".cfg-grade > .cfg-form"), cfgId = cfgAntes?.id || "", cfgTop = cfgAntes?.scrollTop || 0, janTop = window.scrollY;
+    // Tela de entrada: redesenhar não pode apagar o que a pessoa já digitou.
+    const digitado = !eu ? [...app.querySelectorAll<HTMLInputElement>("form[data-f] input.campo")].map((x) => [x.closest("form")!.dataset.f + ":" + x.name, x.value] as const).filter(([, val]) => val) : [];
     app.innerHTML = carregando ? carregandoTela() : eu ? painel() : login();
+    for (const [k, val] of digitado) { const [fm, nm] = k.split(":"); const x = app.querySelector<HTMLInputElement>(`form[data-f="${fm}"] input[name="${nm}"]`); if (x && !x.value) x.value = val; }
     document.body.classList.toggle("aa-trava", !!app.querySelector(".aa-painel"));
     ajustarListaLateral();
     ajustarArvore();
@@ -1122,19 +1152,68 @@ export function montar(app: HTMLElement) {
   const loginSalvo = () => lerLocal("aion-painel-login");
 
   function login() {
+    const m = acesso.modo;
+    const erro = ui.erroLogin ? `<p class="erro">${h(ui.erroLogin)}</p>` : "";
+    const aviso = acesso.aviso ? `<p class="seg-ok">${h(acesso.aviso)}</p>` : "";
+    const bt = (t: string, t2: string) => `<button class="botao" style="width:100%;margin-top:20px" ${ocupado ? "disabled" : ""}>${ocupado ? t2 : t}</button>`;
+    const link = (modo: string, t: string) => `<button type="button" class="seg-link" data-a="login-modo" data-v="${modo}">${t}</button>`;
+    const campo = (rot: string, attrs: string) => `<label class="grupo" style="margin-bottom:14px"><span class="rotulo">${rot}</span><input class="campo" ${attrs} required /></label>`;
+    const senha = (rot: string, attrs: string, mb = 14) => `<label class="grupo" style="margin-bottom:${mb}px"><span class="rotulo">${rot}</span>${seg.campoSenha(attrs + " required")}</label>`;
+    const topo = (t: string, sub: string) => `<h1 style="margin:0 0 4px;font-size:24px;font-weight:700">${t}</h1><p style="margin:0 0 20px;font-size:14px;color:var(--texto-2)">${sub}</p>`;
+    let corpo = "";
+    if (m === "codigo") {
+      corpo = `<form data-f="entrar" class="cartao" style="padding:22px">
+        ${topo("Entrar com login e código", "Para quem da equipe ainda não criou e-mail e senha.")}
+        ${campo("Login", `id="loginCampo" name="login" autocomplete="username" value="${h(loginSalvo())}"`)}
+        ${senha("Código", `id="codigoCampo" name="codigo" inputmode="numeric" maxlength="6" autocomplete="current-password"`, 0)}
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;cursor:pointer"><input type="checkbox" name="salvar" ${loginSalvo() || !lerLocal("aion-painel-login-off") ? "checked" : ""} style="width:18px;height:18px" />Salvar login</label>
+        ${erro}${bt("Entrar", "Entrando…")}
+        <p class="seg-rodape">${link("email", "Entrar com e-mail e senha")}</p>
+      </form>`;
+    } else if (m === "esqueci") {
+      corpo = `<form data-f="esqueci-senha" class="cartao" style="padding:22px">
+        ${topo("Esqueci a senha", "Informe seu e-mail para receber o link de nova senha.")}
+        ${campo("E-mail", `id="emailCampo" name="email" type="email" autocomplete="email" value="${h(lerLocal("aion-painel-email"))}"`)}
+        ${erro}${aviso}${bt("Enviar link", "Enviando…")}
+        <p class="seg-rodape">${link("email", "Voltar para o login")}</p>
+      </form>`;
+    } else if (m === "convite") {
+      const primeiro = (convite.nome || "").trim().split(/\s+/)[0];
+      corpo = convite.erro ? `<div class="cartao" style="padding:22px">${topo("Convite", "")}<p class="erro">${h(convite.erro)}</p><p class="seg-rodape">${link("email", "Ir para a entrada do painel")}</p></div>`
+        : !convite.email ? `<div class="cartao" style="padding:22px"><p>Abrindo o seu convite…</p></div>`
+        : `<form data-f="convite-senha" class="cartao" style="padding:22px">
+        ${topo("Olá, " + h(primeiro) + "! Crie sua senha", "Seu acesso: " + h(convite.email))}
+        ${senha("Senha", `id="novaSenhaCampo" name="senha" autocomplete="new-password" minlength="8"`)}
+        ${senha("Repita a senha", `name="senha2" autocomplete="new-password" minlength="8"`, 0)}
+        <p style="margin:10px 0 0;font-size:12px;color:var(--texto-2)">Pelo menos 8 caracteres.</p>
+        ${erro}${bt("Criar senha e entrar", "Criando…")}
+      </form>`;
+    } else if (m === "2fa") {
+      corpo = `<form data-f="confirmar-2fa" class="cartao" style="padding:22px">
+        ${topo("Verificação em duas etapas", "Abra o aplicativo autenticador do seu celular e digite o código de 6 números.")}
+        ${campo("Código", `id="doisFaCampo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" data-so-numeros`)}
+        ${erro}${bt("Confirmar", "Verificando…")}
+        <p class="seg-rodape">${link("sair", "Cancelar e sair")}</p>
+      </form>`;
+    } else if (m === "novaSenha") {
+      corpo = `<form data-f="nova-senha" class="cartao" style="padding:22px">
+        ${topo("Defina uma nova senha", "Escolha a senha que você vai usar para entrar no painel. Pelo menos 8 caracteres, com letras e números.")}
+        ${senha("Nova senha", `id="novaSenhaCampo" name="senha" autocomplete="new-password" minlength="8"`)}
+        ${senha("Repita a nova senha", `name="senha2" autocomplete="new-password" minlength="8"`, 0)}
+        ${erro}${bt("Salvar senha e entrar", "Salvando…")}
+      </form>`;
+    } else {
+      corpo = `<form data-f="entrar-email" class="cartao" style="padding:22px">
+        ${topo("Entrar no painel", "Use seu e-mail e sua senha.")}
+        ${campo("E-mail", `id="emailCampo" name="email" type="email" autocomplete="email" value="${h(lerLocal("aion-painel-email"))}"`)}
+        ${senha("Senha", `id="senhaCampo" name="senha" autocomplete="current-password"`, 0)}
+        ${erro}${aviso}${bt("Entrar", "Entrando…")}
+        <p class="seg-rodape">${link("esqueci", "Esqueci a senha")}</p>
+      </form>`;
+    }
     return `
     ${marca(botaoTema())}
-    <div class="conteudo" style="max-width:460px;margin:48px auto 0">
-      <form data-f="entrar" class="cartao" style="padding:22px">
-        <h1 style="margin:0 0 4px;font-size:24px;font-weight:700">Entrar no painel</h1>
-        <p style="margin:0 0 20px;font-size:14px;color:var(--texto-2)">Use seu login e o seu código.</p>
-        <label class="grupo" style="margin-bottom:14px"><span class="rotulo">Login</span><input id="loginCampo" class="campo" name="login" autocomplete="username" value="${h(loginSalvo())}" required /></label>
-        <label class="grupo"><span class="rotulo">Código</span><input id="codigoCampo" class="campo" name="codigo" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required /></label>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;cursor:pointer"><input type="checkbox" name="salvar" ${loginSalvo() || !lerLocal("aion-painel-login-off") ? "checked" : ""} style="width:18px;height:18px" />Salvar login</label>
-        ${ui.erroLogin ? `<p class="erro">${h(ui.erroLogin)}</p>` : ""}
-        <button class="botao" style="width:100%;margin-top:20px" ${ocupado ? "disabled" : ""}>Entrar</button>
-      </form>
-    </div>`;
+    <div class="conteudo" style="max-width:460px;margin:48px auto 0">${corpo}</div>`;
   }
 
   /** Topo do painel: os quatro grupos do menu e as telas de cada um. */
@@ -1147,10 +1226,10 @@ export function montar(app: HTMLElement) {
   const IC_SINO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>`;
   function painel() {
     const [t, cont] = titulo();
-    const restrita = (id: string) => (id === "equipe" && !podeEquipe()) || (id === "registro" && eu?.papel !== "Dono");
+    const restrita = (id: string) => ((id === "equipe" || id === "registro") && !souPrincipal()) || abaBloq(id);
     const abas = [...ABAS, ...ABAS_EXTRA].filter(([id]) => !restrita(id));
-    const telas: Record<string, () => string> = { inicio: telaInicio, alunas: npTela, ficha: telaFicha, engajamento: telaEngajamento, layout: npTela, catAba: telaCategoriaAba, config: telaConfig, lixeira: telaLixeira, reduzir: telaReduzir, cursos: npTela, cursoNovo: telaCursoNovo, curso: telaCurso, aula: telaAula, comentarios: telaComentarios, equipe: telaEquipe, registro: telaRegistro };
-    if (restrita(ui.tab)) ui.tab = "inicio";
+    const telas: Record<string, () => string> = { inicio: telaInicio, central: telaCentral, alunas: npTela, ficha: telaFicha, engajamento: telaEngajamento, layout: npTela, catAba: telaCategoriaAba, config: telaConfig, lixeira: telaLixeira, reduzir: telaReduzir, cursos: npTela, cursoNovo: telaCursoNovo, curso: telaCurso, aula: telaAula, comentarios: telaComentarios, equipe: () => CX.tela(), registro: telaRegistro };
+    if (restrita(abaDaTela(ui.tab))) ui.tab = abas[0]?.[0] ?? "inicio";
     if (abaBloq(abaDaTela(ui.tab))) ui.tab = abas.find(([id]) => !abaBloq(id))?.[0] ?? "inicio";
     return `
     <div class="casca casca2">
@@ -1173,6 +1252,7 @@ export function montar(app: HTMLElement) {
           <span class="est3 topo-perfil"><button type="button" class="topo-av-bt" data-a="estado-menu" data-v="perfil" aria-haspopup="menu" aria-expanded="${ui.estMenu === "perfil"}" aria-label="Meu perfil">${avatarEq(eu!.id, eu!.nome, eu!.cor, "topo-av")}</button>${ui.estMenu === "perfil" ? `<span class="pf-pop" role="menu">
             <span class="pf-quem">${avatarEq(eu!.id, eu!.nome, eu!.cor, "pf-av")}<span><b>${h(eu!.nome)}</b><span>${h(eu!.papel)}</span></span></span>
             <button type="button" role="menuitem" data-a="perfil-abrir">${IC_EQ.pessoa}Perfil</button>
+            <button type="button" role="menuitem" data-a="seguranca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Minha segurança</button>
             <button type="button" role="menuitem" data-a="atualizar-dados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>Atualizar dados</button>
             <button type="button" role="menuitem" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>Tema ${tema === "claro" ? "escuro" : "claro"}</button>
             <button type="button" role="menuitem" data-a="sugestoes">${ICONE_MENU.ideia}Sugestões${S.sugestoes.length ? ` <span class="bolinha">${S.sugestoes.length}</span>` : ""}</button>
@@ -1192,12 +1272,13 @@ export function montar(app: HTMLElement) {
       <div class="principal">
         <div class="tp-trilha"${ui.tab === "cursos" || ui.tab === "layout" || ui.tab === "alunas" ? " hidden" : ""}>${(() => { const tela = ui.tab === "cursoNovo" ? "cursos" : ui.tab; const g = GRUPOS_TP.find((x) => x.abas.includes(abaDaTela(tela))); const nome = ([...ABAS, ...ABAS_EXTRA].find(([x]) => x === abaDaTela(tela)) || [, t])[1]; return `<span>Workspace</span><i>/</i><span>AIŌN</span><i>/</i>${g && g.nome !== nome ? `<span>${g.nome}</span><i>/</i>` : ""}<b>${h(nome)}</b>`; })()}</div>
         <div class="conteudo">
-          ${ui.tab === "cursos" || ui.tab === "layout" || ui.tab === "curso" || ui.tab === "aula" || ui.tab === "config" || ui.tab === "catAba" || ui.tab === "cursoNovo" || ui.tab === "inicio" || ui.tab === "alunas" || ui.tab === "engajamento" || ui.tab === "comentarios" ? "" : `<div class="cabecalho"><div class="cab-tit"><div class="cab-linha"><h1>${h(t)}</h1>${ajudaAba()}</div><p class="contagem">${h(ui.tab === "layout" ? "Organize os cursos exibidos na área da aluna." : SUB_ABA[ui.tab] || cont)}</p></div><span style="flex:1"></span>${pilha.length && ui.tab !== "layout" && ui.tab !== "cursos" ? `<button class="botao-neutro" data-a="desfazer-abrir" title="Voltar as últimas alterações">↶ Desfazer (${pilha.length})</button>` : ""}${ui.tab === "inicio" || ui.tab === "engajamento" ? seletorPeriodo() : ui.tab === "registro" ? cabRegistro() : ui.tab === "equipe" && !euPode("adicionar") ? "" : ui.tab === "layout" && !S.catsAba.length ? "" : ACAO_ABA[ui.tab] || ""}</div>`}
+          ${ui.tab === "cursos" || ui.tab === "layout" || ui.tab === "curso" || ui.tab === "aula" || ui.tab === "config" || ui.tab === "catAba" || ui.tab === "cursoNovo" || ui.tab === "inicio" || ui.tab === "central" || ui.tab === "alunas" || ui.tab === "engajamento" || ui.tab === "comentarios" ? "" : `<div class="cabecalho"><div class="cab-tit"><div class="cab-linha"><h1>${h(t)}</h1>${ajudaAba()}</div><p class="contagem">${h(ui.tab === "layout" ? "Organize os cursos exibidos na área da aluna." : SUB_ABA[ui.tab] || cont)}</p></div><span style="flex:1"></span>${pilha.length && ui.tab !== "layout" && ui.tab !== "cursos" ? `<button class="botao-neutro" data-a="desfazer-abrir" title="Voltar as últimas alterações">↶ Desfazer (${pilha.length})</button>` : ""}${ui.tab === "inicio" || ui.tab === "engajamento" ? seletorPeriodo() : ui.tab === "registro" ? cabRegistro() : ui.tab === "equipe" && !euPode("adicionar") ? "" : ui.tab === "layout" && !S.catsAba.length ? "" : ACAO_ABA[ui.tab] || ""}</div>`}
+          ${veArea(abaDaTela(ui.tab)) && !editaArea(abaDaTela(ui.tab)) ? `<div class="so-ver" role="status">Seu acesso nesta tela é só para ver: alterações não são salvas.</div>` : ""}
           ${(telas[ui.tab] || telaInicio)()}
         </div>
       </div>
     </div>
-    ${modal()}`;
+    ${modal()}${CX.janela()}`;
   }
 
   const etiqueta = (txt: string, cor: string) => `<span class="etiqueta" style="color:${cor}">${h(txt)}</span>`;
@@ -1364,14 +1445,23 @@ export function montar(app: HTMLElement) {
       <div class="ini-met m2 m2-total" data-a="ini-lista" data-v="total" role="button" tabindex="0">
         <span class="m2-topo"><span class="m2-rot">Total de alunos(as)</span><span class="m2-ic">${IC_INI.pessoas}</span></span>
         <span class="m2-meio"><span class="ini-met-val">${doG.length}</span></span>
-        <span class="m2-grupo" role="group" aria-label="Grupo">${[["mentoria", "Alunos mentoria"], ["geral", "Alunos geral"]].map(([v, n]) => `<button type="button" data-a="vgx-grupo" data-v="${v}" aria-pressed="${gTot === v}">${n}</button>`).join("")}</span>
+        <span class="m2-grupo" role="group" aria-label="Grupo">${[["mentoria", "Mentoria"], ["geral", "Geral"]].map(([v, n]) => `<button type="button" data-a="vgx-grupo" data-v="${v}" aria-pressed="${gTot === v}">${n}</button>`).join("")}</span>
       </div>`;
+    const concl = atv ? atv.filter((x) => x.tipo === "concluiu") : null;
+    const inic = atv ? new Set(atv.filter((x) => x.tipo === "assistiu" || x.tipo === "concluiu").map((x) => x.aluna + "|" + x.aula)).size : 0;
+    const comPer = S.comentarios.filter((k) => entre(k.criado, de, ate));
+    const moderar = S.comentarios.filter((k) => k.estado === "moderar").length;
+    const ativosB = S.alunas.filter((a) => !a.bloqueada && !vencida(a));
+    const comApp = COM_NOTIF ? ativosB.filter((a) => COM_NOTIF!.has(a.id)).length : null;
+    const onlineHoje = S.alunas.filter((a) => a.ultimoAcesso === hoje()).length;
     const metricas = totalCard + [
-      metrica(IC_INI.pessoas, "Alunas ativas", r ? String(r.ativas) : carregando, r ? "de " + p(r.total, "aluna com acesso", "alunas com acesso") : "Carregando…", r ? variacao(r.ativas, r.ativas_ant, true) : "", linha(diasPer.map((d) => diaR.get(d)?.ativas || 0)), "ini-lista", "ativas"),
-      metrica(IC_INI.onda, "Atividades dos alunos", atv ? String(atv.length) : carregando, "acessos, aulas, e-books, comentários e curtidas", atv ? variacao(atv.length, atvAnt, true) : "", linha(atv ? porDia(atv.map((x) => x.quando)) : []), "ini-ativ-abrir"),
-      metrica(IC_CAL_AG, "Conteúdo liberado", String(lib.length), "itens liberados para as alunas", "", linha(porDia(concPer)), "ini-conteudo"),
-      metrica(IC_INI.pessoa, "Novas alunas", String(novas.length), "cadastradas no período", variacao(novas.length, novasAnt, true), linha(porDia(novas.map((a) => a.criadaEm))), "ini-lista", "novas"),
+      metrica(IC_INI.pessoas, "Alunos ativos", r ? String(r.ativas) : carregando, r ? "de " + p(r.total, "aluno com acesso", "alunos com acesso") : "Carregando…", r ? variacao(r.ativas, r.ativas_ant, true) : "", linha(diasPer.map((d) => diaR.get(d)?.ativas || 0)), "ini-lista", "ativas"),
+      metrica(IC_INI.pessoa, "Online hoje", String(onlineHoje), "entraram desde 0h", "", "", "ini-ativ-abrir"),
+      metrica(IC_INI.play, "Aulas concluídas", concl ? String(concl.length) : carregando, concl ? "no período · " + p(inic, "aula iniciada", "aulas iniciadas") : "Carregando…", "", linha(concl ? porDia(concl.map((x) => x.quando)) : []), "ini-ativ-abrir"),
+      metrica(IC_INI.balao, "Comentários", String(comPer.length), moderar ? "no período · " + moderar + " aguardando" : "no período · nenhum aguardando", "", linha(porDia(comPer.map((k) => k.criado))), "ir-comentarios"),
+      metrica(IC_INI.onda, "Com app e avisos", comApp === null ? carregando : String(comApp), "de " + ativosB.length + " recebem notificação", "", "", "central-ir", "notif"),
     ].join("");
+    void lib; void concPer; void novasAnt; void atvAnt; void novas;
 
     // Fila única de tarefas, cada uma com a ação direta.
     const ls = listasAcessos(), coms = paraResponder();
@@ -1443,7 +1533,7 @@ export function montar(app: HTMLElement) {
     <section class="tela ativa ini ini2">
       <div class="vgx-cab">
         <div><span class="vgx-sobre">Painel de controle</span><h1>Visão geral</h1><p>Tudo o que você precisa acompanhar, em um só lugar.</p></div>
-        <div class="vgx-dir">${seletorPeriodo()}<span class="est3 vgx-criar"><button type="button" class="al-botao-ouro" data-a="estado-menu" data-v="criar" aria-haspopup="menu" aria-expanded="${ui.estMenu === "criar"}"><span aria-hidden="true">+</span> Criar novo</button>${ui.estMenu === "criar" ? `<span class="cri-fundo" data-a="criar-fechar"></span><span class="cri-modal" role="dialog" aria-modal="true" aria-label="O que deseja criar?">
+        <div class="vgx-dir">${segPeriodo()}${seletorPeriodo()}<button type="button" class="vgx-bt" data-a="aba" data-v="alunas">Liberar acesso</button><span class="est3 vgx-criar"><button type="button" class="al-botao-ouro" data-a="estado-menu" data-v="criar" aria-haspopup="menu" aria-expanded="${ui.estMenu === "criar"}"><span aria-hidden="true">+</span> Criar novo</button>${ui.estMenu === "criar" ? `<span class="cri-fundo" data-a="criar-fechar"></span><span class="cri-modal" role="dialog" aria-modal="true" aria-label="O que deseja criar?">
           <span class="cri-cab"><b>O que deseja criar?</b><button type="button" class="cri-x" data-a="criar-fechar" aria-label="Fechar">${xis}</button></span>
           <span class="cri-opcoes">
             <button type="button" data-a="curso-novo">${ICONE_MENU.cursos || IC_INI.play}<b>Produto</b><span>Curso, e-book ou áudio</span></button>
@@ -1452,7 +1542,7 @@ export function montar(app: HTMLElement) {
           </span>
         </span>` : ""}</span></div>
       </div>
-      <button type="button" class="vgx-atencao${nTarefas ? "" : " ok"}" data-a="estado-menu" data-v="sino"><i aria-hidden="true"></i><span>${nTarefas ? `<b>${p(nTarefas, "ponto de atenção", "pontos de atenção")} na operação.</b> Priorize comentários pendentes e acessos próximos do vencimento.` : "<b>Tudo em dia na operação.</b> Nenhum comentário ou acesso pedindo atenção."}</span><span class="vgx-abrir">${IC_INI.seta}Abrir central</span></button>
+      ${(() => { const g = pendencias(), n = g.total; const et = (v: string, q: number, t1: string, t2: string) => q ? `<button type="button" class="vgx-et" data-a="central-ir" data-v="${v}">${p(q, t1, t2)}</button>` : ""; return `<div class="vgx-atencao vgx-faixa${n ? "" : " ok"}"><i aria-hidden="true"></i><span class="vgx-faixa-txt">${n ? `<b>${p(n, "pendência", "pendências")} para resolver.</b>` : "<b>Tudo em dia na operação.</b> Nada pedindo uma ação sua agora."}</span>${n ? `<span class="vgx-ets">${et("comentarios", g.comentarios.length, "comentário para moderar", "comentários para moderar")}${et("nunca", g.nunca.length, "aluno nunca entrou", "alunos nunca entraram")}${et("parados", g.parados.length, "aluno parado há 14+ dias", "alunos parados há 14+ dias")}${et("vencem", g.vencem.length, "acesso vencendo", "acessos vencendo")}${et("notif", g.semNotif.length, "aluno sem avisos no celular", "alunos sem avisos no celular")}${et("conteudo", g.rascunhos.length, "produto em rascunho", "produtos em rascunho")}</span>` : ""}<button type="button" class="vgx-abrir" data-a="aba" data-v="central">${IC_INI.seta}Abrir central</button></div>`; })()}
       ${INI_EXTRA ? `<div class="ini-boas">
         <div class="ini-boas-txt">
           <span class="ini-boas-data">${h(dataLonga.charAt(0).toUpperCase() + dataLonga.slice(1))}</span>
@@ -1569,26 +1659,38 @@ export function montar(app: HTMLElement) {
           <svg class="vgx-anel" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="fundo"/><circle cx="60" cy="60" r="52" class="val" stroke-dasharray="${((eng / 100) * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/><text x="60" y="62" text-anchor="middle" class="n">${eng}<tspan>%</tspan></text><text x="60" y="80" text-anchor="middle" class="r">ENGAJAMENTO</text></svg>
           <ul class="vgx-leg">${[["Constantes", cons, "c1"], ["Retomando", ret, "c2"], ["Distantes", dist, "c3"]].map(([n, v, c]) => `<li><i class="${c}"></i>${n}<b>${pc(v as number)}%</b></li>`).join("")}</ul>
         </div>
+        ${dist ? `<footer class="vgx-cpe"><span>${p(dist, "aluno distante", "alunos distantes")}</span><button type="button" class="vgx-link" data-a="central-ir" data-v="parados">${IC_INI.seta}Chamar de volta</button></footer>` : ""}
       </section>`;
     // Conteúdo agendado: o que tem data de liberação no futuro (curso, módulo, aula ou liberação marcada para alunas).
     const agoraIso = new Date().toISOString();
     const futuro = (d: string) => !!d && (d.includes("T") ? d > agoraIso : d > hoje());
-    const ag = new Map<string, { titulo: string; curso: string; quando: string }>();
-    const poe = (id: string, titulo: string, curso: string, quando: string) => { const x = ag.get(id); if (!x || quando < x.quando) ag.set(id, { titulo, curso, quando }); };
+    const ag = new Map<string, { titulo: string; curso: string; quando: string; tipo: string; id: string }>();
+    const poe = (tipo: string, id: string, titulo: string, curso: string, quando: string) => { const x = ag.get(tipo + id); if (!x || quando < x.quando) ag.set(tipo + id, { titulo, curso, quando, tipo, id }); };
     for (const c of S.cursos) {
-      if (futuro(c.libera)) poe(c.id, c.nome, c.nome, c.libera);
+      if (futuro(c.libera)) poe("curso", c.id, c.nome, c.nome, c.libera);
       for (const m of c.modulos) {
-        if (futuro(m.libera)) poe(m.id, m.nome, c.nome, m.libera);
-        for (const x of m.aulas) if (futuro(x.libera)) poe(x.id, x.nome, c.nome, x.libera);
+        if (futuro(m.libera)) poe("modulo", m.id, m.nome, c.nome, m.libera);
+        for (const x of m.aulas) if (futuro(x.libera)) poe("aula", x.id, x.nome, c.nome, x.libera);
       }
     }
-    for (const al of S.alunas) for (const k of al.concessoes) if (k.abre && k.abre > agoraIso) { const x = acharAula(k.alvo); if (x) poe(x.a.id, x.a.nome, x.c.nome, k.abre); }
+    for (const al of S.alunas) for (const k of al.concessoes) if (k.abre && k.abre > agoraIso) { const x = acharAula(k.alvo); if (x) poe("acesso", x.a.id, x.a.nome, x.c.nome, k.abre); }
     const agendados = [...ag.values()].sort((x, y) => x.quando.localeCompare(y.quando)).slice(0, 4);
+    const vivos = S.cursos.flatMap((c) => c.modulos.filter((m) => m.vivo && m.vivo.data && futuro(m.vivo.data)).map((m) => ({ c, m, quando: m.vivo!.data }))).sort((x, y) => x.quando.localeCompare(y.quando)).slice(0, 3);
+    const lim30 = diaDe(new Date(Date.now() + 30 * 864e5));
+    const venc30 = S.alunas.filter((a) => !a.bloqueada && a.validade && a.validade >= hoje() && a.validade <= lim30).sort((x, y) => x.validade.localeCompare(y.validade));
     const quandoLib = (d: string) => { const dia = br(diaDe(d.includes("T") ? d : d + "T12:00:00")); return d.includes("T") ? dia + " às " + new Date(d).toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }) : dia; };
+    const vazioAg = (t: string) => `<p class="vgx-ag-vazio">${t}</p>`;
     const recente = `
-      <section class="vgx-card vgx-recente">
-        <header class="vgx-scab"><h3>Conteúdo agendado</h3><button type="button" class="vgx-link" data-a="aba" data-v="cursos">${IC_INI.seta}Ver todos</button></header>
-        <ol class="vgx-tl">${agendados.map((x) => `<li><b>${h(x.curso)}</b><span>${x.titulo !== x.curso ? h(x.titulo) + " · " : ""}Libera em ${quandoLib(x.quando)}</span></li>`).join("") || `<li class="vazio">Nenhum conteúdo agendado para liberação.</li>`}</ol>
+      <section class="vgx-card vgx-recente vgx-agenda">
+        <header class="vgx-scab"><h3>Agenda</h3><button type="button" class="vgx-link" data-a="aba" data-v="cursos">${IC_INI.seta}Ver produtos</button></header>
+        <div class="vgx-ag">
+          <p class="vgx-ag-rot">Próximas aulas ao vivo</p>
+          ${vivos.map((x) => `<div class="vgx-ag-l"><span><b>${h(x.m.nome)}</b><small>${h(x.c.nome)} · ${quandoLib(x.quando)}</small></span></div>`).join("") || vazioAg("Nenhuma aula ao vivo marcada.")}
+          <p class="vgx-ag-rot">Liberações programadas</p>
+          ${agendados.map((x) => `<div class="vgx-ag-l"><span><b>${h(x.titulo)}</b><small>${x.titulo !== x.curso ? h(x.curso) + " · " : ""}${x.tipo === "acesso" ? "para alunos, " : ""}libera em ${quandoLib(x.quando)}</small></span><button type="button" class="vgx-bt" data-a="agenda-abrir" data-v="${x.tipo}" data-id="${x.id}">Abrir agora</button></div>`).join("") || vazioAg("Nada com data para abrir.")}
+          <p class="vgx-ag-rot">Acessos que vencem em 30 dias</p>
+          ${venc30.slice(0, 4).map((a) => `<div class="vgx-ag-l"><span><b>${h(a.nome)}</b><small>vence em ${br(a.validade)}</small></span><button type="button" class="vgx-bt" data-a="renovar" data-id="${a.id}">Renovar</button></div>`).join("") || vazioAg("Nenhum acesso vence nos próximos 30 dias.")}
+        </div>
       </section>`;
     const venc = S.alunas.filter((a) => !a.bloqueada && a.validade && a.validade >= hoje()).sort((x, y) => x.validade.localeCompare(y.validade)).slice(0, 5);
     const tabela = `
@@ -1613,10 +1715,168 @@ export function montar(app: HTMLElement) {
         <section class="vgx-card vgx-novo"><span class="vgx-sobre">Próximo conteúdo</span><h3>Crie uma nova jornada.</h3><p>Cursos, e-books ou áudios, com uma etapa para cada decisão.</p><button type="button" class="al-botao-ouro" data-a="curso-novo"><span aria-hidden="true">+</span> Criar produto</button></section>
       </div>`;
     return `
+      ${vgxBiblioteca()}
       <div class="vgx-meio">${central}<div class="vgx-col">${ritmo}${recente}</div></div>
+      ${vgxProdutos()}
+      ${vgxRecentes()}
+      ${vgxSaude()}
       ${tabela}
       ${rascunhos}
       <footer class="vgx-rodape"><span>AIŌN · Administração</span></footer>`;
+  }
+  /* ---------- Visão geral: biblioteca, alunos por produto, mais assistidas, recentes e saúde (21/11/2026) ---------- */
+  const tipoProduto = (c: Curso) => (c.tipo === "ebook" ? "E-book" : c.tipo === "audio" ? "Áudio" : "Vídeo");
+  const alunosAtivos = () => S.alunas.filter((a) => !a.bloqueada && !vencida(a));
+  /** Tudo o que a Central de atenção lista, por grupo. */
+  function pendencias() {
+    const ls = listasAcessos();
+    const g = {
+      comentarios: paraResponder(),
+      nunca: ls.find((l) => l.id === "comecar")!.lista,
+      vencem: ls.find((l) => l.id === "vencem")!.lista,
+      parados: ls.find((l) => l.id === "parada")!.lista,
+      semNotif: COM_NOTIF ? alunosAtivos().filter((a) => a.ultimoAcesso && !COM_NOTIF!.has(a.id)) : [],
+      rascunhos: S.cursos.filter((c) => c.rascunho),
+    };
+    return { ...g, total: g.comentarios.length + g.nunca.length + g.vencem.length + g.parados.length + g.semNotif.length + g.rascunhos.length };
+  }
+  function vgxBiblioteca() {
+    const pub = S.cursos.filter((c) => !c.rascunho);
+    const nTipo = (t: string) => pub.filter((c) => tipoProduto(c) === t).length;
+    const mods = pub.reduce((n, c) => n + c.modulos.length, 0);
+    const aulas = pub.flatMap((c) => c.modulos.flatMap((m) => m.aulas));
+    const aulasPub = aulas.filter((a) => a.pub && !a.rascunho).length;
+    const pdfs = aulas.filter((a) => a.tipo === "pdf").length;
+    const vivos = pub.reduce((n, c) => n + c.modulos.filter((m) => m.vivo).length, 0);
+    const item = (ic: string, n: number, rot: string, acao = "aba", v = "cursos") => `<button type="button" class="vgx-bib-it" data-a="${acao}" data-v="${v}"><span class="vgx-lic ouro">${ic}</span><span><b>${n}</b><small>${rot}</small></span></button>`;
+    return `
+      <section class="vgx-card vgx-bib">
+        <header class="vgx-scab"><h3>Sua biblioteca</h3><button type="button" class="vgx-link" data-a="aba" data-v="cursos">${IC_INI.seta}Ver produtos</button></header>
+        <div class="vgx-bib-grade">
+          ${item(IC_INI.play, nTipo("Vídeo"), nTipo("Vídeo") === 1 ? "Curso em vídeo" : "Cursos em vídeo")}
+          ${item(ICONE_MENU.layout, nTipo("E-book"), "E-books")}
+          ${item(IC_INI.onda, nTipo("Áudio"), "Áudios")}
+          ${item(ICONE_MENU.cursos || IC_INI.play, mods, "Módulos")}
+          ${item(IC_INI.play, aulasPub, "Aulas publicadas")}
+          ${item(ICONE_MENU.layout, pdfs, "Conteúdos em PDF")}
+          ${item(IC_INI.balao, vivos, "Aulas ao vivo")}
+          ${item(IC_INI.seta, S.cursos.length - pub.length, "Em rascunho")}
+        </div>
+      </section>`;
+  }
+  function vgxProdutos() {
+    // Alunos com acesso a cada produto e quanto concluíram em média.
+    const ativos = alunosAtivos();
+    const libs = new Map(ativos.map((a) => [a.id, new Set(aulasDaLiberacao(a))]));
+    const linhas = S.cursos.filter((c) => !c.rascunho).map((c) => {
+      const ids = c.modulos.flatMap((m) => m.aulas.filter((x) => x.pub && !x.rascunho).map((x) => x.id));
+      const com = ativos.filter((a) => ids.some((id) => libs.get(a.id)!.has(id)));
+      const pct = com.length && ids.length ? Math.round((com.reduce((t, a) => t + ids.filter((id) => a.feitas.has(id)).length / ids.length, 0) / com.length) * 100) : 0;
+      const parados = com.filter((a) => !ids.some((id) => a.feitas.has(id))).length;
+      return { c, n: com.length, pct, parados };
+    }).sort((x, y) => (prodOrd === "conclusao" ? y.pct - x.pct : 0) || y.n - x.n || x.c.nome.localeCompare(y.c.nome, "pt"));
+    const vis = linhas.slice(0, 6), resto = linhas.slice(6);
+    // Aulas mais assistidas no período (alunos diferentes que assistiram, concluíram ou abriram).
+    const { de, ate, chave } = periodoIni();
+    const atv = ativ && ativ.chave === chave ? ativ.lista.filter((x) => { const d = diaDe(x.quando); return d >= de && d <= ate && (x.tipo === "assistiu" || x.tipo === "concluiu" || x.tipo === "abriu_ebook") && x.aula; }) : null;
+    const porAula = new Map<string, Set<string>>();
+    for (const x of atv || []) { if (!porAula.has(x.aula)) porAula.set(x.aula, new Set()); porAula.get(x.aula)!.add(x.aluna); }
+    // A atividade traz o título da aula (não o id): acha a aula pelo nome para abrir ao clicar.
+    const porNome = new Map<string, { a: Aula; c: Curso }>();
+    for (const c of S.cursos) for (const m of c.modulos) for (const a of m.aulas) if (!porNome.has(a.nome)) porNome.set(a.nome, { a, c });
+    const top = [...porAula.entries()].map(([nome, q]) => ({ nome, x: porNome.get(nome) || null, n: q.size })).sort((a, b) => b.n - a.n).slice(0, 5);
+    return `
+      <div class="vgx-meio">
+        <section class="vgx-card">
+          <header class="vgx-scab"><h3>Alunos por produto</h3><span class="vgx-seg" role="group" aria-label="Ordenar">${[["alunos", "Mais alunos"], ["conclusao", "Mais concluído"]].map(([v, n]) => `<button type="button" data-a="vgx-prod-ord" data-v="${v}" aria-pressed="${prodOrd === v}">${n}</button>`).join("")}</span></header>
+          ${vis.map((l) => `<button type="button" class="vgx-prod" data-a="abrir-curso" data-id="${l.c.id}"><span class="vgx-prod-nome"><b>${h(l.c.nome)}</b><small>${tipoProduto(l.c)}${l.n && l.parados ? " · " + p(l.parados, "sem começar", "sem começar") : ""}</small></span><span class="vgx-num">${l.n}</span><span class="vgx-prog"><i style="width:${l.pct}%"></i></span><span class="vgx-pct">${l.pct}%</span></button>`).join("") || `<p class="vgx-vazio">Nenhum produto publicado.</p>`}
+          ${resto.length ? `<footer class="vgx-cpe"><span>+ ${p(resto.length, "produto", "produtos")} com ${p(resto.reduce((t, l) => t + l.n, 0), "acesso", "acessos")} no total</span><button type="button" class="vgx-link" data-a="aba" data-v="cursos">${IC_INI.seta}Ver todos</button></footer>` : ""}
+        </section>
+        <section class="vgx-card">
+          <header class="vgx-scab"><h3>Mais assistidas no período</h3><button type="button" class="vgx-link" data-a="aba" data-v="engajamento">${IC_INI.seta}Engajamento</button></header>
+          <ol class="vgx-top">${!atv ? `<li class="vazio">Carregando…</li>` : top.map((t, i) => `<li><span class="vgx-top-n">${i + 1}</span><button type="button" class="vgx-top-txt"${t.x ? ` data-a="abrir-aula" data-id="${t.x.a.id}"` : ""}><b>${h(t.nome)}</b><small>${h(t.x ? t.x.c.nome : "")}</small></button><span class="vgx-top-q">${p(t.n, "aluno", "alunos")}</span></li>`).join("") || `<li class="vazio">Ninguém assistiu aulas no período.</li>`}</ol>
+        </section>
+      </div>`;
+  }
+  function vgxRecentes() {
+    const alunos = [...S.alunas].sort((x, y) => (y.criadaEm || "").localeCompare(x.criadaEm || "")).slice(0, 5);
+    const conteudos = S.cursos.flatMap((c) => c.modulos.flatMap((m) => m.aulas.filter((a) => a.pub && !a.rascunho).map((a) => ({ a, c, q: a.publicadoEm || a.criado })))).sort((x, y) => (y.q || "").localeCompare(x.q || "")).slice(0, 5);
+    const quando = (iso: string) => (iso ? br(diaDe(iso)) : "—");
+    return `
+      <div class="vgx-duas">
+        <section class="vgx-card">
+          <header class="vgx-scab"><h3>Últimos alunos</h3><button type="button" class="vgx-link" data-a="ir-alunas-recentes">${IC_INI.seta}Ver todos</button></header>
+          ${alunos.map((a) => `<button type="button" class="vgx-rec" data-a="ini-abrir-aluna" data-id="${a.id}">${aaAvatar(a)}<span class="vgx-rec-txt"><b>${h(a.nome)}</b><small>${h(cursoPrincipal(a))}</small></span>${a.ultimoAcesso ? "" : `<span class="vgx-pill">nunca entrou</span>`}<span class="vgx-rec-q">${quando(a.criadaEm)}</span></button>`).join("") || `<p class="vgx-vazio">Nenhum aluno ainda.</p>`}
+        </section>
+        <section class="vgx-card">
+          <header class="vgx-scab"><h3>Últimos conteúdos publicados</h3><button type="button" class="vgx-link" data-a="aba" data-v="cursos">${IC_INI.seta}Ver todos</button></header>
+          ${conteudos.map((x) => `<button type="button" class="vgx-rec" data-a="abrir-aula" data-id="${x.a.id}"><span class="vgx-lic ouro">${x.a.tipo === "pdf" ? ICONE_MENU.layout : IC_INI.play}</span><span class="vgx-rec-txt"><b>${h(x.a.nome)}</b><small>${h(x.c.nome)}</small></span><span class="vgx-rec-q">${quando(x.q)}</span></button>`).join("") || `<p class="vgx-vazio">Nada publicado ainda.</p>`}
+        </section>
+        <section class="vgx-card vgx-agora">
+          <header class="vgx-scab"><h3>Acontecendo agora</h3><button type="button" class="vgx-link" data-a="ini-ativ-abrir">${IC_INI.seta}Ver todas</button></header>
+          <div class="ini-lista">${!ativ ? `<p class="vgx-vazio">Carregando…</p>` : [...ativ.lista].sort((x, y) => y.quando.localeCompare(x.quando)).slice(0, 6).map(linhaAtividade).join("") || `<p class="vgx-vazio">Nenhuma atividade ainda.</p>`}</div>
+        </section>
+      </div>`;
+  }
+  function vgxSaude() {
+    const g = pendencias();
+    const nomesEq = S.equipe.filter((e) => e.ultimo && diaDe(e.ultimo) === hoje()).map((e) => primeiroNome(e.nome));
+    const item = (rot: string, n: number | string, sub: string, acao: string, v: string) => `<button type="button" class="vgx-saude-it" data-a="${acao}" data-v="${v}"><small>${rot}</small><b>${n}</b><span>${sub}</span></button>`;
+    return `
+      <section class="vgx-card">
+        <header class="vgx-scab"><h3>Saúde da operação</h3><button type="button" class="vgx-link" data-a="aba" data-v="central">${IC_INI.seta}Abrir central</button></header>
+        <div class="vgx-saude">
+          ${item("Nunca entraram", g.nunca.length, g.nunca.length ? "Reenviar acesso" : "Todos já entraram", "central-ir", "nunca")}
+          ${item("Sem avisos no celular", COM_NOTIF ? g.semNotif.length : "…", g.semNotif.length ? "Enviar link do app" : "Todos recebem", "central-ir", "notif")}
+          ${item("Parados há 14+ dias", g.parados.length, g.parados.length ? "Chamar de volta" : "Ninguém parado", "central-ir", "parados")}
+          ${item("Acessos vencendo", g.vencem.length, "nos próximos 15 dias", "central-ir", "vencem")}
+          ${item("Rascunhos", g.rascunhos.length, g.rascunhos.length ? "Continuar editando" : "Nada pendente", "central-ir", "conteudo")}
+          ${S.equipe.length ? item("Equipe no painel hoje", nomesEq.length, nomesEq.join(", ") || "ninguém ainda", "aba", eu?.papel === "Dono" ? "registro" : "equipe") : ""}
+        </div>
+      </section>`;
+  }
+  /** Central de atenção: cada pendência com a ação para resolver na própria linha. */
+  function telaCentral() {
+    const g = pendencias();
+    // Resolvidos hoje: o histórico da equipe e os contatos registrados com alunos hoje.
+    const contHoje = S.alunas.flatMap((al) => al.contatos.filter((k) => k.quando && diaDe(k.quando) === hoje()).map((k) => ({ texto: k.resultado + " · " + al.nome, quem: k.quem, quando: k.quando })));
+    const resolvidos = [...S.historico.filter((x) => x.quando && diaDe(x.quando) === hoje()).map((x) => ({ texto: x.texto, quem: x.quem, quando: x.quando })), ...contHoje].sort((x, y) => y.quando.localeCompare(x.quando));
+    const lote = (acao: string, grupo: string, lista: Aluna[], rotulo: string) => { const com = lista.filter((a) => a.celular).length; return com > 1 ? `<button type="button" class="vgx-bt ouro" data-a="fila-iniciar" data-v="${acao}" data-g="${grupo}">${rotulo} ${com}</button>` : ""; };
+    const abas: [string, string, number][] = [["tudo", "Tudo", g.total], ["comentarios", "Comentários", g.comentarios.length], ["nunca", "Nunca entraram", g.nunca.length], ["vencem", "Vencendo", g.vencem.length], ["parados", "Parados", g.parados.length], ["notif", "Sem avisos no celular", g.semNotif.length], ["conteudo", "Conteúdo", g.rascunhos.length], ["resolvidos", "Resolvidos hoje", resolvidos.length]];
+    const ab = centralAba;
+    const ver = (id: string) => ab === "tudo" || ab === id;
+    const grupo = (id: string, titulo: string, sub: string, n: number, lote: string, corpo: string) => !ver(id) || ab === "resolvidos" || (ab === "tudo" && !n) ? "" : `
+      <section class="vgx-card ct-grupo" id="central-${id}">
+        <header class="vgx-scab"><div><h3>${titulo} <span class="vgx-cont">${n}</span></h3><p class="ct-sub">${sub}</p></div>${n && lote ? lote : ""}</header>
+        ${n ? corpo : `<p class="vgx-vazio">✓ Nada aqui. Tudo em dia.</p>`}
+      </section>`;
+    const quem = (a: Aluna, sub: string) => `<button type="button" class="ct-quem" data-a="ficha" data-id="${a.id}">${aaAvatar(a)}<span><b>${h(a.nome)}</b><small>${sub}</small></span></button>`;
+    const dias = (iso: string) => diasEntre(diaDe(iso), hoje());
+    const linhas = [
+      grupo("comentarios", "Comentários aguardando moderação", "Aprove para aparecer para os alunos, responda ou oculte.", g.comentarios.length, `<button type="button" class="vgx-link" data-a="ir-comentarios">${IC_INI.seta}Moderação completa</button>`,
+        g.comentarios.map((k) => `<div class="ct-linha">${avatarDe(k.autoraId, k.autora)}<span class="ct-txt"><b>${h(k.autora)} · ${haTempo(k.criado)}</b><small>${h(ctxAula(k.aula))}</small><span class="ct-cit">“${h(k.texto)}”</span></span><span class="ct-acoes"><button type="button" class="vgx-bt ouro" data-a="com-publicar" data-id="${k.id}">Aprovar</button><button type="button" class="vgx-bt" data-a="ini-moderar" data-id="${k.id}">Responder</button><button type="button" class="vgx-bt" data-a="com-ocultar" data-id="${k.id}">Ocultar</button></span></div>`).join("")),
+      grupo("nunca", "Nunca entraram no app", "Receberam login e código, mas ainda não abriram. Normalmente a mensagem não chegou.", g.nunca.length, lote("whatsapp", "nunca", g.nunca, "Reenviar acesso para os"),
+        g.nunca.map((a) => `<div class="ct-linha">${quem(a, "cadastrado em " + br(cadastroDe(a)) + (a.criadaEm ? " · há " + p(dias(a.criadaEm), "dia", "dias") : ""))}<span class="ct-acoes"><button type="button" class="vgx-bt ouro" data-a="whatsapp" data-id="${a.id}">Enviar acesso no WhatsApp</button><button type="button" class="vgx-bt" data-a="copiar-acesso" data-id="${a.id}">Copiar acesso</button></span></div>`).join("")),
+      grupo("vencem", "Acessos que vencem em 15 dias", "Renove antes de a pessoa perder o acesso.", g.vencem.length, "",
+        g.vencem.map((a) => `<div class="ct-linha">${quem(a, "vence em " + br(a.validade))}<span class="ct-acoes"><button type="button" class="vgx-bt ouro" data-a="renovar" data-id="${a.id}">Renovar</button><button type="button" class="vgx-bt" data-a="whatsapp-volta" data-id="${a.id}">WhatsApp</button></span></div>`).join("")),
+      grupo("parados", "Sem entrar há mais de 14 dias", "O contato registrado fica na ficha do aluno.", g.parados.length, lote("whatsapp-volta", "parados", g.parados, "Mandar lembrete para os"),
+        g.parados.map((a) => `<div class="ct-linha">${quem(a, "último acesso " + br(a.ultimoAcesso) + " · há " + p(diasEntre(a.ultimoAcesso, hoje()), "dia", "dias"))}<span class="ct-acoes"><button type="button" class="vgx-bt ouro" data-a="whatsapp-volta" data-id="${a.id}">Chamar no WhatsApp</button><button type="button" class="vgx-bt" data-a="contato" data-id="${a.id}">Registrar contato</button></span></div>`).join("")),
+      grupo("notif", "Não recebem avisos no celular", "Não instalaram o app ou não aceitaram as notificações: não ficam sabendo de aula nova.", g.semNotif.length, lote("central-app", "notif", g.semNotif, "Enviar link do app para os"),
+        !COM_NOTIF ? `<p class="vgx-vazio">Carregando…</p>` : g.semNotif.map((a) => `<div class="ct-linha">${quem(a, a.celular ? "WhatsApp " + fone(a.celular) : "sem WhatsApp cadastrado")}<span class="ct-acoes"><button type="button" class="vgx-bt ouro" data-a="central-app" data-id="${a.id}">Enviar link do app</button></span></div>`).join("")),
+      grupo("conteudo", "Conteúdo esperando você", "Produtos em rascunho: os alunos ainda não veem.", g.rascunhos.length, "",
+        g.rascunhos.map((c) => `<div class="ct-linha"><span class="vgx-lic ouro">${ICONE_MENU.cursos || IC_INI.play}</span><span class="ct-txt"><b>${h(c.nome)}</b><small>${tipoProduto(c)} · ${p(c.modulos.length, "módulo", "módulos")} · ${p(totalAulas(c), "aula", "aulas")}</small></span><span class="ct-acoes"><button type="button" class="vgx-bt ouro" data-a="abrir-curso" data-id="${c.id}">Continuar editando</button></span></div>`).join("")),
+    ].join("");
+    return `
+    <section class="tela ativa ini ini2">
+      <button type="button" class="vgx-link fraco" data-a="aba" data-v="inicio">← Voltar para a Visão geral</button>
+      <div class="vgx-cab">
+        <div><span class="vgx-sobre">Visão geral</span><h1>Central de atenção</h1><p>Tudo que pede uma ação sua, com o botão para resolver na própria linha. O que for resolvido sai da lista.</p></div>
+        <div class="vgx-dir"><span class="vgx-pill">${p(g.total, "pendência", "pendências")}</span></div>
+      </div>
+      ${filaEnvio ? (() => { const f = filaEnvio!, prox = S.alunas.find((x) => x.id === f.ids[f.i]); return `<div class="ct-fila" role="status"><span><b>${h(f.titulo)}</b> · ${f.i} de ${f.ids.length} enviados.${prox ? " Próximo: " + h(prox.nome) + "." : ""}</span>${prox ? `<button type="button" class="vgx-bt ouro" data-a="fila-proximo">Enviar para ${h(primeiroNome(prox.nome))}</button>` : ""}<button type="button" class="vgx-bt" data-a="fila-parar">${prox ? "Parar" : "Concluir"}</button></div>`; })() : ""}
+      <nav class="ct-abas" aria-label="Filtrar pendências">${abas.map(([v, n, c]) => `<button type="button" data-a="central-aba" data-v="${v}" aria-pressed="${ab === v}">${n}<span class="vgx-cont">${c}</span></button>`).join("")}</nav>
+      ${ab === "resolvidos" ? `<section class="vgx-card ct-grupo"><header class="vgx-scab"><div><h3>Resolvidos hoje <span class="vgx-cont">${resolvidos.length}</span></h3><p class="ct-sub">O que a equipe fez hoje no painel (envios, contatos, moderação, liberações).</p></div></header>${resolvidos.map((x) => `<div class="ct-linha"><span class="ct-txt"><b>${h(x.texto)}</b><small>${h(x.quem)} · ${new Date(x.quando).toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" })}</small></span></div>`).join("") || `<p class="vgx-vazio">Nada resolvido ainda hoje.</p>`}</section>` : linhas || `<section class="vgx-card"><p class="vgx-vazio">✓ Tudo em dia. Nada pedindo uma ação sua agora.</p></section>`}
+    </section>`;
   }
   const GRUPO_ATV: Record<Atividade["tipo"], string> = { acessou: "acessou", assistiu: "aulas", concluiu: "aulas", abriu_ebook: "ebooks", comentou: "comentarios", respondeu: "comentarios", curtiu: "curtidas", curtiu_comentario: "curtidas" };
   /** Cada aula/e-book liberado hoje para pelo menos uma aluna ativa, com quantas têm. */
@@ -1679,6 +1939,12 @@ export function montar(app: HTMLElement) {
   }
   /** O seletor de período, no alto do Início. */
   const diaCurto = (d: string) => { const [a, m, dd] = d.split("-"); return Number(dd) + " " + ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."][Number(m) - 1] + " " + a; };
+  /** Atalhos do período (Hoje, 7 dias, 30 dias); "Personalizado" é o seletor ao lado. */
+  function segPeriodo() {
+    const { de, ate } = periodoIni(), hj = hoje(), menos = (n: number) => diaDe(new Date(Date.now() - n * 864e5));
+    const atual = ate !== hj ? "" : de === hj ? "hoje" : de === menos(6) ? "7" : de === menos(29) ? "30" : "";
+    return `<span class="vgx-seg" role="group" aria-label="Período">${[["hoje", "Hoje"], ["7", "7 dias"], ["30", "30 dias"]].map(([v, n]) => `<button type="button" data-a="ini-periodo-rapido" data-v="${v}" aria-pressed="${atual === v}">${n}</button>`).join("")}</span>`;
+  }
   function seletorPeriodo() {
     const { de, ate } = periodoIni();
     return `<span class="ini-periodo">
@@ -2205,9 +2471,9 @@ export function montar(app: HTMLElement) {
       empurrao: q("empurrao", "Precisam de um empurrão", "pararam ou quase não começaram", "Ninguém precisa agora", guia("empurrao"), "Nenhuma aluna precisa de um empurrão agora."),
       ritmo: q("ritmo", "No ritmo", "assistem, mas devagar ou com intervalos", "Ninguém neste grupo", guia("ritmo"), "Nenhuma aluna neste grupo."),
       avancando: q("avancando", "Avançando", "assistem e voltam com frequência", "Ninguém neste grupo ainda", guia("avancando"), "Nenhuma aluna neste grupo."),
-      recem: q("recem", "Recém-chegadas", "cadastradas há até 7 dias, sem o primeiro acesso", "Nenhuma recém-chegada", guia("recem"), "Nenhuma recém-chegada."),
+      recem: q("recem", "Recém-chegados", "cadastradas há até 7 dias, sem o primeiro acesso", "Nenhum recém-chegado", guia("recem"), "Nenhum recém-chegado."),
       semcontato: q("semcontato", "Sem contato há 7 dias", "ninguém da equipe falou com elas na semana", "Todas tiveram contato", "Ninguém da equipe registrou contato com elas nos últimos 7 dias. Ligue ou mande recado e clique em Registrar contato.", "Todas tiveram contato nos últimos 7 dias."),
-      todas: q("todas", "Todas as alunas", "ranking pela nota · média " + media, "Nenhuma aluna ativa ainda", "Da maior para a menor nota. A nota vai de 0 a 100: aulas concluídas, último acesso e comentários. Bloqueadas ou com acesso vencido ficam fora.", "Nenhuma aluna ativa ainda."),
+      todas: q("todas", "Todos os alunos", "ranking pela nota · média " + media, "Nenhum aluno ativo ainda", "Da maior para a menor nota. A nota vai de 0 a 100: aulas concluídas, último acesso e comentários. Bloqueadas ou com acesso vencido ficam fora.", "Nenhum aluno ativo ainda."),
     };
     quadros.empurrao.ajuda = ajudaDe("empurrao");
     quadros.ritmo.ajuda = ajudaDe("ritmo");
@@ -2246,7 +2512,7 @@ export function montar(app: HTMLElement) {
     const bom = (v > 0) === subirEhBom;
     return `<span class="eng-var ${bom ? "bom" : "ruim"}">${v > 0 ? "↑" : "↓"} ${Math.abs(v)}%</span>`;
   };
-  function telaEngajamento() {
+  function engBase() {
     carregarResumoEng();
     const { ate, chave } = periodoIni();
     const r = resEng && resEng.chave === chave ? resEng.r : null;
@@ -2254,7 +2520,7 @@ export function montar(app: HTMLElement) {
     const media = base.length ? Math.round(base.reduce((s, x) => s + x.nota, 0) / base.length) : 0;
     const semContato = (x: Aluna) => !x.contatos.some((c) => diasEntre(diaDe(c.quando), hoje()) <= 7);
     const grupo = (g: string) => (x: Aluna) => nivel(x)[2] === g;
-    const FIL: [string, string, (x: Aluna) => boolean][] = [["todas", "Todas", () => true], ["avancando", "Avançando", grupo("avancando")], ["ritmo", "No ritmo", grupo("ritmo")], ["empurrao", "Precisa de um empurrão", grupo("empurrao")], ["recem", "Recém-chegadas", grupo("recem")], ["semcontato", "Sem contato há 7 dias", semContato]];
+    const FIL: [string, string, (x: Aluna) => boolean][] = [["todas", "Todas", () => true], ["avancando", "Avançando", grupo("avancando")], ["ritmo", "No ritmo", grupo("ritmo")], ["empurrao", "Precisa de um empurrão", grupo("empurrao")], ["recem", "Recém-chegados", grupo("recem")], ["semcontato", "Sem contato há 7 dias", semContato]];
     const Q = quadrosEng(base, FIL, media);
     // Período terminando hoje: os números são as próprias listas. Antes disso, como estavam no fim do período.
     const atual = ate >= hoje();
@@ -2277,7 +2543,7 @@ export function montar(app: HTMLElement) {
     // Evolução: % das alunas que tiveram atividade (abriram o app, assistiram ou comentaram) em cada dia.
     const nDias = ui.engDias || 7;
     const dias = r ? r.dias.slice(-nDias) : [];
-    const barras = dias.map((d) => { const v = d.total ? Math.round((d.ativas / d.total) * 100) : 0; return `<span class="eng-barra" title="${br(d.dia)}: ${d.ativas} de ${d.total} alunas (${v}%)"><i style="height:${v}%"></i><em>${br(d.dia).slice(0, 5)}</em></span>`; }).join("");
+    const barras = dias.map((d) => { const v = d.total ? Math.round((d.ativas / d.total) * 100) : 0; return `<span class="eng-barra" title="${br(d.dia)}: ${d.ativas} de ${d.total} alunos (${v}%)"><i style="height:${v}%"></i><em>${br(d.dia).slice(0, 5)}</em></span>`; }).join("");
     // Distribuição: os três grupos.
     const nAv = conta("avancando"), nRi = conta("ritmo"), nEm = conta("empurrao"), soma = nAv + nRi + nEm;
     const fat = (n: number) => (soma ? (n / soma) * 100 : 0);
@@ -2288,7 +2554,7 @@ export function montar(app: HTMLElement) {
       const l = Q[id].lista.slice(0, 5);
       return `
         <section class="eng-lista">
-          <header><span class="eng-lista-ic">${ic}</span><span class="eng-lista-tit"><b>${titulo}</b><span>${sub}</span></span><button class="al-botao pequeno" data-a="aa-lista" data-v="${id}">Ver todas ${IC_INI.seta}</button></header>
+          <header><span class="eng-lista-ic">${ic}</span><span class="eng-lista-tit"><b>${titulo}</b><span>${sub}</span></span><button class="al-botao pequeno" data-a="aa-lista" data-v="${id}">Ver todos ${IC_INI.seta}</button></header>
           ${l.map((a) => `
           <div class="eng-linha">
             <button type="button" class="eng-linha-abre" data-a="ficha" data-id="${a.id}">${aaAvatar(a)}<span class="eng-linha-txt"><b>${h(a.nome)}</b><span>${a.ultimoAcessoEm ? (id === "empurrao" ? "Último acesso " : "Acessou ") + haTempo(a.ultimoAcessoEm) : "Ainda não acessou"}</span></span></button>
@@ -2301,18 +2567,14 @@ export function montar(app: HTMLElement) {
           </div>`).join("") || `<p class="ini-vazio">${Q[id].vazio}</p>`}
         </section>`;
     };
-    return `
-    <section class="tela ativa aa eng">
-      <div class="vgx-cab eng-cab">
-        <div><span class="vgx-sobre">Acompanhamento</span><h1>Engajamento</h1><p>Acompanhe a atividade das alunas e identifique quem precisa de atenção.</p></div>
-        <div class="vgx-dir">${seletorPeriodo()}</div>
-      </div>
+    return {
+      topo: `
       <div class="eng-topo">
         <div class="eng-geral">
           <span class="eng-anel" style="--p:${geral ?? 0}"><b>${geral == null ? "–" : geral + "%"}</b></span>
           <span class="eng-geral-txt">
-            <b>Engajamento geral${ajudaQuadro("geral", ["Engajamento geral", "Quantas alunas ativas tiveram alguma atividade no período: abriram o app, assistiram ou comentaram.", "compare com o período anterior. Caiu? Comece por “Precisam de um empurrão”."])}</b>
-            <span>Média de alunas ativas</span>
+            <b>Engajamento geral${ajudaQuadro("geral", ["Engajamento geral", "Quantos alunos ativos tiveram alguma atividade no período: abriram o app, assistiram ou comentaram.", "compare com o período anterior. Caiu? Comece por “Precisam de um empurrão”."])}</b>
+            <span>Média de alunos ativos</span>
             ${dGeral != null && dGeral !== 0 ? `<span class="eng-var ${dGeral > 0 ? "bom" : "ruim"}">${dGeral > 0 ? "↑" : "↓"} ${Math.abs(dGeral)}%</span><em>em relação ao período anterior</em>` : ""}
           </span>
         </div>
@@ -2320,11 +2582,13 @@ export function montar(app: HTMLElement) {
           ${cartao("empurrao", ICONE_ENG.empurrao, "Precisam de um empurrão", conta("empurrao"), r ? variacao(conta("empurrao"), r.grupos_ant.empurrao, false) : "", "sem atividade recente")}
           ${cartao("ritmo", ICONE_ENG.ritmo, "No ritmo", conta("ritmo"), r ? variacao(conta("ritmo"), r.grupos_ant.ritmo, true) : "", "acessando regularmente")}
           ${cartao("avancando", ICONE_ENG.avancando, "Avançando", conta("avancando"), r ? variacao(conta("avancando"), r.grupos_ant.avancando, true) : "", "alta participação")}
-          ${cartao("recem", ICONE_ENG.recem, "Recém-chegadas", conta("recem"), "", "cadastradas há até 7 dias")}
+          ${cartao("recem", ICONE_ENG.recem, "Recém-chegados", conta("recem"), "", "cadastradas há até 7 dias")}
           ${cartao("semcontato", ICONE_ENG.semcontato, "Sem contato há 7 dias", nSemContato, r ? variacao(nSemContato, r.sem_contato_ant, false) : "", "sem contato da equipe há 7+ dias")}
-          ${cartao("todas", ICONE_ENG.todas, "Todas as alunas", nTodas, "", "média de nota " + String(Math.round(notaMedia) / 10).replace(".", ","))}
+          ${cartao("todas", ICONE_ENG.todas, "Todos os alunos", nTodas, "", "média de nota " + String(Math.round(notaMedia) / 10).replace(".", ","))}
         </div>
       </div>
+`,
+      meio: `
       <div class="eng-meio">
         <section class="eng-cartao eng-evolucao">
           <header><span class="eng-cab-ic">${ICONE_ENG.ritmo}</span><h3>Evolução do engajamento</h3>
@@ -2333,19 +2597,252 @@ export function montar(app: HTMLElement) {
           ${r && !dias.some((d) => d.total) ? `<p class="eng-vazio"><b>Sem dados</b>Ainda não há dados suficientes para este período.</p>` : r ? `<div class="eng-graf"><span class="eng-eixo"><em>100%</em><em>75%</em><em>50%</em><em>25%</em><em>0%</em></span><div class="eng-barras">${barras}</div></div>` : `<p class="ini-vazio">Carregando…</p>`}
         </section>
         <section class="eng-cartao eng-dist">
-          <header><span class="eng-cab-ic">${ICONE_ENG.ritmo}</span><h3>Distribuição das alunas</h3></header>
+          <header><span class="eng-cab-ic">${ICONE_ENG.ritmo}</span><h3>Distribuição dos alunos</h3></header>
           <div class="eng-dist-corpo">
-            <span class="eng-rosca" style="background:${dist}"><span><b>${soma}</b>alunas</span></span>
+            <span class="eng-rosca" style="background:${dist}"><span><b>${soma}</b>alunos</span></span>
             <ul>${linhaDist("verde", "Avançando", nAv)}${linhaDist("ouro", "No ritmo", nRi)}${linhaDist("rosa", "Precisam de um empurrão", nEm)}</ul>
           </div>
         </section>
       </div>
+`,
+      listas: `
       <div class="eng-listas">
-        ${lista("empurrao", ICONE_ENG.empurrao, "Alunas que precisam de um empurrão", "Sem atividade nos últimos 7 dias.", "Sem atividade", "atencao")}
-        ${lista("ritmo", ICONE_ENG.recem, "Alunas no ritmo", "Acessando regularmente.", "No ritmo", "neutro")}
-        ${lista("avancando", ICONE_ENG.avancando, "Alunas avançando", "Alta participação e progresso.", "Avançando", "positivo")}
+        ${lista("empurrao", ICONE_ENG.empurrao, "Alunos que precisam de um empurrão", "Sem atividade nos últimos 7 dias.", "Sem atividade", "atencao")}
+        ${lista("ritmo", ICONE_ENG.recem, "Alunos no ritmo", "Acessando regularmente.", "No ritmo", "neutro")}
+        ${lista("avancando", ICONE_ENG.avancando, "Alunos avançando", "Alta participação e progresso.", "Avançando", "positivo")}
       </div>
       ${quadrosComLista(Q, [], true)}
+`,
+    };
+  }
+
+  /*
+   * Aba Engajamento completa (modelo aprovado em 23/11/2026): sub-abas
+   * Resumo · Alunos · Produtos e aulas · Vendas e recompra · App e
+   * hábitos · Ranking e prêmios · Mentoria. Os números que o painel não
+   * tem carregados vêm de `painel_engajamento()` (0143), calculados no
+   * banco. O que ainda não é medido aparece como "ainda não medido",
+   * nunca com número inventado.
+   */
+  type EngX = {
+    ativos: { hoje: number; d7: number; d30: number; d30_ant: number; base: number };
+    semanas: { ws: string; novos: number; ficaram: number; voltaram: number; pararam: number }[];
+    coortes: { mes: string; total: number; ret: Record<string, number | null> }[];
+    aulas: { id: string; abriram: number; concluiram: number; abriram_periodo: number; pct: number | null; horas: number; curtidas: number }[];
+    horas: [number, number, number][];
+    alunas: [string, number, number, number][];
+    jornada: { cadastrados: number; entraram: number; comecaram: number; concluiram_aula: number };
+    push: number;
+  };
+  let engX: { chave: string; r: EngX | null } | null = null;
+  let engXCarregando = "";
+  function carregarEngX() {
+    const { de, ate, chave } = periodoIni();
+    if ((engX && engX.chave === chave) || engXCarregando === chave) return;
+    engXCarregando = chave;
+    void (async () => {
+      const r = await supabase.rpc("painel_engajamento", { p_de: de, p_ate: ate });
+      engXCarregando = "";
+      engX = { chave, r: r.error ? null : (r.data as EngX) };
+      if (ui.tab === "engajamento") render();
+    })();
+  }
+  const ENG_ABAS: [string, string][] = [["resumo", "Resumo"], ["alunos", "Alunos"], ["produtos", "Produtos e aulas"], ["vendas", "Vendas e recompra"], ["app", "App e hábitos"], ["ranking", "Ranking e prêmios"], ["mentoria", "Mentoria"]];
+  const fmtN = (n: number) => Math.round(n).toLocaleString("pt-BR");
+  const pctDe = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+  const egxMet = (rot: string, val: string, sub: string, ajuda = "") => `<div class="egx-met"><span class="egx-met-rot">${rot}${ajuda ? `<span class="egx-i" title="${h(ajuda)}" aria-label="${h(ajuda)}">ⓘ</span>` : ""}</span><b>${val}</b><span class="egx-met-sub">${sub}</span></div>`;
+  const egxCard = (titulo: string, sub: string, corpo: string, extra = "") => `<section class="vgx-card egx-card"><header class="vgx-scab"><h3>${titulo}</h3>${extra || (sub ? `<span>${sub}</span>` : "")}</header>${corpo}</section>`;
+  const egxBarra = (p: number, cls = "") => `<span class="egx-barra"><i class="${cls}" style="width:${Math.max(0, Math.min(100, p))}%"></i></span>`;
+  const egxVazio = (t: string) => `<p class="egx-vazio">${t}</p>`;
+  const engBaseAl = () => S.alunas.filter((a) => !a.bloqueada && !vencida(a));
+  const aulasDoCursoOrd = (c: Curso) => c.modulos.flatMap((m) => m.aulas.map((x) => ({ x, m })));
+  const engDoPeriodo = (r: EngX | null) => { const M = new Map<string, { dias: number; concl: number; com: number }>(); (r?.alunas || []).forEach(([id, dias, concl, com]) => M.set(id, { dias, concl, com })); return M; };
+  const concluiuProduto = (a: Aluna) => S.cursos.some((c) => { const ids = c.modulos.flatMap((m) => m.aulas.map((x) => x.id)); return ids.length > 0 && a.acesso.cursos.includes(c.id) && ids.every((id) => a.feitas.has(id)); });
+
+  function engResumo(r: EngX | null, base: ReturnType<typeof engBase>) {
+    if (!r) return egxVazio("Carregando…");
+    const A = r.ativos, J = r.jornada, al = engBaseAl();
+    const liberadas = al.reduce((s, a) => s + (a.liberadas || 0), 0), feitas = al.reduce((s, a) => s + (a.concluidas || 0), 0);
+    const dAt = A.d30_ant ? Math.round(((A.d30 - A.d30_ant) / A.d30_ant) * 100) : null;
+    const mets = `<div class="egx-mets">
+      ${egxMet("Ativos no mês", fmtN(A.d30), `${pctDe(A.d30, A.base)}% da base${dAt != null && dAt !== 0 ? ` · <i class="${dAt > 0 ? "egx-bom" : "egx-ruim"}">${dAt > 0 ? "+" : ""}${dAt}%</i>` : ""}`, "Alunos que abriram o app pelo menos uma vez nos 30 dias até a data final. Comparação: os 30 dias anteriores.")}
+      ${egxMet("Ativos na semana", fmtN(A.d7), `${pctDe(A.d7, A.base)}% da base`, "Abriram o app nos últimos 7 dias.")}
+      ${egxMet("Ativos no dia", fmtN(A.hoje), "no último dia do período", "Abriram o app no último dia do período escolhido.")}
+      ${egxMet("Volta todo dia", pctDe(A.hoje, A.d30) + "%", "ativos no dia ÷ ativos no mês", "Quanto maior, mais o app virou hábito. Apps de estudo ficam entre 10% e 15%.")}
+      ${egxMet("Conclusão média", pctDe(feitas, liberadas) + "%", "das aulas liberadas", "Aulas concluídas ÷ aulas liberadas, somando todos os alunos ativos.")}
+      ${egxMet("Avisos ligados", pctDe(r.push, A.base) + "%", fmtN(r.push) + " recebem no celular", "Alunos que aceitaram receber avisos no celular.")}
+    </div>`;
+    const S8 = r.semanas || [], maxS = Math.max(1, ...S8.map((s) => s.novos + s.ficaram + s.voltaram + s.pararam));
+    const ciclo = S8.length ? `<div class="egx-ciclo">${S8.map((s, i) => { const t = s.novos + s.ficaram + s.voltaram + s.pararam, hh = (n: number) => `height:${(n / maxS) * 100}%`; return `<span class="egx-cic" title="Semana de ${br(s.ws)}: ${s.novos} novos, ${s.ficaram} ficaram, ${s.voltaram} voltaram, ${s.pararam} pararam"><span class="egx-cic-col"><i class="pa" style="${hh(s.pararam)}"></i><i class="fi" style="${hh(s.ficaram)}"></i><i class="vo" style="${hh(s.voltaram)}"></i><i class="no" style="${hh(s.novos)}"></i></span><em>${i === S8.length - 1 ? "esta semana" : br(s.ws).slice(0, 5)}</em><small>${t}</small></span>`; }).join("")}</div>
+      <div class="egx-leg"><span><i class="no"></i>Novos</span><span><i class="fi"></i>Ficaram</span><span><i class="vo"></i>Voltaram</span><span><i class="pa"></i>Pararam</span></div>` : egxVazio("Sem dados ainda.");
+    const prodOk = al.filter(concluiuProduto).length;
+    const passos: [string, number][] = [["Cadastrados", J.cadastrados], ["Entraram no app", J.entraram], ["Começaram uma aula", J.comecaram], ["Concluíram uma aula", J.concluiram_aula], ["Concluíram um produto inteiro", prodOk]];
+    let pior = -1, piorQ = 0; passos.forEach(([, n], i) => { if (i && passos[i - 1][1] - n > piorQ) { piorQ = passos[i - 1][1] - n; pior = i; } });
+    const jornada = passos.map(([t, n], i) => `<div class="egx-lin"><span class="egx-lin-t">${t}</span>${egxBarra(pctDe(n, J.cadastrados))}<b>${pctDe(n, J.cadastrados)}%</b><small>${fmtN(n)}</small></div>${i === pior ? "" : ""}`).join("") + (pior > 0 ? `<p class="egx-aviso">Maior perda: entre <b>${passos[pior - 1][0].toLowerCase()}</b> e <b>${passos[pior][0].toLowerCase()}</b> (${fmtN(piorQ)} alunos).</p>` : "");
+    const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    const cel = (n: number | null | undefined, t: number) => n == null ? `<td><span class="egx-cel vaz">em andamento</span></td>` : `<td><span class="egx-cel" style="--a:${(0.15 + (pctDe(n, t) / 100) * 0.85).toFixed(2)}">${pctDe(n, t)}%</span></td>`;
+    const coortes = (r.coortes || []).filter((c) => c.total > 0);
+    const turmas = coortes.length ? `<div class="egx-rola"><table class="egx-tab"><thead><tr><th>Entrada</th><th>Alunos</th><th>1º mês</th><th>2º mês</th><th>3º mês</th><th>6º mês</th></tr></thead><tbody>${coortes.map((c) => { const [y, m] = c.mes.split("-"); return `<tr><td>${MES[+m - 1]}/${y}</td><td>${fmtN(c.total)}</td>${cel(c.ret["1"], c.total)}${cel(c.ret["2"], c.total)}${cel(c.ret["3"], c.total)}${cel(c.ret["6"], c.total)}</tr>`; }).join("")}</tbody></table></div>` : egxVazio("Ainda não há turmas para comparar.");
+    return `${mets}
+      ${base.meio}
+      <div class="egx-duas">
+        ${egxCard("Ciclo de vida dos alunos", "semana a semana: quem chegou, ficou, voltou e parou", ciclo)}
+        ${egxCard("Jornada do aluno", "onde cada aluno para", `<div class="egx-corpo">${jornada}</div>`)}
+      </div>
+      ${egxCard("Quem continua entrando, por mês de entrada", "% da turma que abriu o app em cada mês", turmas)}`;
+  }
+
+  function engAlunos(r: EngX | null, base: ReturnType<typeof engBase>) {
+    const P = engDoPeriodo(r), al = engBaseAl();
+    const CR: [string, string, (a: Aluna) => number, boolean][] = [
+      ["mais", "Mais engajados", (a) => a.nota, false], ["menos", "Menos engajados", (a) => a.nota, true],
+      ["dias", "Mais dias com acesso", (a) => P.get(a.id)?.dias || 0, false], ["aulas", "Mais aulas concluídas", (a) => P.get(a.id)?.concl || 0, false],
+      ["com", "Mais comentam", (a) => P.get(a.id)?.com || 0, false], ["prod", "Mais produtos", (a) => a.acesso.cursos.length, false],
+    ];
+    const cr = CR.find((c) => c[0] === ui.engRank) || CR[0];
+    const L = [...al].sort((x, y) => (cr[3] ? cr[2](x) - cr[2](y) : cr[2](y) - cr[2](x)) || x.nome.localeCompare(y.nome));
+    const POR = 50, pags = Math.max(1, Math.ceil(L.length / POR)), pg = Math.min(ui.engPag || 1, pags), V = L.slice((pg - 1) * POR, pg * POR);
+    const tabela = `<div class="egx-pilulas" role="group" aria-label="Ordenar ranking por">${CR.map(([k, t]) => `<button type="button" class="egx-pil" data-a="eng-rank" data-v="${k}" aria-pressed="${cr[0] === k}">${t}</button>`).join("")}</div>
+      <div class="egx-rola"><table class="egx-tab"><thead><tr><th>#</th><th>Aluno</th><th>Nota</th><th>Dias com acesso</th><th>Aulas concluídas</th><th>Comentários</th><th>Produtos</th><th>Último acesso</th></tr></thead><tbody>
+      ${V.map((a, i) => { const p = P.get(a.id); return `<tr><td>${(pg - 1) * POR + i + 1}</td><td><button type="button" class="egx-nome" data-a="ficha" data-id="${a.id}">${aaAvatar(a)}<b>${h(a.nome)}</b></button></td><td><span class="egx-nota ${a.nota >= 60 ? "bom" : a.nota >= 35 ? "med" : "ruim"}">${a.nota}</span></td><td>${p?.dias || 0}</td><td>${p?.concl || 0}</td><td>${p?.com || 0}</td><td>${a.acesso.cursos.length}</td><td>${a.ultimoAcessoEm ? haTempo(a.ultimoAcessoEm) : "nunca entrou"}</td></tr>`; }).join("") || `<tr><td colspan="8">Nenhum aluno ativo.</td></tr>`}
+      </tbody></table></div>
+      <footer class="vgx-cpe"><span>${L.length ? `${(pg - 1) * POR + 1}–${Math.min(pg * POR, L.length)} de ${fmtN(L.length)} · dias, aulas e comentários contam só o período escolhido` : ""}</span><span class="egx-pag"><button type="button" class="vgx-bt" data-a="eng-pag" data-v="${pg - 1}" ${pg <= 1 ? "disabled" : ""}>Anterior</button><button type="button" class="vgx-bt" data-a="eng-pag" data-v="${pg + 1}" ${pg >= pags ? "disabled" : ""}>Próxima</button></span></footer>`;
+    return `${base.topo}
+      ${egxCard("Ranking de alunos", "", tabela, `<span>nota de 0 a 100: aulas concluídas, último acesso e comentários</span>`)}
+      ${base.listas}`;
+  }
+
+  function engProdutos(r: EngX | null) {
+    if (!r) return egxVazio("Carregando…");
+    const AU = new Map(r.aulas.map((x) => [x.id, x]));
+    const nomeAula = new Map<string, { nome: string; curso: string; dur: number }>();
+    S.cursos.forEach((c) => c.modulos.forEach((m) => m.aulas.forEach((x) => nomeAula.set(x.id, { nome: x.nome, curso: c.nome, dur: x.duracao || 0 }))));
+    const comPorAula = new Map<string, number>(); S.comentarios.forEach((k) => { if (k.estado !== "removido") comPorAula.set(k.aula, (comPorAula.get(k.aula) || 0) + 1); });
+    const linhas = S.cursos.filter((c) => !c.rascunho).map((c) => {
+      const L = alunasDoCurso(c), ids = c.modulos.flatMap((m) => m.aulas.map((x) => x.id));
+      const comecaram = L.filter((x) => x.pct > 0).length, terminaram = L.filter((x) => x.pct >= 100).length;
+      const horas = ids.reduce((s, id) => s + (AU.get(id)?.horas || 0), 0), com = ids.reduce((s, id) => s + (comPorAula.get(id) || 0), 0);
+      return { c, n: L.length, comecaram, terminaram, horas, com, aulas: ids.length };
+    }).filter((x) => x.aulas > 0).sort((a, b) => b.n - a.n);
+    const chefe = linhas[0];
+    const tab = linhas.length ? `<div class="egx-rola"><table class="egx-tab"><thead><tr><th>Produto</th><th>Tipo</th><th>Com acesso</th><th>Começaram</th><th>Concluíram tudo</th><th>Horas assistidas</th><th>Comentários</th><th></th></tr></thead><tbody>
+      ${linhas.map((x) => `<tr><td><button type="button" class="egx-nome" data-a="eng-prod" data-v="${x.c.id}"><b>${h(x.c.nome)}</b></button></td><td>${npTipo(x.c.tipo)}</td><td>${fmtN(x.n)}</td><td>${egxBarra(pctDe(x.comecaram, x.n))} ${pctDe(x.comecaram, x.n)}%</td><td>${egxBarra(pctDe(x.terminaram, x.n))} ${pctDe(x.terminaram, x.n)}%</td><td>${String(Math.round(x.horas * 10) / 10).replace(".", ",")} h</td><td>${fmtN(x.com)}</td><td>${x === chefe ? `<span class="vgx-pill">Mais alunos</span>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>` : egxVazio("Nenhum produto com aulas.");
+    const grupos: Record<string, string[]> = { est: [], atr: [], joi: [], rev: [] };
+    linhas.filter((x) => x.n > 0).forEach((x) => { const ini = pctDe(x.comecaram, x.n) >= 50, fim = pctDe(x.terminaram, Math.max(1, x.comecaram)) >= 30; grupos[ini ? (fim ? "est" : "atr") : fim ? "joi" : "rev"].push(x.c.nome); });
+    const quad = (k: string, t: string, d: string, cls: string) => `<div class="egx-quad ${cls}"><b>${t}</b><small>${d}</small><span>${grupos[k].map(h).join(" · ") || "—"}</span></div>`;
+    const mapa = `<div class="egx-quads">${quad("est", "Estrelas", "muitos começam e muitos terminam: use de vitrine", "bom")}${quad("atr", "Atraem mas não seguram", "muitos começam, poucos terminam: veja em que aula param", "med")}${quad("joi", "Joias escondidas", "poucos começam, mas quem começa termina: falta divulgar", "")}${quad("rev", "Revisar", "poucos começam e poucos terminam", "ruim")}</div>`;
+    const sel = linhas.find((x) => x.c.id === ui.engProd) || chefe;
+    let curva = egxVazio("Escolha um produto na tabela.");
+    if (sel && sel.n) {
+      const L = alunasDoCurso(sel.c), seq = aulasDoCursoOrd(sel.c);
+      const v = seq.map(({ x, m }) => ({ nome: x.nome, mod: m.num, n: L.filter((y) => y.a.feitas.has(x.id)).length }));
+      let qi = -1, qd = 0; v.forEach((p, i) => { if (i && v[i - 1].n - p.n > qd) { qd = v[i - 1].n - p.n; qi = i; } });
+      curva = `<div class="egx-curva">${v.map((p, i) => `<span title="Módulo ${p.mod} · ${h(p.nome)}: ${p.n} de ${sel.n} (${pctDe(p.n, sel.n)}%)" class="${i === qi ? "cai" : ""}" style="height:${Math.max(2, pctDe(p.n, sel.n))}%"></span>`).join("")}</div>
+        ${qi > 0 ? `<p class="egx-aviso">Maior queda: <b>${h(v[qi].nome)}</b> (Módulo ${v[qi].mod}): ${fmtN(qd)} alunos a menos que na aula anterior.</p>` : ""}`;
+    }
+    const top = (arr: [string, number][], suf: string) => arr.length ? arr.slice(0, 5).map(([id, n]) => `<div class="egx-lin"><span class="egx-lin-t">${h(nomeAula.get(id)?.nome || "Aula")}<small>${h(nomeAula.get(id)?.curso || "")}</small></span><b>${fmtN(n)}${suf}</b></div>`).join("") : egxVazio("Sem dados ainda.");
+    const vistas = r.aulas.filter((x) => nomeAula.has(x.id)).sort((a, b) => b.abriram - a.abriram);
+    const comentadas = [...comPorAula.entries()].filter(([id]) => nomeAula.has(id)).sort((a, b) => b[1] - a[1]);
+    const curtidas = r.aulas.filter((x) => nomeAula.has(x.id) && x.curtidas).sort((a, b) => b.curtidas - a.curtidas);
+    const desemp = vistas.slice(0, 12).map((x) => { const na = nomeAula.get(x.id)!; return `<tr><td><b>${h(na.nome)}</b><small class="egx-sub">${h(na.curso)}</small></td><td>${na.dur ? Math.round(na.dur / 60) + " min" : "—"}</td><td>${fmtN(x.abriram)}</td><td>${fmtN(x.concluiram)}</td><td>${x.pct == null ? "—" : `<span class="egx-nota ${x.pct >= 60 ? "bom" : x.pct >= 40 ? "med" : "ruim"}">${x.pct}%</span>`}</td><td>${String(x.horas).replace(".", ",")} h</td></tr>`; }).join("");
+    return `${egxCard("Aproveitamento por produto", "clique num produto para ver até onde os alunos chegam", tab)}
+      ${egxCard("Mapa dos produtos", "quantos começam × quantos terminam", mapa)}
+      ${sel ? egxCard("Até onde os alunos chegam · " + h(sel.c.nome), "% dos alunos com acesso que concluíram cada aula, na ordem", `<div class="egx-corpo">${curva}</div>`) : ""}
+      ${egxCard("Desempenho de cada aula", "assistido em média = quanto do vídeo as pessoas veem", desemp ? `<div class="egx-rola"><table class="egx-tab"><thead><tr><th>Aula</th><th>Duração</th><th>Abriram</th><th>Concluíram</th><th>Assistido em média</th><th>Horas assistidas</th></tr></thead><tbody>${desemp}</tbody></table></div>` : egxVazio("Sem dados ainda."))}
+      <div class="egx-tres">
+        ${egxCard("Aulas mais abertas", "", top(vistas.map((x) => [x.id, x.abriram]), ""))}
+        ${egxCard("Mais comentadas", "", top(comentadas, ""))}
+        ${egxCard("Mais curtidas", "", top(curtidas.map((x) => [x.id, x.curtidas]), ""))}
+      </div>`;
+  }
+
+  function engVendas() {
+    const al = engBaseAl();
+    const dist = [1, 2, 3].map((n) => al.filter((a) => (n < 3 ? a.acesso.cursos.length === n : a.acesso.cursos.length >= 3)).length);
+    const top = [...al].sort((x, y) => y.acesso.cursos.length - x.acesso.cursos.length).slice(0, 8);
+    return `<div class="egx-aviso grande"><b>As vendas ainda não estão ligadas ao painel.</b> Elas ficam na plataforma de pagamento (Hubla). Quando forem ligadas, cada compra fica presa ao aluno pelo e-mail ou WhatsApp e aqui aparecem: mais vendidos, curva ABC (os produtos que fazem 80% da receita), produto-chefe, caminho de compra (qual produto leva ao próximo), comprados juntos, taxa de recompra, valor total por cliente e “compraram e não abriram”.</div>
+      <div class="egx-duas">
+        ${egxCard("Quantos produtos cada aluno tem", "alunos ativos", `<div class="egx-corpo">${[["1 produto", dist[0]], ["2 produtos", dist[1]], ["3 ou mais", dist[2]]].map(([t, n]) => `<div class="egx-lin"><span class="egx-lin-t">${t}</span>${egxBarra(pctDe(+n, al.length))}<b>${fmtN(+n)}</b></div>`).join("")}</div>`)}
+        ${egxCard("Alunos com mais produtos", "", top.map((a) => `<div class="egx-lin"><button type="button" class="egx-nome" data-a="ficha" data-id="${a.id}">${aaAvatar(a)}<b>${h(a.nome)}</b></button><b>${a.acesso.cursos.length}</b></div>`).join("") || egxVazio("Nenhum aluno."))}
+      </div>`;
+  }
+
+  function engApp(r: EngX | null) {
+    if (!r) return egxVazio("Carregando…");
+    const A = r.ativos;
+    const M = new Map<string, number>(); r.horas.forEach(([d, hh, n]) => { const k = d + ":" + Math.floor(hh / 3); M.set(k, (M.get(k) || 0) + n); });
+    const mx = Math.max(1, ...M.values()), DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+    let pico = "", picoN = 0; M.forEach((n, k) => { if (n > picoN) { picoN = n; pico = k; } });
+    const mapa = `<div class="egx-mapa" role="img" aria-label="Atividade por dia da semana e hora"><span></span>${[0, 3, 6, 9, 12, 15, 18, 21].map((x) => `<span>${x}h</span>`).join("")}
+      ${DIAS.map((dn, i) => `<span>${dn}</span>${[0, 1, 2, 3, 4, 5, 6, 7].map((b) => { const n = M.get(i + 1 + ":" + b) || 0; return `<i title="${dn}, ${b * 3}h–${b * 3 + 3}h: ${n}" style="--a:${(0.06 + (n / mx) * 0.94).toFixed(2)}"></i>`; }).join("")}`).join("")}</div>
+      ${pico ? `<p class="egx-aviso">Mais movimento: <b>${DIAS[+pico.split(":")[0] - 1]}, das ${+pico.split(":")[1] * 3}h às ${+pico.split(":")[1] * 3 + 3}h</b>. Bom horário para ao vivo e avisos.</p>` : ""}`;
+    return `<div class="egx-mets">
+        ${egxMet("Avisos ligados", pctDe(r.push, A.base) + "%", fmtN(r.push) + " de " + fmtN(A.base) + " alunos")}
+        ${egxMet("Ativos no dia", fmtN(A.hoje), "último dia do período")}
+        ${egxMet("Ativos na semana", fmtN(A.d7), pctDe(A.d7, A.base) + "% da base")}
+        ${egxMet("Ativos no mês", fmtN(A.d30), pctDe(A.d30, A.base) + "% da base")}
+        ${egxMet("Volta todo dia", pctDe(A.hoje, A.d30) + "%", "ativos no dia ÷ no mês")}
+      </div>
+      ${egxCard("Quando os alunos usam", "aulas assistidas, concluídas e comentários no período, por dia e hora", `<div class="egx-corpo">${M.size ? mapa : egxVazio("Sem atividade no período.")}</div>`)}
+      <p class="egx-nota">Ainda não medidos: tempo dentro do app, aparelho usado (celular, computador, app instalado) e avisos abertos. Entram aqui quando o app passar a registrar.</p>`;
+  }
+
+  function engRanking(r: EngX | null) {
+    if (!r) return egxVazio("Carregando…");
+    const P = engDoPeriodo(r);
+    const L = engBaseAl().map((a) => { const p = P.get(a.id) || { dias: 0, concl: 0, com: 0 }; return { a, p, pts: p.concl * 10 + p.dias * 3 + p.com * 5 }; }).filter((x) => x.pts > 0).sort((x, y) => y.pts - x.pts);
+    const pod = (i: number, cls: string) => L[i] ? `<div class="egx-pod ${cls}">${aaAvatar(L[i].a, true)}<b>${h(L[i].a.nome)}</b><small>${i + 1}º lugar</small><strong>${fmtN(L[i].pts)}</strong></div>` : "";
+    const lista = L.slice(3, 20).map((x, i) => `<div class="egx-lin"><span class="egx-pos">${i + 4}</span><button type="button" class="egx-nome" data-a="ficha" data-id="${x.a.id}">${aaAvatar(x.a)}<span><b>${h(x.a.nome)}</b><small class="egx-sub">${x.p.concl} aulas · ${x.p.dias} dias · ${x.p.com} comentários</small></span></button><b>${fmtN(x.pts)}</b></div>`).join("");
+    const regra = (t: string, n: string) => `<div class="egx-lin"><span class="egx-lin-t">${t}</span><b>${n}</b></div>`;
+    return `<div class="egx-duas larga">
+        ${egxCard("Pódio do período", fmtN(L.length) + " alunos com pontos", L.length ? `<div class="egx-podio">${pod(1, "")}${pod(0, "um")}${pod(2, "")}</div>${lista}` : egxVazio("Ninguém pontuou no período."))}
+        <div class="egx-col">
+          ${egxCard("Regras de pontos", "", `${regra("Aula concluída", "10")}${regra("Dia com acesso ao app", "3")}${regra("Comentário", "5")}`)}
+          <p class="egx-nota">O ranking ainda não aparece para os alunos. Desafios com prêmio, níveis e conquistas entram na próxima etapa.</p>
+        </div>
+      </div>`;
+  }
+
+  function engMentoria(r: EngX | null) {
+    const j = curso(S.config.jornada);
+    if (!j) return egxVazio("Nenhum produto está marcado como a mentoria.");
+    const al = engBaseAl().filter(daMentoria);
+    const emDia = al.filter((a) => a.liberadas > 0 && a.concluidas >= a.liberadas).length;
+    const vence = S.alunas.filter((a) => !a.bloqueada && a.validade && a.validade >= hoje() && diasEntre(hoje(), a.validade) <= 30 && daMentoria(a)).sort((x, y) => y.nota - x.nota);
+    const P = engDoPeriodo(r), ativosP = al.filter((a) => (P.get(a.id)?.dias || 0) > 0).length;
+    const mods = j.modulos.filter((m) => m.aulas.length).map((m) => {
+      const ids = m.aulas.map((x) => x.id), comec = al.filter((a) => ids.some((id) => a.feitas.has(id))).length, fim = al.filter((a) => ids.every((id) => a.feitas.has(id))).length;
+      const v = m.aulas.map((x) => al.filter((a) => a.feitas.has(x.id)).length); let qi = -1, qd = 0; v.forEach((n, i) => { if (i && v[i - 1] - n > qd) { qd = v[i - 1] - n; qi = i; } });
+      return `<tr><td><b>Módulo ${m.num}${m.nome ? " · " + h(m.nome) : ""}</b></td><td>${egxBarra(pctDe(comec, al.length))} ${pctDe(comec, al.length)}%</td><td>${egxBarra(pctDe(fim, al.length))} ${pctDe(fim, al.length)}%</td><td>${qi > 0 ? h(m.aulas[qi].nome) + ` <small class="egx-sub">−${qd}</small>` : "—"}</td></tr>`;
+    }).join("");
+    return `<div class="egx-mets">
+        ${egxMet("Alunos na mentoria", fmtN(al.length), "com acesso válido")}
+        ${egxMet("Em dia", pctDe(emDia, al.length) + "%", "concluíram tudo o que já foi liberado")}
+        ${egxMet("Ativos no período", fmtN(ativosP), pctDe(ativosP, al.length) + "% da mentoria")}
+        ${egxMet("Vencem em 30 dias", fmtN(vence.length), "acesso perto do fim")}
+      </div>
+      ${egxCard("Cronograma por módulo · " + h(j.nome), "começaram = concluíram ao menos uma aula do módulo", mods ? `<div class="egx-rola"><table class="egx-tab"><thead><tr><th>Módulo</th><th>Começaram</th><th>Concluíram</th><th>Aula onde mais param</th></tr></thead><tbody>${mods}</tbody></table></div>` : egxVazio("Sem módulos com aulas."))}
+      ${egxCard("Acesso vence em breve", "quem mais aproveita, primeiro", vence.slice(0, 20).map((a) => `<div class="egx-lin"><button type="button" class="egx-nome" data-a="ficha" data-id="${a.id}">${aaAvatar(a)}<span><b>${h(a.nome)}</b><small class="egx-sub">vence em ${diasEntre(hoje(), a.validade)} dias · nota ${a.nota}</small></span></button><button type="button" class="vgx-bt" data-a="ficha" data-id="${a.id}">Abrir ficha</button></div>`).join("") || egxVazio("Ninguém da mentoria vence nos próximos 30 dias."))}
+      <p class="egx-nota">Presença nos encontros ao vivo ainda não é registrada; entra aqui quando o app passar a marcar.</p>`;
+  }
+
+  function telaEngajamento() {
+    carregarEngX();
+    const base = engBase();
+    const { chave } = periodoIni();
+    const r = engX && engX.chave === chave ? engX.r : null;
+    const aba = ENG_ABAS.some(([k]) => k === ui.engAba) ? ui.engAba : "resumo";
+    const corpo = aba === "alunos" ? engAlunos(r, base) : aba === "produtos" ? engProdutos(r) : aba === "vendas" ? engVendas() : aba === "app" ? engApp(r) : aba === "ranking" ? engRanking(r) : aba === "mentoria" ? engMentoria(r) : engResumo(r, base);
+    return `
+    <section class="tela ativa aa eng egx">
+      <div class="vgx-cab eng-cab">
+        <div><span class="vgx-sobre">Acompanhamento</span><h1>Engajamento</h1><p>Tudo o que os alunos fazem no app, em cada produto e na mentoria.</p></div>
+        <div class="vgx-dir">${seletorPeriodo()}</div>
+      </div>
+      <nav class="egx-abas" aria-label="Seções do engajamento">${ENG_ABAS.map(([k, t]) => `<button type="button" data-a="eng-aba" data-v="${k}" aria-pressed="${aba === k}">${t}</button>`).join("")}</nav>
+      ${engX && engX.chave === chave && !engX.r && aba !== "vendas" ? `<p class="egx-aviso">Não foi possível carregar parte dos números agora. Tente de novo em instantes.</p>` : ""}
+      ${corpo}
     </section>`;
   }
 
@@ -3719,7 +4216,7 @@ export function montar(app: HTMLElement) {
     for (const c of S.cursos) for (const x of alunasDoCurso(c)) { let st = cursosDe.get(x.a.id); if (!st) cursosDe.set(x.a.id, st = new Set()); st.add(c.nome); }
     const todos = S.alunas.map((a) => ({ id: a.id, nome: a.nome, login: a.login, email: a.email || "", cel: a.celular || "", cod: a.codigo || "", ent: (a.entrada || "").slice(0, 10), val: (a.validade || "").slice(0, 10), apar: APARELHO.get(a.id) || "", st: a.bloqueada ? "bloq" : vencida(a) ? "desat" : "ativos", cursos: [...(cursosDe.get(a.id) || [])], tipo: daMentoria(a) ? "mentoria" : "geral", ult: (a.ultimoAcesso || "").slice(0, 10), eng: a.nota || 0,
       // As mesmas informações da lista de antes
-      foto: S.fotos[a.id] || "", cadBR: br(cadastroDe(a)), ultTxt: ultimoAcessoTxt(a), niv: nivel(a)[2], nota: a.nota || 0,
+      foto: S.fotos[a.id] || "", cadBR: br(cadastroDe(a)), ultTxt: ultimoAcessoTxt(a), niv: nivel(a)[2], nota: a.nota || 0, etq: ETQ.get(a.id) || [],
       prods: (() => { const libs = new Set(aulasDaLiberacao(a)); return S.cursos.filter((c) => c.modulos.some((m) => m.aulas.some((x) => libs.has(x.id)))).map((c) => c.nome); })(),
       // Liberação atual: cursos inteiros e cada aula liberada (com a data deste aluno, se houver)
       lib: { inteiros: S.cursos.filter((c) => a.acesso.cursos.includes(c.id)).map((c) => c.nome), aulas: Object.fromEntries(S.cursos.filter((c) => !a.acesso.cursos.includes(c.id)).flatMap((c) => c.modulos.flatMap((m) => m.aulas.filter((x) => a.acesso.modulos.includes(m.id) || a.acesso.aulas.includes(x.id)).map((x) => [x.id, a.datas[x.id] || ""])))) } }));
@@ -4028,6 +4525,49 @@ export function montar(app: HTMLElement) {
           await registrar(al.id, st === "bloq" ? "Aluno bloqueado" : st === "ativos" ? "Aluno reativado" : st === "desat" ? "Aluno desativado (acesso encerrado)" : "Removido do curso " + (c?.nome || ""));
         }
       });
+      return;
+    }
+    // Ações em lote da aba Alunos (21/11/2026)
+    if (m.tipo === "alunos-liberar") {
+      const ids = ((m.ids || []) as string[]).filter((i) => aluna(i)), prods = ((m.prods || []) as string[]).filter((i) => curso(i));
+      if (!ids.length || !prods.length) return;
+      npExec(async () => {
+        for (const id of ids) { const al = aluna(id)!; const novos = prods.filter((c) => !al.acesso.cursos.includes(c)); if (!novos.length) continue; await rpc("salvar_liberacao", { p_aluna: al.id, p_produtos: [...al.acesso.cursos, ...novos], p_modulos: al.acesso.modulos, p_aulas: al.acesso.aulas }); await registrar(al.id, "Liberou " + novos.map((c) => curso(c)!.nome).join(", ")); }
+      });
+      return;
+    }
+    if (m.tipo === "alunos-renovar") {
+      const ids = ((m.ids || []) as string[]).filter((i) => aluna(i)), meses = Number(m.meses) || 0, anos = Number(m.anos) || 0;
+      if (!ids.length || (!meses && !anos)) return;
+      npExec(async () => { for (const id of ids) { await rpc("renovar_acesso", { p_aluna: id, p_dias: 0, p_meses: meses, p_anos: anos }); await registrar(id, "Acesso renovado por " + (anos ? p(anos, "ano", "anos") : p(meses, "mês", "meses"))); } });
+      return;
+    }
+    if (m.tipo === "alunos-whats") {
+      const id = String(m.id || ""), modo = m.modo === "app" ? "central-app" : "whatsapp";
+      if (!aluna(id)) return;
+      acao(modo, { id }, document.body, null);
+      return;
+    }
+    if (m.tipo === "alunos-etiqueta") {
+      const ids = ((m.ids || []) as string[]).filter((i) => aluna(i)), et = String(m.etiqueta || "").trim().slice(0, 40), tirar = !!m.tirar;
+      if (!ids.length || !et) return;
+      npExec(async () => {
+        if (tirar) falhou(await supabase.from("etiquetas_aluna").delete().in("aluna_id", ids).eq("etiqueta", et).select("aluna_id"));
+        else falhou(await supabase.from("etiquetas_aluna").upsert(ids.map((i) => ({ aluna_id: i, etiqueta: et })), { onConflict: "aluna_id,etiqueta", ignoreDuplicates: true }).select("aluna_id"));
+        await registrar(null, (tirar ? "Tirou a etiqueta " : "Pôs a etiqueta ") + "“" + et + "” em " + p(ids.length, "aluno", "alunos"));
+        lerEtq();
+      });
+      return;
+    }
+    if (m.tipo === "alunos-exportar") {
+      const ids = new Set((m.ids || []) as string[]);
+      const L = S.alunas.filter((a) => ids.has(a.id));
+      const cel = (c: string) => (c ? fone(c) : "");
+      const linhas = [["Nome", "Login", "WhatsApp", "E-mail", "Modalidade", "Produtos", "Entrada", "Acesso até", "Último acesso", "Situação", "Etiquetas"]].concat(L.map((a) => [a.nome, a.login, cel(a.celular), a.email || "", daMentoria(a) ? "Mentoria" : "Geral", cursoPrincipal(a), br(cadastroDe(a)), a.validade ? br(a.validade) : "", a.ultimoAcesso ? br(a.ultimoAcesso) : "nunca", a.bloqueada ? "Bloqueado" : vencida(a) ? "Desativado" : "Ativo", (ETQ.get(a.id) || []).join(", ")]));
+      const csv = "\ufeff" + linhas.map((l) => l.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const lk = document.createElement("a"); lk.href = url; lk.download = "alunos-" + hoje() + ".csv"; document.body.appendChild(lk); lk.click(); lk.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast(p(L.length, "aluno exportado", "alunos exportados") + " em CSV.");
       return;
     }
     if (m.tipo === "alunos-add") {
@@ -5093,7 +5633,7 @@ ${ehModTeste(m) ? blocoPubMod(c, m) : `      <footer class="cs-ed-pe">
   const TELA_KEY = "aion-painel-tela";
   // Modo prévia: antes de recarregar com a versão nova, guarda onde a pessoa está (inclusive o que digitou em Criar novo curso).
   (window as unknown as { __aionGuardar?: () => void }).__aionGuardar = () => {
-    try { sessionStorage.setItem(VOLTA_KEY, JSON.stringify({ tab: ui.tab, curso: ui.curso, cursoAba: ui.cursoAba, modPagina: ui.modPagina, aula: ui.aula, catxSel: ui.catxSel, catxEditar: ui.catxEditar, cfgAba: ui.cfgAba, cn: ui.cn ? { ...ui.cn, doc: null, ebook: null, capa: null, capaPe: null, ia: null, gerando: false, reduzindo: false, etapa: "" } : null, y: window.scrollY, silencioso: true })); } catch { /* ignora */ }
+    try { sessionStorage.setItem(VOLTA_KEY, JSON.stringify({ tab: ui.tab, curso: ui.curso, cursoAba: ui.cursoAba, modPagina: ui.modPagina, aula: ui.aula, catxSel: ui.catxSel, catxEditar: ui.catxEditar, cfgAba: ui.cfgAba, cn: ui.cn ? { ...ui.cn, doc: null, ebook: null, capa: null, capaPe: null, ia: null, gerando: false, reduzindo: false, etapa: "" } : null, y: window.scrollY })); } catch { /* ignora */ }
   };
   /* ---------- Lixeira (0122): o que foi apagado fica 30 dias e pode voltar ---------- */
   type ItemLixo = { lote: number; tipo: string; titulo: string; apagado_em: string; autor: string | null; itens: number };
@@ -6066,51 +6606,6 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   };
   /** Cabeçalho dos modais da equipe: ícone, título, explicação e o X. */
   const cabModal = (ic: string, titulo: string, sub: string, perigo = false) => `<div class="eq-mcab${perigo ? " perigo" : ""}"><span class="eq-mic">${ic}</span><h2>${h(titulo)}</h2><button type="button" class="eq-x" data-a="fechar" aria-label="Fechar">${xis}</button></div>${sub ? `<p class="eq-msub">${h(sub)}</p>` : ""}`;
-  function telaEquipe() {
-    const cls = (e: Pessoa) => e.papel === "Dono" ? "dono" : e.papel === "Administrador" ? "admin" : "sup";
-    const filtros: [string, string, string][] = [["todos", "Todos", IC_EQ.grupo], ["dono", "Donos", IC_EQ.coroa], ["admin", "Administração", IC_EQ.grupo], ["sup", "Suporte", IC_EQ.fone]];
-    const q = norm(ui.eqBusca || "").trim();
-    const lista = S.equipe.filter((e) => (ui.filtroEq === "todos" || cls(e) === ui.filtroEq) && (!q || norm(e.nome + " " + e.login).includes(q)));
-    const o = ui.eqOrdem;
-    lista.sort((a, b) => o === "nome" ? a.nome.localeCompare(b.nome, "pt-BR") : o === "acesso" ? (b.ultimo || "").localeCompare(a.ultimo || "") : o === "antigos" ? a.criado.localeCompare(b.criado) : b.criado.localeCompare(a.criado));
-    const grade = ui.eqVista === "grade";
-    return `
-    <section class="tela ativa eq">
-      <div class="eq-filtros" role="group" aria-label="Filtrar por papel">${filtros.map(([v, t, ic]) => `<button type="button" class="eq-filtro" data-a="eq-filtro" data-v="${v}" aria-pressed="${ui.filtroEq === v}">${ic}<span>${t}</span><b>${v === "todos" ? S.equipe.length : S.equipe.filter((e) => cls(e) === v).length}</b></button>`).join("")}
-        <span class="cm-dir">
-          <label class="cur-busca eq-busca">${IC_CUR.lupa}<input class="campo" type="search" id="eqBusca" data-eq-busca value="${h(ui.eqBusca || "")}" placeholder="Buscar membro..." aria-label="Buscar membro" /></label>
-          <span class="eq-ordem">${IC_EQ.ordem}<select class="campo cm-sel" data-eq-ordem aria-label="Ordem">${[["recentes", "Mais recentes"], ["antigos", "Mais antigos"], ["nome", "Nome (A–Z)"], ["acesso", "Último acesso"]].map(([v, t]) => `<option value="${v}" ${v === o ? "selected" : ""}>${t}</option>`).join("")}</select></span>
-          <span class="kc-vista" role="group" aria-label="Forma de ver"><button type="button" data-a="eq-vista" data-v="grade" aria-pressed="${grade}" aria-label="Em cards">${IC_CUR.grade}</button><button type="button" data-a="eq-vista" data-v="lista" aria-pressed="${!grade}" aria-label="Em lista">${IC_CUR.lista}</button></span>
-        </span>
-      </div>
-      <div class="eq-lista${grade ? " grade" : ""}">${lista.map((e) => {
-        const pode = gere(e), papelCls = e.papel === "Dono" ? "dono" : e.papel === "Administrador" ? "admin" : "sup";
-        return `
-        <article class="eq-card${e.bloqueada ? " bloq" : ""}">
-          ${avatarEq(e.id, e.nome, e.cor, "eq-av " + papelCls, `<i class="${e.bloqueada ? "off" : "on"}" title="${e.bloqueada ? "Bloqueado" : "Ativo"}"></i>`)}
-          <div class="eq-info">
-            <div class="eq-col"><small>Nome</small><b>${h(e.nome)}</b></div>
-            <div class="eq-col"><small>Login</small><b>${h(e.login)}</b></div>
-            <div class="eq-col"><small>Código</small><b class="eq-pontos" aria-label="Código escondido">••••</b></div>
-            <div class="eq-col"><small>Função</small><span>${h(e.papel === "Administrador" ? "Administração" : e.papel)}</span>${e.papel === "Dono" ? `<small class="eq-sub">${e.principal ? "Principal" : Object.values(e.pode).every(Boolean) ? "Controle total" : "Acesso limitado"}</small>` : ""}</div>
-            <div class="eq-col"><small>Status</small><span class="eq-st ${e.bloqueada ? "off" : "on"}"><i></i>${e.bloqueada ? "Bloqueado" : "Ativo"}</span></div>
-            <div class="eq-col"><small>Último acesso</small><span class="eq-ult">${IC_EQ.cal}${h(ultimoAcesso(e.ultimo))}</span></div>
-          </div>
-          <div class="eq-acoes">
-            ${pode || (e.souEu && souPrincipal()) ? `<button type="button" class="al-botao" data-a="equipe-editar" data-id="${e.id}">${IC_EQ.lapis}Editar</button>` : ""}
-            ${e.codigo ? `<button type="button" class="al-botao" data-a="copiar-acesso-equipe" data-id="${e.id}">${IC_EQ.copia}Copiar acesso</button><button type="button" class="al-botao" data-a="ver-codigo" data-id="${e.id}">${IC_EQ.chave}Ver código</button>` : ""}
-            ${!pode ? "" : e.bloqueada
-              ? `<button type="button" class="al-botao eq-desb" data-a="equipe-desbloquear" data-id="${e.id}">${IC_EQ.aberto}Desbloquear</button>`
-              : `<button type="button" class="al-botao eq-bloq" data-a="equipe-bloquear" data-id="${e.id}">${IC_EQ.cad}Bloquear</button>`}
-            ${pode && (euPode("codigo") || euPode("remover")) ? `<span class="est3 kb"><button type="button" class="eq-pts" data-a="estado-menu" data-v="kb-eq:${e.id}" aria-haspopup="menu" aria-expanded="${ui.estMenu === "kb-eq:" + e.id}" aria-label="Mais opções de ${h(e.nome)}">${IC_EQ.pontos}</button>${ui.estMenu === "kb-eq:" + e.id ? `<span class="est3-menu kb-menu" role="menu">
-                ${euPode("codigo") ? `<button type="button" role="menuitem" data-a="trocar-codigo" data-id="${e.id}">Gerar código novo</button>` : ""}
-                ${euPode("codigo") && euPode("remover") ? `<span class="kb-sep"></span>` : ""}
-                ${euPode("remover") ? `<button type="button" role="menuitem" class="perigo" data-a="equipe-remover" data-id="${e.id}">Remover da equipe</button>` : ""}
-              </span>` : ""}</span>` : `<span class="eq-pts-vazio"></span>`}
-          </div>
-        </article>`; }).join("") || `<div class="vazio">${!S.equipe.length ? "Ninguém na equipe ainda." : q ? "Ninguém encontrado." : "Ninguém com esse papel."}</div>`}</div>
-    </section>`;
-  }
 
 
   /*
@@ -7119,6 +7614,73 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           ${pilha.length ? `<button type="button" class="botao" data-a="desfazer-confirmar">Desfazer: ${h(pilha[0].texto)}</button>` : ""}
           <button type="button" class="botao-neutro grande" data-a="fechar">Cancelar</button>
         </div>`;
+    } else if (m.tipo === "seguranca") {
+      const x = segInfo;
+      const senhaDupla = (rot1: string, rot2: string) => `<div class="seg-duas">
+          <label class="grupo"><span class="rotulo">${rot1}</span>${seg.campoSenha('name="senha" autocomplete="new-password" minlength="8" required')}</label>
+          <label class="grupo"><span class="rotulo">${rot2}</span>${seg.campoSenha('name="senha2" autocomplete="new-password" minlength="8" required')}</label></div>`;
+      const cartao = (tit: string, dir: string, corpo2: string) => `<section class="seg-cartao"><header><h3>${tit}</h3>${dir}</header>${corpo2}</section>`;
+      const selo = (on: boolean, t1: string, t2: string) => `<span class="seg-selo${on ? " on" : ""}">${on ? t1 : t2}</span>`;
+      const cont = (CONTATO_EQ.get(eu!.id)?.email || "");
+      if (!x) corpo = `<h2 class="titulo">Minha segurança</h2><div class="vazio">Carregando…</div>`;
+      else if (x.etapa) {
+        // Ativar 2FA, em três passos, como no Atria Track.
+        corpo = x.etapa === "intro" ? `
+          <h2 class="titulo">Autenticação em dois fatores</h2>
+          <p class="seg-grande">Sua conta mais segura</p>
+          <p class="explica">Uma camada <b>extra</b> de segurança para manter seus dados protegidos: além da senha, o login pede um código do aplicativo autenticador do seu celular (Google Authenticator, Microsoft Authenticator, Authy…).</p>
+          <div class="rodape-modal" style="margin-top:16px"><button type="button" class="botao" data-a="seg-2fa-iniciar" ${ocupado ? "disabled" : ""}>${ocupado ? "Gerando…" : "Ativar agora"}</button><button type="button" class="botao-neutro grande" data-a="seg-2fa-voltar">Pular</button></div>`
+        : x.etapa === "qr" ? `
+          <form data-f="ativar-2fa" novalidate>
+          <h2 class="titulo">Autenticação em dois fatores</h2>
+          <ol class="seg-passos"><li>1. Abra o aplicativo <b>autenticador</b> no seu celular.</li><li>2. No aplicativo, escolha <b>Adicionar conta</b> e a opção <b>Ler QR code</b>.</li><li>3. Aponte a câmera do celular para o QR code abaixo.</li></ol>
+          <div class="seg-qr"><img src="${h(x.qr || "")}" alt="QR code para o aplicativo autenticador" /></div>
+          <div class="seg-chave"><code>${h(x.segredo || "")}</code><button type="button" class="botao-neutro" data-a="seg-copiar-chave">Copiar código</button></div>
+          <p class="explica" style="font-size:12px">Sem câmera? Digite este código no aplicativo. Ele é usado para gerar os códigos de verificação.</p>
+          <label class="grupo" style="margin-top:10px"><span class="rotulo">Código de 6 números</span><input id="seg2faCodigo" class="campo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" data-so-numeros required /></label>
+          <div class="rodape-modal" style="margin-top:14px"><button class="botao" ${ocupado ? "disabled" : ""}>${ocupado ? "Verificando…" : "Verificar código"}</button><button type="button" class="botao-neutro grande" data-a="seg-2fa-voltar">Cancelar</button></div>
+          </form>`
+        : `
+          <h2 class="titulo">Tudo pronto</h2>
+          <p class="explica">Sua conta agora está protegida com a autenticação em dois fatores.</p>
+          <p class="explica" style="font-size:12px">Você adicionou uma camada extra de segurança aos seus dados. Nos próximos logins, o código será pedido.</p>
+          <div class="rodape-modal" style="margin-top:16px"><button type="button" class="botao-neutro grande" data-a="seg-prefs-abrir">Escolher ações protegidas</button><button type="button" class="botao" data-a="seg-2fa-voltar">Fechar</button></div>`;
+      } else if (x.prefs) {
+        const sel = x.exigir ?? [];
+        corpo = `<form data-f="seg-prefs" novalidate>
+          <h2 class="titulo">Também exigir 2FA para:</h2>
+          <p class="explica">Marque ou desmarque as ações que vão pedir o código 2FA.</p>
+          <div class="seg-prefs">${seg.ACOES_2FA.map((a) => `<label><input type="checkbox" name="acao" value="${a.value}" ${sel.includes(a.value) ? "checked" : ""} /> ${a.label}</label>`).join("")}</div>
+          <div class="rodape-modal" style="margin-top:14px"><button class="botao" ${ocupado ? "disabled" : ""}>${ocupado ? "Salvando…" : "Salvar"}</button><button type="button" class="botao-neutro grande" data-a="seg-2fa-voltar">Cancelar</button></div>
+        </form>`;
+      } else if (!x.senhaPropria) {
+        corpo = `<h2 class="titulo">Minha segurança</h2>
+        ${cartao("Criar e-mail e senha", selo(false, "", "Ainda com código"), `<form data-f="criar-login" novalidate>
+          <p class="explica">Crie seu e-mail e senha para entrar no painel. Depois disso, o login com código deixa de funcionar para você e, se esquecer a senha, recebe um link no e-mail.</p>
+          <label class="grupo" style="margin-top:10px"><span class="rotulo">E-mail</span><input id="segEmail" class="campo" name="email" type="email" autocomplete="email" value="${h(x.email || cont)}" required /></label>
+          ${senhaDupla("Senha", "Repita a senha")}
+          <p class="explica" style="font-size:12px;margin-top:6px">Pelo menos 8 caracteres, com letras e números.</p>
+          <div class="rodape-modal" style="margin-top:12px"><button class="botao" ${ocupado ? "disabled" : ""}>${ocupado ? "Salvando…" : "Criar e-mail e senha"}</button></div>
+        </form>`)}
+        ${cartao("Sessões", "", `<p class="explica">Encerre o acesso em todos os computadores e celulares conectados a esta conta (por exemplo, se esqueceu a sessão aberta em outro lugar).</p><div class="rodape-modal" style="margin-top:10px"><button type="button" class="botao-neutro grande seg-perigo" data-a="seg-sair-todos">Sair de todos os dispositivos</button></div>`)}
+        <div class="rodape-modal" style="margin-top:14px"><button type="button" class="botao-neutro grande" data-a="fechar">Fechar</button></div>`;
+      } else {
+        const prefs = (x.exigir ?? []).filter((v) => seg.ACOES_2FA.some((a) => a.value === v));
+        corpo = `<h2 class="titulo">Minha segurança</h2>
+        ${cartao("Detalhes da conta", "", `<form data-f="trocar-email" novalidate>
+          <label class="grupo"><span class="rotulo">E-mail de entrada</span><input class="campo" name="email" type="email" autocomplete="email" value="${h(x.email)}" required /></label>
+          <label class="grupo" style="margin-top:10px"><span class="rotulo">Senha atual (para trocar o e-mail)</span>${seg.campoSenha('name="senha_atual" autocomplete="current-password"')}</label>
+          <div class="rodape-modal" style="margin-top:12px"><button class="botao" ${ocupado ? "disabled" : ""}>Salvar e-mail</button></div>
+        </form>`)}
+        ${cartao("Alterar senha", "", `<form data-f="trocar-senha" novalidate>${senhaDupla("Nova senha", "Repita a nova senha")}
+          <div class="rodape-modal" style="margin-top:12px"><button class="botao" ${ocupado ? "disabled" : ""}>${ocupado ? "Salvando…" : "Alterar senha"}</button></div></form>`)}
+        ${cartao("Autenticação em dois fatores (2FA)", selo(!!x.fator2fa, "Ativada", "Desativada"), `
+          <p class="explica">${x.fator2fa ? "Sua conta está com a autenticação em dois fatores ativada." : "A autenticação em dois fatores está desativada. Ative para aumentar a segurança da sua conta."}</p>
+          ${x.fator2fa && prefs.length ? `<p class="explica" style="font-size:12px">Também exige o código para: ${seg.ACOES_2FA.filter((a) => prefs.includes(a.value)).map((a) => a.label.toLowerCase()).join("; ")}.</p>` : ""}
+          <div class="rodape-modal" style="margin-top:10px">${x.fator2fa ? `<button type="button" class="botao-neutro grande" data-a="seg-prefs-abrir">Editar 2FA</button><button type="button" class="botao-neutro grande seg-perigo" data-a="seg-2fa-desligar">Desativar 2FA</button>` : `<button type="button" class="botao" data-a="seg-2fa-intro">Ativar 2FA</button>`}</div>`)}
+        ${cartao("Sessões", "", `<p class="explica">Encerre o acesso em todos os computadores e celulares conectados a esta conta (por exemplo, se esqueceu a sessão aberta em outro lugar).</p><div class="rodape-modal" style="margin-top:10px"><button type="button" class="botao-neutro grande seg-perigo" data-a="seg-sair-todos">Sair de todos os dispositivos</button></div>`)}
+        <div class="rodape-modal" style="margin-top:14px"><button type="button" class="botao-neutro grande" data-a="fechar">Fechar</button></div>`;
+      }
     } else if (m.tipo === "sugestoes") {
       corpo = `
       <form data-f="sugestao">
@@ -7187,11 +7749,12 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       const ajuda = (t: string) => `<span class="eqn-aj" tabindex="0" data-dica="${h(t)}" aria-label="${h(t)}">?</span>`;
       const IC_PF_OLHO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>`;
       const SUG_COM = ["Instrutor", "Cardeal", "Missionário", "Teólogo", "Bispo", "Pastor", "Mentor", "Professor", "Doutor", "Especialista"];
-      const abasEq: [string, string][] = [["perfil", "Perfil"], ["acesso", "Acesso ao painel"], ["coment", "Perfil dos comentários"]];
+      // Membro novo (0144): só os dois perfis. O acesso ao painel é escolhido em Colaboradores (Acesso → editar).
+      const abasEq: [string, string][] = nova ? [["perfil", "Perfil profissional"], ["coment", "Perfil para comentários"], ["acx", "Acesso"]] : [["perfil", "Perfil"], ["acesso", "Acesso ao painel"], ["coment", "Perfil dos comentários"]];
       corpo = `
       <form data-f="${nova ? "equipe-add" : "equipe-editar"}" ${e ? `data-id="${e.id}"` : ""} class="eq-form eqn${comPapel ? "" : " eqn-fixo"}" data-papel-fixo="${papelAtual}" novalidate>
         ${cabModal(nova ? ICONE_MENU.alunas : IC_EQ.lapis, nova ? "Adicionar membro da equipe" : "Editar " + e!.nome, nova ? "Cadastre um novo membro da sua equipe." : "Atualize as informações do membro da equipe.")}
-        <div class="eqn-passos" role="tablist">${abasEq.map(([k, t], n) => `${n ? `<span class="eqn-passo-l" aria-hidden="true"></span>` : ""}<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i>${t}</button>`).join("")}</div>
+        ${nova ? `<div class="eqn-cards" role="tablist">${abasEq.map(([k, t], n) => `<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i><span>${t}</span></button>`).join("")}</div>` : ""}<div class="eqn-passos" role="tablist"${nova ? " hidden" : ""}>${abasEq.map(([k, t], n) => `${n ? `<span class="eqn-passo-l" aria-hidden="true"></span>` : ""}<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i>${t}</button>`).join("")}</div>
         <div class="eqn-pn eqn-perfil" data-eqn-p="perfil">
           <div class="eqn-pf-foto"><span class="eqn-pf-rot">Foto do perfil <i class="eqn-opc">(opcional)</i></span>
             <button type="button" class="eqn-circ eqn-circ2" id="eqnFoto" data-a="eqn-foto" aria-label="Adicionar ou alterar foto">${fotoAtual ? `<img src="${fotoAtual}" alt="" />` : IC_EQ.pessoa}</button>
@@ -7211,6 +7774,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <input type="hidden" name="obsEq" value="${h(ct?.obs || "")}" />
           <input type="hidden" name="nome" value="${h(e?.nome ?? "")}" />
         </div>
+        ${nova ? "" : `
         <div class="eqn-pn" data-eqn-p="acesso" hidden>
         <div class="eqn-corpo">
           <div class="eqn-esq">
@@ -7225,6 +7789,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           </div>
         </div>
         </div>
+`}
         <div class="eqn-pn eqn-com" data-eqn-p="coment" hidden>
           <div class="eqn-com-av"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10h.01M12 10h.01M16 10h.01M8.5 13.5h7"/></svg><p>Quando esta pessoa responde um comentário, os alunos veem este nome e esta foto no aplicativo, na área de membros. Vazio usa o nome oficial e a foto do perfil.</p></div>
           <div class="eqn-com-g">
@@ -7241,7 +7806,22 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
               <div class="eqn-pc-c"><span class="eqn-circ eqn-pc-f" data-eqn-pcf>${(fotoCom || fotoAtual) ? `<img src="${fotoCom || fotoAtual}" alt="" />` : IC_EQ.pessoa}</span><div class="eqn-pc-x"><div class="eqn-pc-h"><b data-eqn-pcn>${h(pc?.nome || "Nome para comentários")}</b><em>Agora</em></div><small>Resposta da equipe</small><i></i><i></i></div></div></div>
           </div>
         </div>
-        <div class="eq-mbts"><button type="button" class="al-botao" data-a="fechar">Cancelar</button><span style="flex:1"></span><button type="button" class="al-botao eqn-proxb" data-a="eqn-prox">Próximo →</button><button class="al-botao-ouro" data-eqn-salvar ${nova ? "hidden" : ""}>${IC_EQ.mais}Salvar</button></div>
+        ${nova ? `<div class="eqn-pn eqn-acx" data-eqn-p="acx" hidden>
+          <div class="cx-modo" role="group" aria-label="Como convidar"><button type="button" data-a="eqn-modo" data-v="link" aria-pressed="true">Convidar por link</button><button type="button" data-a="eqn-modo" data-v="email" aria-pressed="false">Convidar por e-mail</button><input type="hidden" name="modoEq" value="link" /></div>
+          <div class="eqn-acx-quem"><span><small>Nome</small><b data-eqn-acx-nome>—</b></span><span><small>E-mail</small><b data-eqn-acx-email>—</b></span></div>
+          <p class="cx-nota" data-eqn-modo-nota>Sem senha aqui: você copia o acesso (nome, e-mail e link) e manda para a pessoa. Ela abre o link, o e-mail já vem reconhecido e ela mesma cria a senha.</p>
+          <label class="eqn-acx-campo"><span class="cx-rot">Função (o que a pessoa faz)</span><select class="campo" name="funcaoEq" data-eqn-funcao><option value="">Escolher função</option>${FUNCOES.map((x) => `<option>${x}</option>`).join("")}<option value="__outro">Outro…</option></select></label>
+          <label class="eqn-acx-campo" data-eqn-outro hidden><span class="cx-rot">Qual função?</span><input class="campo" name="funcaoOutro" maxlength="40" /></label>
+          <p class="cx-rot">Acesso (o que a pessoa pode ver e editar)</p>
+          <div class="cx-cards">${TIPOS_ACESSO.map(([k, t, dsc]) => `<button type="button" class="cx-card${k === "personalizado" ? " on" : ""}" data-a="eqn-tipo" data-v="${k}" aria-pressed="${k === "personalizado"}"><b>${t}</b><span>${dsc}</span></button>`).join("")}<input type="hidden" name="tipoEq" value="personalizado" /></div>
+          <div class="cx-areas eqn-areas">${AREAS_GRUPOS.map(([g, itens]) => `<div class="cx-grp"><div class="cx-grp-cab"><span>${g}</span><span class="cx-tudo">Tudo: <button type="button" data-a="eqn-grupo" data-v="${g}|">Sem acesso</button><button type="button" data-a="eqn-grupo" data-v="${g}|ver">Ver</button><button type="button" data-a="eqn-grupo" data-v="${g}|editar">Editar</button></span></div>
+            ${itens.map(([k, t]) => { const ini = k === "inicio" || k === "engajamento" ? "ver" : ""; return `<div class="cx-area"><span>${t}</span><span class="cx-seg eqn-seg" role="radiogroup" aria-label="${t}">${[["", "Sem acesso", "sem"], ["ver", "Ver", "ver"], ["editar", "Editar", "editar"]].map(([v, r, c]) => `<label class="${c}"><input type="radio" name="ar-${k}" value="${v}" data-grupo="${g}" ${v === ini ? "checked" : ""} />${r}</label>`).join("")}</span></div>`; }).join("")}</div>`).join("")}
+            <p class="cx-nota">Colaboradores e Histórico de acesso são só do dono. Minha conta e Minha segurança ficam para todos.</p></div>
+          <p class="cx-rot">Produtos que a pessoa enxerga</p>
+          <div class="cx-modo"><button type="button" data-a="eqn-prod" data-v="1" aria-pressed="true">Todos os produtos</button><button type="button" data-a="eqn-prod" data-v="0" aria-pressed="false">Escolher produtos</button><input type="hidden" name="prodTodos" value="1" /></div>
+          <div class="cx-prods" data-eqn-prods hidden>${S.cursos.map((c) => `<label><input type="checkbox" name="prodEq" value="${c.id}" /> ${h(c.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>
+        </div>` : ""}
+        <div class="eq-mbts"><button type="button" class="al-botao" data-a="fechar">Cancelar</button><span style="flex:1"></span><button type="button" class="al-botao eqn-proxb" data-a="eqn-prox">Próximo →</button><button class="al-botao-ouro" data-eqn-salvar ${nova ? "hidden" : ""}>${IC_EQ.mais}${nova ? "Criar e copiar acesso" : "Salvar"}</button></div>
       </form>`;
     } else if (m.tipo === "vers") {
       const novo = m.id === "novo", x = novo ? null : S.versiculos.find((y) => y.id === m.id);
@@ -7332,7 +7912,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     if (a !== "cur-menu") ui.curMenu = "";
     if (a !== "cur-al-menu") ui.curAlMenu = "";
     // Suporte (0093): sem a permissão, nem abre. O banco confere de novo ao salvar.
-    if (eu?.papel === "Suporte") {
+    if (a.startsWith("cx-")) { CX.acao(a, d, el, alvo); return; }
+    CX.acao(a, d, el, alvo);
+    if (eu && eu.papel !== "Dono") {
       const k = a === "estado-set" ? (/^(cat|catx):/.test(d.v || "") ? "cat_estado" : "cur_estado") : ACAO_PERM[a];
       if (k && !podeS(k)) { ui.estMenu = ""; toast("Acesso bloqueado."); render(); return; }
     }
@@ -7363,8 +7945,61 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         else trocar();
         return;
       }
+      case "login-modo":
+        ui.erroLogin = ""; acesso.aviso = "";
+        if (d.v === "sair") { acesso.depois2fa = ""; acesso.modo = "email"; void api.sair().finally(() => render()); return; }
+        acesso.modo = d.v as seg.ModoLogin; ui.focar = d.v === "codigo" ? "loginCampo" : "emailCampo";
+        break;
+      case "seguranca":
+        ui.estMenu = ""; segInfo = null; ui.modal = { tipo: "seguranca" };
+        void seg.situacao().then((x) => { segInfo = x; ui.focar = x && !x.senhaPropria ? "segEmail" : null; render(); });
+        break;
+      case "seg-2fa-intro": if (segInfo) segInfo = { ...segInfo, etapa: "intro" }; break;
+      case "seg-prefs-abrir": if (segInfo) segInfo = { ...segInfo, etapa: undefined, prefs: true }; break;
+      case "seg-2fa-voltar":
+        if (segInfo) segInfo = { ...segInfo, etapa: undefined, prefs: false, qr: undefined, segredo: undefined, novoFator: undefined };
+        void seg.situacao().then((x) => { if (x && ui.modal?.tipo === "seguranca") { segInfo = x; render(); } });
+        break;
+      case "seg-copiar-chave":
+        void navigator.clipboard?.writeText(segInfo?.segredo || "").then(() => toast("Código copiado.")).catch(() => toast("Não deu para copiar. Selecione o código e copie."));
+        return;
+      case "seg-2fa-iniciar":
+        if (ocupado) return;
+        ocupado = true; render();
+        void seg.iniciar2fa().then((r) => { ocupado = false; if (typeof r === "string") toast(r); else if (segInfo) { segInfo = { ...segInfo, etapa: "qr", qr: r.qr, segredo: r.segredo, novoFator: r.id }; ui.focar = "seg2faCodigo"; } render(); });
+        return;
+      case "seg-2fa-desligar":
+        void seg.desativar2fa(segInfo?.fator2fa ?? "").then(async (r) => {
+          if (r === false) return;
+          if (r) { toast(r); return; }
+          seg.esquecerPrefs(); segInfo = await seg.situacao(); toast("Autenticação 2FA desativada com sucesso!"); render();
+        });
+        return;
+      case "seg-sair-todos":
+        confirmar({ titulo: "Sair de todos os dispositivos?", texto: "Todas as sessões abertas desta conta (inclusive esta) serão encerradas. Você vai precisar entrar de novo.", palavra: "SAIR", rotulo: "Sair de todos" }, async () => {
+          const erro = await seg.sairDeTodos();
+          if (erro) throw new Error(erro);
+          eu = null; ui.modal = null; acesso.modo = "email"; return "Você saiu de todos os dispositivos.";
+        });
+        break;
+      case "seg-zerar-2fa": {
+        const alvo = S.equipe.find((x) => x.id === d.id); if (!alvo) return;
+        confirmar({ titulo: "Desligar o 2FA de " + alvo.nome + "?", texto: "Use quando a pessoa perdeu o celular. Ela volta a entrar só com e-mail e senha e pode ativar de novo depois.", palavra: "DESLIGAR", rotulo: "Desligar 2FA" }, async () => {
+          const erro = await seg.zerar2faDe(alvo.id);
+          if (erro) throw new Error(erro);
+          lerSegEq(); return "2FA de " + primeiroNome(alvo.nome) + " desligado.";
+        });
+        break;
+      }
+      case "seg-link-membro": {
+        const sg = SEG_EQ.get(d.id); if (!sg?.email) return;
+        void seg.enviarLinkDeSenha(sg.email).then((erro) => toast(erro || "Link de nova senha enviado para " + sg.email + "."));
+        return;
+      }
       case "sair":
-        void api.sair().finally(() => { eu = null; ui.focar = loginSalvo() ? "codigoCampo" : "loginCampo"; render(); });
+        // O menu do perfil fica "aberto" na memória: sem fechar aqui, o primeiro clique em Entrar só fechava o menu.
+        acesso.modo = "email"; acesso.depois2fa = ""; ui.estMenu = ""; ui.modal = null;
+        void api.sair().finally(() => { eu = null; ui.focar = "emailCampo"; render(); });
         return;
       case "fechar": case "fechar-esc": ui.modal = null; pend = null; break;
       case "fechar-fundo": if (alvo !== el) return; ui.modal = null; pend = null; break;
@@ -7671,6 +8306,10 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       }
       case "ini-periodo": ui.periodoAberto = !ui.periodoAberto; break;
       case "eng-menu": ui.engMenu = ui.engMenu === d.id ? "" : d.id; break;
+      case "eng-aba": ui.engAba = d.v; ui.engPag = 1; window.scrollTo(0, 0); break;
+      case "eng-rank": ui.engRank = d.v; ui.engPag = 1; break;
+      case "eng-pag": ui.engPag = Math.max(1, +d.v || 1); break;
+      case "eng-prod": ui.engProd = d.v; break;
       case "cur-menu": ui.curMenu = ui.curMenu === d.id ? "" : d.id; break;
       case "cur-vista": ui.cursoVista = d.v; break;
       case "curso-aba": ui.cursoAba = d.v; ui.csAddMod = false; window.scrollTo(0, 0); break;
@@ -7831,6 +8470,44 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "ini-ativ-tipo": ui.iniTipo = d.v || ""; break;
       case "ajuda-geral": ui.ajuda = ui.ajuda === ui.tab ? null : ui.tab; break;
       case "vgx-aba": ui.vgxAba = d.v; break;
+      case "central-aba": centralAba = d.v; break;
+      case "vgx-prod-ord": prodOrd = d.v === "conclusao" ? "conclusao" : "alunos"; break;
+      case "fila-iniciar": {
+        const g2 = pendencias() as unknown as Record<string, Aluna[]>;
+        const ids = (g2[d.g === "nunca" ? "nunca" : d.g === "parados" ? "parados" : "semNotif"] || []).filter((x) => x.celular).map((x) => x.id);
+        if (!ids.length) return;
+        filaEnvio = { acao: d.v, ids, i: 1, titulo: d.v === "whatsapp" ? "Reenviando acessos" : d.v === "central-app" ? "Enviando o link do app" : "Mandando lembretes" };
+        acao(d.v, { id: ids[0] }, el, null);
+        render(); return;
+      }
+      case "fila-proximo": {
+        if (!filaEnvio) return;
+        const id = filaEnvio.ids[filaEnvio.i]; if (!id) { filaEnvio = null; break; }
+        filaEnvio.i++;
+        acao(filaEnvio.acao, { id }, el, null);
+        render(); return;
+      }
+      case "fila-parar": filaEnvio = null; break;
+      case "agenda-abrir": {
+        const tipo = d.v, id = d.id;
+        const nome = tipo === "curso" ? S.cursos.find((c) => c.id === id)?.nome : tipo === "modulo" ? S.cursos.flatMap((c) => c.modulos).find((m) => m.id === id)?.nome : acharAula(id)?.a.nome;
+        confirmar({ titulo: "Abrir “" + (nome || "este conteúdo") + "” agora?", texto: tipo === "acesso" ? "Os alunos com essa aula programada passam a ver agora, em vez de esperar a data." : "Deixa de esperar a data marcada e fica disponível agora para quem tem acesso.", rotulo: "Abrir agora" }, async () => {
+          if (tipo === "acesso") falhou(await supabase.from("acessos").update({ abre_em: new Date().toISOString() }).eq("aula_id", id).gt("abre_em", new Date().toISOString()).select("id"));
+          else falhou(await supabase.from(tipo === "curso" ? "produtos" : tipo === "modulo" ? "modulos" : "aulas").update({ libera_modo: "imediato", libera_em: null }).eq("id", id).select("id").single());
+          await registrar(null, "Abriu agora: " + (nome || "conteúdo programado"));
+          return "Aberto agora: " + (nome || "conteúdo") + ".";
+        });
+        break;
+      }
+      case "central-ir": ui.tab = "central"; centralAba = d.v; window.scrollTo(0, 0); break;
+      case "central-app": {
+        const al2 = S.alunas.find((x) => x.id === d.id); if (!al2) return;
+        if (!al2.celular) { toast("Cadastre o WhatsApp do aluno em Editar dados."); return; }
+        const msg = "Olá, " + primeiroNome(al2.nome) + "! Para não perder nenhuma aula nova, instale o aplicativo da mentoria no seu celular e aceite as notificações:\n\n" + linkDe(al2.id) + "\n\nNo iPhone: abra o link no Safari, toque em Compartilhar e depois em \u201cAdicionar à Tela de Início\u201d. No Android: abra no Chrome e toque em \u201cInstalar\u201d. Depois, entre e toque em \u201cPermitir\u201d quando aparecer o aviso.";
+        window.open("https://wa.me/55" + al2.celular.replace(/\D/g, "") + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+        void executar(async () => { await registrar(al2.id, "Link do app enviado pelo WhatsApp"); return "Mensagem aberta no WhatsApp."; });
+        return;
+      }
       case "copiar-cel": { const n = fone(al!.celular); const ok = () => toast("WhatsApp de " + primeiroNome(al!.nome) + " copiado: " + n); if (navigator.clipboard?.writeText) navigator.clipboard.writeText(n).then(ok, () => toast(n)); else toast(n); return; }
       case "al-lote": document.querySelector(".lote")?.scrollIntoView({ block: "center", behavior: "smooth" }); (document.querySelector(".lote select") as HTMLElement | null)?.focus(); return;
       case "criar-fechar": if (alvo !== el && el.classList.contains("cri-fundo")) return; ui.estMenu = ""; break;
@@ -8882,12 +9559,38 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         break;
       }
       case "eqn-foto": fotoPara = "eqn"; arquivoFoto.click(); return;
+      case "eqn-modo": case "eqn-tipo": case "eqn-grupo": case "eqn-prod": {
+        const f = el.closest("form") as HTMLFormElement | null; if (!f) return;
+        const set = (n: string, v: string) => { const i = f.elements.namedItem(n) as HTMLInputElement | null; if (i) i.value = v; };
+        if (a === "eqn-modo") {
+          set("modoEq", d.v); f.querySelectorAll<HTMLElement>('[data-a="eqn-modo"]').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === d.v)));
+          const nt = f.querySelector("[data-eqn-modo-nota]"); if (nt) nt.textContent = d.v === "link" ? "Sem senha aqui: você copia o acesso (nome, e-mail e link) e manda para a pessoa. Ela abre o link, o e-mail já vem reconhecido e ela mesma cria a senha." : "A pessoa recebe um e-mail com o link para criar a própria senha. Você também copia uma mensagem avisando que o acesso foi enviado por e-mail.";
+          const sv = f.querySelector<HTMLElement>("[data-eqn-salvar]"); if (sv) sv.lastChild!.textContent = d.v === "link" ? "Criar e copiar acesso" : "Enviar convite por e-mail";
+        } else if (a === "eqn-tipo") {
+          set("tipoEq", d.v); f.querySelectorAll<HTMLElement>('[data-a="eqn-tipo"]').forEach((x) => { const on = x.dataset.v === d.v; x.setAttribute("aria-pressed", String(on)); x.classList.toggle("on", on); });
+          const nivel = (k: string) => d.v === "admin" ? "editar" : d.v === "leitura" ? "ver" : d.v === "conteudo" ? (k === "cursos" || k === "layout" ? "editar" : "") : null;
+          f.querySelectorAll<HTMLInputElement>('.eqn-areas input[type="radio"]').forEach((r) => { const k = r.name.slice(3), n = nivel(k); if (n !== null) r.checked = r.value === n; r.disabled = d.v !== "personalizado"; });
+          f.querySelectorAll<HTMLElement>('.eqn-areas [data-a="eqn-grupo"]').forEach((b) => { (b as HTMLButtonElement).disabled = d.v !== "personalizado"; });
+        } else if (a === "eqn-grupo") {
+          const [g, v] = d.v.split("|"); f.querySelectorAll<HTMLInputElement>(`.eqn-areas input[data-grupo="${g}"]`).forEach((r) => { r.checked = r.value === v; });
+        } else {
+          set("prodTodos", d.v); f.querySelectorAll<HTMLElement>('[data-a="eqn-prod"]').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === d.v)));
+          const L = f.querySelector<HTMLElement>("[data-eqn-prods]"); if (L) L.hidden = d.v === "1";
+        }
+        return;
+      }
       case "eqn-aba": case "eqn-prox": {
         const f = el.closest("form") as HTMLFormElement | null; if (!f) return;
         const ks = [...f.querySelectorAll<HTMLElement>("[data-eqn-p]")].map((x) => x.dataset.eqnP!), atual = ks.find((k) => !f.querySelector<HTMLElement>(`[data-eqn-p="${k}"]`)!.hidden) || ks[0];
         const alvo = a === "eqn-prox" ? ks[Math.min(ks.length - 1, ks.indexOf(atual) + 1)] : d.v;
         if (f.dataset.f === "equipe-add" && atual === "perfil" && alvo !== "perfil") { const erro = eqnPerfilErro(f); if (erro) { toast(erro); return; } }
-        eqnIr(f, alvo);
+        if (f.dataset.f === "equipe-add" && atual === "coment" && ks.indexOf(alvo) > ks.indexOf("coment")) { const fa = eqnFalta(f); if (fa && fa.etapa === "coment") { toast(fa.msg); return; } }
+        f.querySelectorAll<HTMLElement>("[data-eqn-p]").forEach((x) => { x.hidden = x.dataset.eqnP !== alvo; });
+        f.querySelectorAll<HTMLElement>('[data-a="eqn-aba"]').forEach((x) => x.setAttribute("aria-selected", String(x.dataset.v === alvo)));
+        const px = f.querySelector<HTMLElement>('[data-a="eqn-prox"]'); if (px) px.hidden = alvo === ks[ks.length - 1];
+        const sv = f.querySelector<HTMLElement>("[data-eqn-salvar]"); if (sv && f.dataset.f === "equipe-add") sv.hidden = alvo !== ks[ks.length - 1];
+        if (alvo === "coment") eqnPvCom(f);
+        if (alvo === "acx") { const nm = f.querySelector("[data-eqn-acx-nome]"), em = f.querySelector("[data-eqn-acx-email]"), val = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim(); if (nm) nm.textContent = (val("pnome") + " " + val("snome")).trim() || "—"; if (em) em.textContent = val("emailEq").toLowerCase() || "—"; }
         return;
       }
       case "eqn-foto-com": {
@@ -8992,6 +9695,91 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     const v = (n: string) => { const el = form.elements.namedItem(n) as HTMLInputElement | null; return el ? el.value.trim() : ""; };
     const id = form.dataset.id ?? "";
     switch (f) {
+      case "convite-senha": {
+        if (ocupado) return;
+        const s1 = (form.elements.namedItem("senha") as HTMLInputElement).value, s2 = (form.elements.namedItem("senha2") as HTMLInputElement).value;
+        if (s1.length < 8) { ui.erroLogin = "A senha precisa ter pelo menos 8 caracteres."; render(); return; }
+        if (s1 !== s2) { ui.erroLogin = "As duas senhas não são iguais."; render(); return; }
+        ocupado = true; ui.erroLogin = ""; render();
+        void (async () => {
+          try {
+            const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/entrar`, { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ acao: "convite_aceitar", t: convite.t, senha: s1 }) });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) { ui.erroLogin = String(j?.mensagem || "Não foi possível criar a senha agora."); }
+            else {
+              const erro = await seg.entrarComEmail(String(j.email || convite.email), s1);
+              if (erro) ui.erroLogin = erro;
+              else { history.replaceState(null, "", location.pathname); acesso.modo = "email"; gravarLocal("aion-painel-email", String(j.email || convite.email)); await abrirSessao(true); }
+            }
+          } catch { ui.erroLogin = "Não conseguimos falar com o servidor. Confira sua conexão."; }
+          ocupado = false; render();
+        })();
+        return;
+      }
+      case "entrar-email": case "esqueci-senha": case "confirmar-2fa": case "nova-senha": {
+        if (ocupado) return;
+        ocupado = true; ui.erroLogin = ""; acesso.aviso = ""; render();
+        void (async () => {
+          let erro: string | null = null;
+          if (f === "entrar-email") {
+            erro = await seg.entrarComEmail(v("email"), (form.elements.namedItem("senha") as HTMLInputElement).value);
+            if (!erro) {
+              gravarLocal("aion-painel-email", v("email").toLowerCase());
+              if (await seg.falta2fa()) { acesso.modo = "2fa"; ui.focar = "doisFaCampo"; }
+              else await abrirSessao(true);
+            }
+          } else if (f === "esqueci-senha") {
+            erro = await seg.enviarLinkDeSenha(v("email"));
+            if (!erro) acesso.aviso = "Se este e-mail for de alguém da equipe, o link chega em alguns minutos. Confira também a caixa de spam.";
+          } else if (f === "confirmar-2fa") {
+            erro = await seg.confirmar2fa(v("codigo"));
+            if (!erro) {
+              if (acesso.depois2fa === "novaSenha") { acesso.modo = "novaSenha"; ui.focar = "novaSenhaCampo"; }
+              else await abrirSessao(true);
+            }
+          } else {
+            const senha = (form.elements.namedItem("senha") as HTMLInputElement).value;
+            erro = seg.problemaDaSenha(senha, (form.elements.namedItem("senha2") as HTMLInputElement).value) ?? await seg.trocarSenha(senha);
+            if (!erro) {
+              acesso.depois2fa = ""; acesso.modo = "email";
+              try { history.replaceState(null, "", location.pathname + location.search); } catch { /* ignora */ }
+              await abrirSessao(true);
+              if (eu) toast("Senha nova salva.");
+            }
+          }
+          if (erro) ui.erroLogin = erro;
+          ocupado = false; render();
+        })();
+        return;
+      }
+      case "criar-login": case "trocar-senha": case "ativar-2fa": case "trocar-email": case "seg-prefs": {
+        if (ocupado) return;
+        const campoV = (n: string) => (form.elements.namedItem(n) as HTMLInputElement | null)?.value ?? "";
+        const senha = campoV("senha"), repetida = campoV("senha2");
+        if (f === "criar-login" || f === "trocar-senha") { const pr = seg.problemaDaSenha(senha, repetida); if (pr) { toast(pr); return; } }
+        if ((f === "criar-login" || f === "trocar-email") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email"))) { toast("O e-mail deve ser válido."); return; }
+        if (f === "trocar-email" && v("email").toLowerCase() === (segInfo?.email || "").toLowerCase()) { toast("Este já é o seu e-mail de entrada."); return; }
+        if (f === "trocar-email" && !campoV("senha_atual")) { toast("Digite sua senha atual para trocar o e-mail."); return; }
+        if (f === "ativar-2fa" && v("codigo").length !== 6) { toast("Digite os 6 números do aplicativo."); return; }
+        const marcadas = [...form.querySelectorAll<HTMLInputElement>('input[name="acao"]:checked')].map((x) => x.value);
+        // Sem redesenhar enquanto salva: se der erro, o que a pessoa digitou continua nos campos.
+        ocupado = true; const btSalvar = form.querySelector<HTMLButtonElement>("button.botao"); if (btSalvar) btSalvar.disabled = true;
+        void (async () => {
+          const erro = f === "criar-login" ? await seg.criarLogin(v("email"), senha)
+            : f === "trocar-senha" ? await seg.trocarSenha(senha)
+            : f === "trocar-email" ? await seg.trocarEmail(v("email"), campoV("senha_atual"))
+            : f === "seg-prefs" ? await seg.salvarPrefs2fa(marcadas)
+            : await seg.ativar2fa(segInfo?.novoFator ?? "", v("codigo"));
+          ocupado = false;
+          if (erro) { toast(erro); if (btSalvar) btSalvar.disabled = false; return; }
+          if (f === "criar-login" || f === "trocar-email") gravarLocal("aion-painel-email", v("email").toLowerCase());
+          segInfo = await seg.situacao();
+          if (f === "ativar-2fa" && segInfo) segInfo = { ...segInfo, etapa: "pronto" };
+              toast(f === "criar-login" ? "Pronto! A partir de agora você entra com e-mail e senha." : f === "trocar-senha" ? "Senha alterada com sucesso!" : f === "trocar-email" ? "E-mail de entrada atualizado." : f === "seg-prefs" ? "Preferências atualizadas com sucesso." : "Código correto! Autenticação em dois fatores ativada.");
+          render();
+        })();
+        return;
+      }
       case "entrar": {
         if (ocupado) return;
         ocupado = true; ui.erroLogin = ""; render();
@@ -9003,6 +9791,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           gravarLocal("aion-painel-login-off", salvar ? null : "1");
           await abrirSessao(true);
           ocupado = false; render();
+          if (eu) void seg.situacao().then((x) => { if (x && !x.senhaPropria) toast("Crie seu e-mail e senha em Minha segurança (menu do seu perfil)."); });
         })();
         return;
       }
@@ -9563,25 +10352,25 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         return;
       }
       case "equipe-add": {
-        const login = v("login").trim().toLowerCase();
-        { const fa = eqnFalta(form); if (fa) { toast(fa.msg); eqnIr(form, fa.etapa); return; } }
-        if (S.equipe.some((x) => x.login === login)) { toast("Esse login já está na equipe."); return; }
-        if (!/^[a-z0-9._-]{2,40}$/.test(login)) { toast("O login aceita letras sem acento, números, ponto e hífen, sem espaço."); return; }
-        // O código é quem cadastra que escolhe — nunca sorteado.
-        const codigo = v("codigo").trim();
-        if (!/^\d{4,6}$/.test(codigo)) { toast("Escolha um código de 4 a 6 números."); return; }
-        const papel = v("papel") === "Dono" ? "dono" : v("papel") === "Administrador" ? "admin" : "suporte";
-        const permissoes = papel === "dono" ? permsDoForm(form) : papel === "suporte" ? permsSupDoForm(form) ?? { lista: [], abas: GRUPOS_SUP.map(([id]) => id) } : undefined;
+        { const fa = eqnFalta(form); if (fa) { toast(fa.msg); form.querySelector<HTMLElement>(`[data-a="eqn-aba"][data-v="${fa.etapa}"]`)?.click(); return; } }
+        const emailEq = v("emailEq").trim().toLowerCase();
         void executar(async () => {
-          const r = await chamarFuncao("cadastrar-colaborador", { nome: v("nome"), login, papel, codigo, permissoes });
-          if (r.id && fotoNova) { const fp = fotoNova; fotoNova = null; await rpc("salvar_foto_aluna", { p_aluna: String(r.id), p_foto: fp.foto, p_original: fp.original, p_ajuste: fp.ajuste }); fotosCache[String(r.id)] = fp.foto; }
-          if (r.id && (v("celEq") || v("emailEq") || v("obsEq"))) { try { await rpc("salvar_contato_colaborador", { p_id: String(r.id), p_celular: v("celEq"), p_email: v("emailEq"), p_obs: v("obsEq") }); CONTATO_EQ.set(String(r.id), { cel: v("celEq").replace(/\D/g, ""), email: v("emailEq").toLowerCase(), obs: v("obsEq") }); } catch { toast("Membro criado, mas o celular/e-mail não foram salvos. Edite o membro para tentar de novo."); } }
-          if (r.id && (v("nomeCom").trim() || v("fotoCom"))) { try { await rpc("salvar_perfil_comentario", { p_id: String(r.id), p_nome: v("nomeCom").trim(), p_foto: v("fotoCom") || null }); PERFIL_COM.set(String(r.id), { nome: v("nomeCom").trim(), foto: v("fotoCom") }); } catch { toast("Membro criado, mas não consegui salvar o nome/foto de comentários. Edite o membro para tentar de novo."); } }
-          await registrar(null, "Adicionou " + v("nome") + " à equipe", r.id ? ["equipe", String(r.id)] : undefined);
-          if (r.id) pilha = [{ texto: "entrada de " + v("nome") + " na equipe", quando: new Date().toISOString(), fn: async () => { await rpc("remover_colaborador", { p_id: String(r.id) }); } }, ...pilha].slice(0, LIMITE_DESFAZER);
-          const cod = String(r.codigo ?? codigo), linkPainel = location.origin + "/admin", funcao = v("papel") || (papel === "dono" ? "Dono" : papel === "admin" ? "Administrador" : "Suporte");
-          const msgEq = "Olá, " + primeiroNome(v("nome")) + "! Você agora faz parte da equipe AIŌN como " + funcao + ".\n\nLink do painel: " + linkPainel + "\nLogin: " + login + "\nCódigo: " + cod;
-          ui.modal = { tipo: "codigo", titulo: v("nome") + " entrou na equipe", texto: "Passe estes dados para a pessoa entrar no painel.", codigo: cod, dados: JSON.stringify([["Função", funcao], ["Nome", v("nome")], ["Login", login], ["Código", cod], ["Link do painel", linkPainel]]), msg: msgEq };
+          // Convite por link (0144). Acesso inicial: só ver Visão geral e Engajamento; o dono ajusta em Colaboradores.
+          const tipo = v("tipoEq") || "personalizado", modo = v("modoEq") === "email" ? "email" : "link";
+          const funcao = v("funcaoEq") === "__outro" ? v("funcaoOutro").trim().slice(0, 40) : v("funcaoEq");
+          const areas: Record<string, string> = {};
+          if (tipo === "personalizado") form.querySelectorAll<HTMLInputElement>('.eqn-areas input[type="radio"]:checked').forEach((r) => { if (r.value) areas[r.name.slice(3)] = r.value; });
+          const prods = v("prodTodos") === "1" ? null : [...form.querySelectorAll<HTMLInputElement>('input[name="prodEq"]:checked')].map((x) => x.value);
+          if (prods && !prods.length) throw new Error("Escolha pelo menos um produto, ou marque Todos os produtos.");
+          const r = await chamarFuncao("colaboradores", { acao: "convidar", modo, nome: v("nome").trim(), email: emailEq, funcao: funcao || null, acesso: tipo, areas, produtos: prods });
+          const id = String(r.id || "");
+          if (id && fotoNova) { const fp = fotoNova; fotoNova = null; try { await rpc("salvar_foto_aluna", { p_aluna: id, p_foto: fp.foto, p_original: fp.original, p_ajuste: fp.ajuste }); fotosCache[id] = fp.foto; } catch { /* a foto pode ser posta depois */ } }
+          if (id && (v("celEq") || emailEq || v("obsEq"))) { try { await rpc("salvar_contato_colaborador", { p_id: id, p_celular: v("celEq"), p_email: emailEq, p_obs: v("obsEq") }); CONTATO_EQ.set(id, { cel: v("celEq"), email: emailEq, obs: v("obsEq") }); } catch { /* segue */ } }
+          if (id && (v("nomeCom").trim() || v("fotoCom"))) { try { await rpc("salvar_perfil_comentario", { p_id: id, p_nome: v("nomeCom").trim(), p_foto: v("fotoCom") || null }); PERFIL_COM.set(id, { nome: v("nomeCom").trim(), foto: v("fotoCom") || "" }); } catch { /* segue */ } }
+          await registrar(null, "Convidou " + v("nome") + " para a equipe", id ? ["equipe", id] : undefined);
+          ui.modal = null;
+          if (id) await CX.abrirSucesso(id, (r.link as string) || null);
+          return { msg: "Colaborador cadastrado.", texto: "colaborador" };
         });
         return;
       }
@@ -9680,14 +10469,22 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     div.querySelector<HTMLElement>('[data-sujo="ficar"]')!.focus();
   }
   /** Antes de cada clique: se há um formulário mexido e o clique sai dele, pergunta. */
-  function guardado(a: string, d: Record<string, string>, el: HTMLElement | null, alvo: EventTarget | null) {
+  function guardado(a: string, d: Record<string, string>, el: HTMLElement | null, alvo: EventTarget | null, jaConfirmou = false) {
     if (a === "fechar-fundo" && alvo !== el) return;
+    // Ações que a pessoa marcou em "Também exigir 2FA para" pedem o código antes (como no Atria Track).
+    if (!jaConfirmou && eu && seg.acaoProtegivel(a)) {
+      void seg.precisaCodigo(a).then(async (fator) => {
+        if (!fator) return guardado(a, d, el, alvo, true);
+        if (await seg.pedirCodigo(fator)) guardado(a, d, el, alvo, true);
+      });
+      return;
+    }
     if (ui.sujo && (a === "fechar" || a === "fechar-fundo" || a === "fechar-esc")) {
       const fe = formSujo();
       if (fe && fe.classList.contains("eqn")) {
         mostrarAviso(() => acao(a, d, el!, alvo), () => {
           const fa = fe.dataset.f === "equipe-add" ? eqnFalta(fe) : null;
-          if (fa) { toast("Para salvar, complete todas as etapas. " + fa.msg); eqnIr(fe, fa.etapa); return; }
+          if (fa) { toast("Para salvar, complete todas as etapas. " + fa.msg); fe.querySelector<HTMLElement>(`[data-a="eqn-aba"][data-v="${fa.etapa}"]`)?.click(); return; }
           fe.requestSubmit(fe.querySelector<HTMLButtonElement>("[data-eqn-salvar]") || undefined);
         });
         return;
@@ -10281,6 +11078,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   }
   async function abrirSessao(acabouDeEntrar: boolean) {
     try {
+      // Com 2FA ativo, a sessão só vale depois do código (o banco também confere).
+      if (await seg.falta2fa()) { eu = null; acesso.modo = "2fa"; ui.focar = "doisFaCampo"; return; }
       // Quem é e os dados saem juntos; se não for da equipe, os dados são descartados.
       const euP = quemSouEu();
       const dadosP = lerTudo(euP);
@@ -10303,6 +11102,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       void supabase.rpc("perfis_comentario_equipe").then((r) => { if (r.error) return; for (const x of (r.data ?? []) as { id: string; nome_comentario: string | null; foto_comentario: string | null }[]) PERFIL_COM.set(x.id, { nome: x.nome_comentario || "", foto: x.foto_comentario || "" }); });
       void supabase.from("profiles").select("cor_perfil").eq("id", eu.id).maybeSingle().then((r) => { if (eu && r.data?.cor_perfil) { eu.cor = r.data.cor_perfil; render(); } });
       ligarSinal();
+      seg.esquecerPrefs(); lerSegEq(); lerNotif(); lerEtq();
       void carregarFotos().then((ok) => { if (ok && eu) { S.fotos = fotosCache; render(); } });
       if (ui.primeiraVez) {
         ui.primeiraVez = false;
@@ -10313,12 +11113,45 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     }
   }
 
+  seg.ligarOlhos(document);
+  // Versão nova no ar: aviso "Nova versão disponível – atualizar"; recarrega na mesma tela.
+  vigiarVersao(() => {
+    try { sessionStorage.setItem(VOLTA_KEY, JSON.stringify({ tab: ui.tab, curso: ui.curso, cursoAba: ui.cursoAba, modPagina: ui.modPagina, aula: ui.aula, catxSel: ui.catxSel, catxEditar: ui.catxEditar, cfgAba: ui.cfgAba, y: window.scrollY })); } catch { /* sem armazenamento: recarrega mesmo assim */ }
+    location.reload();
+  });
+  // Campos de código (2FA): só números.
+  document.addEventListener("input", (e) => { const t = e.target as HTMLInputElement; if (t?.dataset && "soNumeros" in t.dataset) t.value = t.value.replace(/\D/g, "").slice(0, 6); });
   render();
   void (async () => {
     const { data } = await supabase.auth.getSession();
-    if (data.session) await abrirSessao(false);
+    const tConvite = /^#\/convite\?t=([A-Za-z0-9_-]+)/.exec(location.hash)?.[1] || "";
+    if (tConvite) {
+      // Convite por link: quem abre cria a própria senha (sai de outra conta aberta neste navegador).
+      if (data.session) await api.sair();
+      acesso.modo = "convite"; convite.t = tConvite;
+      try {
+        const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/entrar`, { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ acao: "convite_ver", t: tConvite }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) { convite.nome = String(j.nome || ""); convite.email = String(j.email || ""); } else convite.erro = String(j?.mensagem || "Este link de convite não vale mais.");
+      } catch { convite.erro = "Não conseguimos falar com o servidor. Confira sua conexão."; }
+    } else if (data.session && seg.veioDoLinkDeSenha) {
+      // Veio do link "Esqueci minha senha": primeiro a senha nova (e o 2FA, se tiver).
+      acesso.depois2fa = "novaSenha";
+      acesso.modo = (await seg.falta2fa()) ? "2fa" : "novaSenha";
+    } else if (data.session) {
+      // Renova a sessão: mudança de acesso feita pelo dono vale na hora; conta bloqueada não volta.
+      const rf = await supabase.auth.refreshSession();
+      if (rf.error) { await api.sair(); if (/banned/i.test(rf.error.message)) ui.erroLogin = seg.BLOQUEADO; }
+      else await abrirSessao(false);
+    }
     carregando = false;
-    ui.focar = eu ? null : "loginCampo";
+    ui.focar = eu ? null : acesso.modo === "novaSenha" || acesso.modo === "convite" ? "novaSenhaCampo" : acesso.modo === "2fa" ? "doisFaCampo" : "emailCampo";
     render();
+    fimDaCarga();
+    // Colaboradores: o que se digita nas janelas fica guardado entre um desenho e outro.
+    document.addEventListener("input", (e) => { const t = e.target as HTMLElement; if (t.tagName !== "SELECT" && (t as HTMLInputElement).type !== "checkbox") CX.campo(t); });
+    document.addEventListener("change", (e) => { const t = e.target as HTMLElement; if (t.tagName === "SELECT" || (t as HTMLInputElement).type === "checkbox") CX.campo(t); });
+    document.addEventListener("change", (e) => { const t = e.target as HTMLSelectElement; if (!t.matches?.("[data-eqn-funcao]")) return; const o = t.closest("form")?.querySelector<HTMLElement>("[data-eqn-outro]"); if (o) { o.hidden = t.value !== "__outro"; if (!o.hidden) o.querySelector("input")?.focus(); } });
+    window.addEventListener("scroll", () => CX.fecharPop(), { passive: true });
   })();
 }
