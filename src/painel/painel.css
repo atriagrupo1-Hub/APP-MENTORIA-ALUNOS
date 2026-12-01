@@ -6951,3 +6951,10 @@ p.cx-rot { margin: 6px 0 0; }
 .eqn-seg label:has(input:disabled) { cursor: default; opacity: .85; }
 .eqn-seg label:has(input:focus-visible) { outline: 2px solid #d6b36a; outline-offset: -2px; }
 .cx-tudo button:disabled { opacity: .5; cursor: default; }
+
+/* Editor de foto: Centralizar + Escolher outra foto; link de fotos no Google (comentários) */
+.ef-acoes { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.ef-acoes .ef-centro { min-height: 38px; padding: 0 16px; }
+.eqn-google { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; color: #E2C68C; font-size: 13.5px; font-weight: 650; text-decoration: none; }
+.eqn-google:hover { text-decoration: underline; }
+.eqn-google svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
