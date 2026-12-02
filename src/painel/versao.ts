@@ -63,7 +63,7 @@ function mostrar(recarregar: () => void) {
   });
   el.querySelector(".versao-x")!.addEventListener("click", () => {
     // Fechou: volta a avisar daqui a 30 minutos, se ainda não tiver atualizado.
-    el.remove(); avisoAberto = false; ocultoAte = Date.now() + 30 * 60_000;
+    el.remove(); avisoAberto = false; ocultoAte = Date.now() + 5 * 60_000;
   });
   document.body.appendChild(el);
 }
@@ -71,8 +71,8 @@ function mostrar(recarregar: () => void) {
 /** Começa a vigiar. `recarregar` guarda a tela atual e recarrega a página. */
 export function vigiarVersao(recarregar: () => void) {
   const checar = async () => { if (!avisoAberto && Date.now() >= ocultoAte && (await temVersaoNova())) mostrar(recarregar); };
-  setInterval(() => { if (!document.hidden) void checar(); }, 2 * 60_000);
+  setInterval(() => { if (!document.hidden) void checar(); }, 20_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void checar(); });
   window.addEventListener("focus", () => void checar());
-  setTimeout(() => void checar(), 15_000);
+  setTimeout(() => void checar(), 3_000);
 }
