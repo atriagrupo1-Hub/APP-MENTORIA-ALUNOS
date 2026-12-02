@@ -217,7 +217,8 @@ function formatarCelular(valor: string): string {
   const d = valor.replace(/\D/g, "").slice(0, 11);
   if (d.length === 0) return "";
   if (d.length <= 2) return "(" + d;
-  if (d.length <= 7) return "(" + d.slice(0, 2) + ") " + d.slice(2);
+  if (d.length <= 6) return "(" + d.slice(0, 2) + ") " + d.slice(2);
+  if (d.length <= 10) return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6);
   return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
 }
 
@@ -234,13 +235,15 @@ function mascaraCelular(t: HTMLInputElement, e: Event) {
   let d = v.replace(/\D/g, "");
   const colou = (e as InputEvent).inputType === "insertFromPaste" || v.trim().startsWith("+");
   if (colou && d.length > 11 && d.startsWith("55")) { const tira = Math.min(2, dig); d = d.slice(2); dig = Math.max(0, dig - tira); }
+  // Colou celular antigo, sem o 9 da frente (ex.: 45 9814-3638): põe o 9.
+  if (colou && d.length === 10 && /[6-9]/.test(d[2])) { d = d.slice(0, 2) + "9" + d.slice(2); dig = d.length; t.dataset.nove = "1"; } else if (colou) delete t.dataset.nove;
   else if (!colou && d.length > 11 && dig > 0) { d = d.slice(0, dig - 1) + d.slice(dig); dig -= 1; } // já completo: não aceita o número a mais
   t.value = formatarCelular(d);
   t.dataset.dig = String(t.value.replace(/\D/g, "").length);
   let i = 0, n = 0; while (i < t.value.length && n < Math.min(dig, 11)) { if (/\d/.test(t.value[i])) n++; i++; }
   if (document.activeElement === t) t.setSelectionRange(i, i);
   const st = t.closest(".eqn-cel")?.querySelector<HTMLElement>(".eqn-cel-st");
-  if (st) { const r = conferirCelular(t.value); st.className = "eqn-cel-st " + r[0]; st.textContent = r[1]; }
+  if (st) { const r = conferirCelular(t.value); st.className = "eqn-cel-st " + r[0]; st.textContent = r[1] + (t.dataset.nove && r[0] === "ok" ? " (o 9 da frente foi colocado)" : ""); }
 }
 const DDD_OK = new Set("11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99".split(" "));
 /** Confere o número (Brasil): DDD existe, celular tem 11 números e começa com 9. */
@@ -249,7 +252,7 @@ function conferirCelular(v: string): [string, string] {
   if (!d) return ["", "Digite o DDD e o número. Ex.: (11) 98765-4321"];
   if (d.length >= 2 && !DDD_OK.has(d.slice(0, 2))) return ["erro", "DDD " + d.slice(0, 2) + " não existe. Confira."];
   if (d.length < 10) return ["", "Faltam " + (11 - d.length) + " números."];
-  if (d.length === 10) return d[2] === "9" ? ["", "Falta 1 número."] : ["ok", "✓ Número fixo válido (WhatsApp Business)."];
+  if (d.length === 10) return /[6-9]/.test(d[2]) ? ["", "Falta 1 número: celular tem o 9 na frente. Ex.: (" + d.slice(0, 2) + ") 9" + d.slice(2, 6) + "-" + d.slice(6) + "."] : ["ok", "✓ Número fixo válido (WhatsApp Business)."];
   if (d[2] !== "9") return ["erro", "Celular começa com 9 depois do DDD. Confira."];
   return ["ok", "✓ Número válido · +55 " + formatarCelular(d)];
 }
