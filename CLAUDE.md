@@ -81,6 +81,9 @@ configuração evita a próxima interrupção.
 
 - **Push em `claude/new-session-3krqjt` = PRODUÇÃO** (Cloudflare publica o
   site). Só com pedido explícito ("publique"). Nunca para testar.
+- Depois de publicar: `bash scripts/avisar-versao.sh <hash-antigo>` — espera o site
+  trocar e manda o sinal que faz aparecer "Atualizar agora" nos painéis abertos
+  (o painel não fica procurando versão; só escuta o canal `aion-versao`).
 - Trabalho do dia a dia: só na **prévia**. Commit e push no branch de
   desenvolvimento da sessão (não publica o site).
 - **Banco é um só** (prévia e produção). SQL, funções, uploads e dados de

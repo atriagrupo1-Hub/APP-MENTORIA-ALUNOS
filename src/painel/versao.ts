@@ -1,10 +1,12 @@
 /**
  * Aviso de versão nova do painel (como no Atria Track): o painel fica aberto
- * por horas, e uma publicação nova não aparece sozinha. A cada 2 minutos, e
- * quando a aba volta a ficar visível, compara o programa carregado com o que
+ * por horas, e uma publicação nova não aparece sozinha. Ao receber o sinal de
+ * versão nova (ver vigiarVersao), compara o programa carregado com o que
  * está no ar; se mudou, mostra "Nova versão disponível – atualizar".
  * "Atualizar agora" recarrega na mesma tela (quem chama guarda onde estava).
  */
+
+import { supabase } from "../data/supabase";
 
 const PADRAO = /assets\/index-[\w-]+\.js/;
 const CARGA_KEY = "aion-atualizando";
@@ -62,17 +64,31 @@ function mostrar(recarregar: () => void) {
     setTimeout(recarregar, 700);
   });
   el.querySelector(".versao-x")!.addEventListener("click", () => {
-    // Fechou: volta a avisar daqui a 30 minutos, se ainda não tiver atualizado.
+    // Fechou: volta a avisar no próximo sinal (ou em 5 min, se o sinal se repetir).
     el.remove(); avisoAberto = false; ocultoAte = Date.now() + 5 * 60_000;
   });
   document.body.appendChild(el);
 }
 
-/** Começa a vigiar. `recarregar` guarda a tela atual e recarrega a página. */
+/**
+ * Sem ficar procurando: o painel só escuta. Quando uma versão nova é publicada,
+ * `scripts/avisar-versao.sh` manda o sinal "nova" no canal `aion-versao`
+ * (Supabase Realtime, broadcast) e cada painel aberto confere uma vez só.
+ * Se a conexão caiu e voltou (computador dormiu), confere uma vez ao reconectar.
+ */
 export function vigiarVersao(recarregar: () => void) {
-  const checar = async () => { if (!avisoAberto && Date.now() >= ocultoAte && (await temVersaoNova())) mostrar(recarregar); };
-  setInterval(() => { if (!document.hidden) void checar(); }, 20_000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) void checar(); });
-  window.addEventListener("focus", () => void checar());
-  setTimeout(() => void checar(), 3_000);
+  let tentativas = 0, tm: ReturnType<typeof setTimeout> | null = null;
+  const checar = async () => {
+    if (avisoAberto) return;
+    if (await temVersaoNova()) { tentativas = 0; mostrar(recarregar); return; }
+    // O sinal pode chegar segundos antes do site trocar: tenta de novo algumas vezes.
+    if (tentativas > 0) { tentativas--; tm = setTimeout(() => void checar(), 10_000); }
+  };
+  const sinal = () => { ocultoAte = 0; tentativas = 6; if (tm) clearTimeout(tm); void checar(); };
+  let ligouAntes = false;
+  supabase.channel("aion-versao").on("broadcast", { event: "nova" }, sinal).subscribe((st) => {
+    if (st !== "SUBSCRIBED") return;
+    if (ligouAntes) { tentativas = 0; void checar(); }
+    ligouAntes = true;
+  });
 }
