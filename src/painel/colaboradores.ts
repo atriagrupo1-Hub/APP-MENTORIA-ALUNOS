@@ -22,7 +22,9 @@ export type ColabDeps = {
   /** + Novo colaborador: abre a janela de 3 etapas do painel (perfil, comentários, acesso). */
   novoMembro: () => void;
   /** Editar dados: abre a janela de 3 etapas do painel com os dados da pessoa. */
-  editarMembro: (c: Colab) => void;
+  editarMembro: (c: Colab, etapa?: "perfil" | "coment" | "acx") => void;
+  /** Celular / WhatsApp cadastrado da pessoa (só números, com DDD). */
+  celular: (id: string) => string;
   /** Histórico de ações da equipe (o que já é gravado a cada ação). */
   historico: () => { id: string; autorId: string; quem: string; quando: string; texto: string; aluna: string | null }[];
   /** Entradas no painel (só o dono principal recebe). */
@@ -70,7 +72,8 @@ type Jan =
   | { tipo: "msgs"; aba: string }
   | { tipo: "dados"; id: string }
   | { tipo: "confirmar"; id: string; oque: "bloquear" | "remover" | "sessoes" }
-  | { tipo: "pedir2fa"; ids: string[]; texto: string };
+  | { tipo: "pedir2fa"; ids: string[]; texto: string }
+  | { tipo: "reenviar"; id: string; link: string | null; texto: string; whats: boolean; email: boolean };
 
 /** Tipos de ação no histórico (pelo texto gravado). */
 const TIPOS_AT: [string, string, RegExp][] = [
@@ -419,20 +422,39 @@ export function criarColaboradores(D: ColabDeps) {
     }
     if (j.tipo === "opcoes") {
       const c = colab(j.id); if (!c) return "";
-      const op = (a: string, t: string, d: string, cls = "") => `<button type="button" class="cx-op ${cls}" data-a="${a}" data-id="${c.id}"><b>${t}</b><span>${d}</span></button>`;
+      const op = (a: string, t: string, d: string, cls = "", extra = "") => `<button type="button" class="cx-op ${cls}" data-a="${a}" data-id="${c.id}"${extra}><b>${t}</b><span>${d}</span></button>`;
+      const n = sessAbertas[c.id] || 0;
+      const sit = c.dono ? "" : `<div class="cx-op cx-sit"><b>Situação</b><span class="cx-sit-bts" role="group" aria-label="Situação de ${h(c.nome)}">
+          <button type="button" class="verde" data-a="cx-ativar" data-id="${c.id}" aria-pressed="${!c.bloqueado}">Ativo</button>
+          <button type="button" class="amar" data-a="cx-bloquear" data-id="${c.id}" aria-pressed="${c.bloqueado}">Bloquear</button>
+          ${c.eu ? "" : `<button type="button" class="verm" data-a="cx-remover" data-id="${c.id}" aria-pressed="false">Remover</button>`}</span></div>`;
       const corpo = [
-        c.dono ? "" : op("cx-acesso", "Editar acesso", "Tipo de acesso e o que pode ver ou editar em cada tela."),
-        c.dono ? "" : op("cx-acesso", "Escolher produtos", "Todos os produtos ou só alguns."),
-        op("cx-ver-ficha", "Ver ficha e atividade", "O que a pessoa fez, o que pode fazer e a segurança dela."),
-        op("cx-dados", "Editar dados", "Perfil, comentários e acesso, em etapas."),
-        op("cx-copiar", "Copiar acesso", c.pendente && !c.dono ? "Gera um link novo de convite (o anterior deixa de valer)." : "Mensagem com o endereço do painel."),
-        c.pendente && !c.dono ? "" : op("cx-link-senha", "Copiar link de nova senha", "Link para a pessoa criar uma senha nova."),
-        c.pendente && !c.dono ? "" : op("cx-enviar-senha", "Enviar link de nova senha por e-mail", "A pessoa recebe o link no e-mail dela."),
-        c.pendente || tem2fa(c) ? "" : op("cx-pedir2fa", "Pedir para ativar 2FA", "Mensagem pronta explicando como ativar a verificação em 2 etapas."),
-        c.eu || !sessAbertas[c.id] ? "" : op("cx-sessoes", "Encerrar sessões abertas", `${sessAbertas[c.id]} ${sessAbertas[c.id] === 1 ? "aparelho conectado" : "aparelhos conectados"}. A pessoa precisa entrar de novo com e-mail e senha.`),
-        c.dono || c.eu ? "" : op("cx-remover", "Remover colaborador", "Tira a pessoa da equipe. Não dá para desfazer.", "perigo"),
+        op("cx-dados-perfil", "Editar dados | Perfil pessoal", "Nome, celular / WhatsApp, e-mail e foto."),
+        op("cx-dados-coment", "Editar dados | Perfil comentários", "Nome e foto que os alunos veem nas respostas."),
+        c.dono ? "" : op("cx-acesso", "Editar acesso", "Tipo de acesso, o que pode ver ou editar em cada tela e os produtos."),
+        op("cx-copiar", "Copiar dados de acesso", c.pendente && !c.dono ? "Gera um link novo de convite (o anterior deixa de valer)." : "Nome, e-mail e endereço do painel para mandar."),
+        op("cx-reenviar", "Reenviar dados de acesso", "Confere a mensagem e envia pelo WhatsApp e/ou e-mail."),
+        op("cx-ver-ficha", "Ver atividade", "O que a pessoa fez, o que pode fazer e a segurança dela."),
+        c.eu ? "" : op("cx-sessoes", "Encerrar sessões abertas", n ? `${n} ${n === 1 ? "aparelho conectado" : "aparelhos conectados"}. A pessoa precisa entrar de novo com e-mail e senha.` : "Nenhum aparelho conectado agora.", n ? "" : "off", n ? "" : " disabled"),
+        sit,
       ].join("");
       return caixa(c.nome, c.email + (c.funcao ? " · " + c.funcao : ""), `<div class="cx-ops">${corpo}</div>`, "");
+    }
+    if (j.tipo === "reenviar") {
+      const c = colab(j.id); if (!c) return "";
+      const cel = D.celular(c.id);
+      const linha = (rot: string, v: string) => `<div class="cx-campo-c"><span class="cx-rot">${rot}</span><span class="cx-copia"><input class="campo" value="${h(v)}" readonly /><button type="button" class="cx-bt p" data-a="cx-copiar-texto" data-v="${h(v)}">copiar</button></span></div>`;
+      const fone = cel ? "+55 " + cel.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3") : "";
+      const corpo = `<div class="cx-duas">${linha("Nome", c.nome)}${linha("E-mail", c.email)}</div>${fone ? linha("Celular / WhatsApp", fone) : ""}${j.link ? linha("Link de convite", j.link) : ""}
+        <div class="cx-msg-cab"><span class="cx-rot">Mensagem (pode editar)</span><button type="button" class="cx-link" data-a="cx-msgs" data-v="${j.link ? "link" : "ja"}">Editar modelo</button></div>
+        <textarea class="campo cx-texto" rows="10" data-cx-sucesso>${h(j.texto)}</textarea>
+        <span class="cx-rot">Enviar por</span>
+        <div class="cx-canais">
+          <button type="button" class="cx-canal" data-a="cx-canal" data-v="whats" aria-pressed="${j.whats}"><b>WhatsApp</b><span>${cel ? h(fone) : "Sem celular cadastrado: abre o WhatsApp para você escolher o contato."}</span></button>
+          <button type="button" class="cx-canal" data-a="cx-canal" data-v="email" aria-pressed="${j.email}"${c.email.endsWith(".invalid") ? " disabled" : ""}><b>E-mail</b><span>${c.email.endsWith(".invalid") ? "Esta pessoa não tem e-mail válido." : "E-mail do sistema com o link para " + (c.pendente && !c.dono ? "criar" : "trocar") + " a senha."}</span></button>
+        </div>
+        <p class="cx-nota">Enquanto a API do WhatsApp não estiver configurada, o WhatsApp abre com a mensagem pronta para você tocar em enviar. O e-mail usa o texto padrão do sistema (a mensagem acima vai pelo WhatsApp).</p>`;
+      return caixa("Reenviar dados de acesso", c.email, corpo, cancelar + pBt("Enviar agora", "cx-enviar-agora", "ouro", (!j.whats && !j.email) ? "disabled" : ""), true);
     }
     if (j.tipo === "msgs") {
       const k = j.aba;
@@ -515,7 +537,18 @@ export function criarColaboradores(D: ColabDeps) {
       case "cx-prodtodos": f.prodTodos = d.v === "1"; break;
       case "cx-acesso": { const c = colab(d.id); if (c && !c.dono) abrirAcesso(c); break; }
       case "cx-opcoes": jan = { tipo: "opcoes", id: d.id }; break;
-      case "cx-dados": { const c = colab(d.id); jan = null; if (c) D.editarMembro({ ...c, areas: { ...(c.areas || {}) }, produtos: c.produtos ? [...c.produtos] : null }); return true; }
+      case "cx-dados": case "cx-dados-perfil": case "cx-dados-coment": { const c = colab(d.id); jan = null; if (c) D.editarMembro({ ...c, areas: { ...(c.areas || {}) }, produtos: c.produtos ? [...c.produtos] : null }, a === "cx-dados-coment" ? "coment" : "perfil"); return true; }
+      case "cx-reenviar": { const c = colab(d.id); if (c) void exec(async () => { await abrirCopiar(c); const s0 = jan as Jan | null; if (s0?.tipo === "sucesso") jan = { tipo: "reenviar", id: c.id, link: s0.link, texto: s0.texto, whats: true, email: false }; }); break; }
+      case "cx-canal": { const j = jan; if (j?.tipo === "reenviar") { const t = document.querySelector<HTMLTextAreaElement>("[data-cx-sucesso]"); if (t) j.texto = t.value; if (d.v === "whats") j.whats = !j.whats; else j.email = !j.email; } break; }
+      case "cx-enviar-agora": {
+        const j = jan; if (j?.tipo !== "reenviar") break;
+        const c = colab(j.id); if (!c) break;
+        const t = document.querySelector<HTMLTextAreaElement>("[data-cx-sucesso]")?.value ?? j.texto;
+        if (j.whats) { const cel = D.celular(c.id); window.open("https://wa.me/" + (cel ? "55" + cel : "") + "?text=" + encodeURIComponent(t), "_blank", "noopener"); }
+        if (j.email) void exec(async () => { await D.chamar("colaboradores", { acao: "enviar_link_senha", id: c.id }); jan = null; D.toast(j.whats ? "WhatsApp aberto e e-mail enviado." : "E-mail enviado."); });
+        else { jan = null; D.toast("WhatsApp aberto com a mensagem."); }
+        break;
+      }
       case "cx-status": { if (pop?.id === d.id) { pop = null; break; } const r = el?.getBoundingClientRect(); if (r) pop = { id: d.id, x: Math.max(8, Math.min(r.left, innerWidth - 200)), y: r.bottom + 100 > innerHeight ? Math.max(8, r.top - 96) : r.bottom + 6 }; break; }
       case "cx-ativar": { const c = colab(d.id); if (c && c.bloqueado) void exec(async () => { await D.chamar("colaboradores", { acao: "ativar", id: c.id }); D.toast(c.nome + " está ativo de novo."); await recarregar(); }); break; }
       case "cx-bloquear": { const c = colab(d.id); if (c && !c.bloqueado && !c.dono) jan = { tipo: "confirmar", id: c.id, oque: "bloquear" }; break; }

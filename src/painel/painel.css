@@ -6930,6 +6930,22 @@ p.cx-rot { margin: 6px 0 0; }
 .cx-op:hover { border-color: #d6b36a; }
 .cx-op b { font-size: 14px; } .cx-op span { font-size: 12px; color: var(--texto-3); }
 .cx-op.perigo b { color: #f0928a; }
+.cx-op.off { opacity: .55; cursor: default; }
+.cx-sit { cursor: default; }
+.cx-sit-bts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cx-sit-bts button { min-height: 34px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 700; color: var(--texto-2); background: none; border: 1px solid var(--linha-suave); border-radius: 8px; cursor: pointer; }
+.cx-sit-bts button.verde[aria-pressed="true"] { color: #7fd09b; background: rgba(46, 158, 91, .14); border-color: rgba(46, 158, 91, .5); }
+.cx-sit-bts button.amar[aria-pressed="true"] { color: #e7c873; background: rgba(214, 170, 60, .14); border-color: rgba(214, 170, 60, .5); }
+.cx-sit-bts button.verm { color: #f0928a; }
+.cx-sit-bts button.verm:hover { border-color: rgba(214, 72, 61, .6); }
+.cx-canais { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cx-canal { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 12px 40px; position: relative; font: inherit; color: var(--texto); text-align: left; background: none; border: 1px solid var(--linha-suave); border-radius: 10px; cursor: pointer; }
+.cx-canal::before { content: ""; position: absolute; left: 14px; top: 14px; width: 16px; height: 16px; border: 1.5px solid var(--linha); border-radius: 4px; }
+.cx-canal[aria-pressed="true"] { border-color: #d6b36a; background: rgba(214, 179, 106, .1); }
+.cx-canal[aria-pressed="true"]::before { content: "✓"; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #1d1a14; background: #d6b36a; border-color: #d6b36a; }
+.cx-canal b { font-size: 14px; } .cx-canal span { font-size: 12px; color: var(--texto-3); line-height: 1.4; }
+.cx-canal:disabled { opacity: .5; cursor: default; }
+@media (max-width: 560px) { .cx-canais { grid-template-columns: 1fr; } }
 
 /* Adicionar membro (0144): as duas etapas como cartões-botão, no padrão do + Novo colaborador */
 .eqn-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }

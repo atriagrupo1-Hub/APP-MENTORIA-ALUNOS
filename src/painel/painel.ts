@@ -921,7 +921,8 @@ export function montar(app: HTMLElement) {
     salvarMensagens: async (m) => { const r = await supabase.from("configuracoes").select("id").limit(1).maybeSingle(); if (!r.data) throw new Error("Configurações não encontradas."); falhou(await supabase.from("configuracoes").update({ mensagens_convite: m }).eq("id", r.data.id).select("id").single()); },
     produtos: () => S.cursos.map((c) => ({ id: c.id, nome: c.nome })),
     novoMembro: () => { fotoNova = null; ui.modal = { tipo: "equipe-nova" }; render(); },
-    editarMembro: (c) => { fotoNova = null; colabEd = c; ui.modal = { tipo: "colab-editar", id: c.id }; render(); },
+    editarMembro: (c, etapa) => { fotoNova = null; colabEd = c; ui.modal = { tipo: "colab-editar", id: c.id }; render(); if (etapa && etapa !== "perfil") document.querySelector<HTMLElement>(`.eqn-cards [data-a="eqn-aba"][data-v="${etapa}"]`)?.click(); },
+    celular: (id) => (CONTATO_EQ.get(id)?.cel || "").replace(/\D/g, ""),
     historico: () => S.historico,
     sessoes: () => S.sessoes,
     seg: () => SEG_EQ,
@@ -7812,7 +7813,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       corpo = `
       <form data-f="${nova ? "equipe-add" : ed ? "colab-editar" : "equipe-editar"}" ${eid ? `data-id="${eid}"` : ""} class="eq-form eqn${comPapel ? "" : " eqn-fixo"}" data-papel-fixo="${papelAtual}" novalidate>
         ${cabModal(nova ? ICONE_MENU.alunas : IC_EQ.lapis, nova ? "Adicionar membro da equipe" : "Editar " + nomeAt, nova ? "Cadastre um novo membro da sua equipe." : "Edite cada etapa e clique em Salvar.")}
-        ${v2 ? `<div class="eqn-cards" role="tablist">${abasEq.map(([k, t], n) => `<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i><span>${t}</span></button>`).join("")}</div>` : ""}<div class="eqn-passos" role="tablist"${nova ? " hidden" : ""}>${abasEq.map(([k, t], n) => `${n ? `<span class="eqn-passo-l" aria-hidden="true"></span>` : ""}<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i>${t}</button>`).join("")}</div>
+        ${v2 ? `<div class="eqn-cards" role="tablist">${abasEq.map(([k, t], n) => `<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i><span>${t}</span></button>`).join("")}</div>` : ""}<div class="eqn-passos" role="tablist"${v2 ? " hidden" : ""}>${abasEq.map(([k, t], n) => `${n ? `<span class="eqn-passo-l" aria-hidden="true"></span>` : ""}<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i>${t}</button>`).join("")}</div>
         <div class="eqn-pn eqn-perfil" data-eqn-p="perfil">
           <div class="eqn-pf-foto"><span class="eqn-pf-rot">Foto do perfil <i class="eqn-opc">(opcional)</i></span>
             <button type="button" class="eqn-circ eqn-circ2" id="eqnFoto" data-a="eqn-foto" aria-label="Adicionar ou alterar foto">${fotoAtual ? `<img src="${fotoAtual}" alt="" />` : IC_EQ.pessoa}</button>
