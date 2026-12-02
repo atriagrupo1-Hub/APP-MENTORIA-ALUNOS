@@ -207,7 +207,8 @@ function eqnPerfilErro(f: HTMLFormElement): string {
   const v = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
   if (!v("pnome") || !v("snome")) return "Preencha o nome e o sobrenome.";
   const cl = v("celEq").replace(/\D/g, "");
-  if (cl.length < 10 || cl.length > 11) return "Preencha o celular / WhatsApp: (00) 00000-0000.";
+  if (cl.length < 10 || cl.length > 11) return "Preencha o celular / WhatsApp: (11) 98765-4321.";
+  { const r = conferirCelular(cl); if (r[0] !== "ok") return "Celular / WhatsApp: " + r[1]; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("emailEq"))) return "Preencha o e-mail profissional.";
   return "";
 }
@@ -218,6 +219,39 @@ function formatarCelular(valor: string): string {
   if (d.length <= 2) return "(" + d;
   if (d.length <= 7) return "(" + d.slice(0, 2) + ") " + d.slice(2);
   return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
+}
+
+/** Máscara do celular sem atrapalhar a digitação: o cursor fica no lugar, apagar pula os separadores. */
+function mascaraCelular(t: HTMLInputElement, e: Event) {
+  const antes = Number(t.dataset.dig ?? "-1");
+  let v = t.value, pos = t.selectionStart ?? v.length;
+  let dig = v.slice(0, pos).replace(/\D/g, "").length;
+  // Apagou só um separador ( "(", ")", " ", "-" ): apaga o número antes dele.
+  if ((e as InputEvent).inputType === "deleteContentBackward" && v.replace(/\D/g, "").length === antes && dig > 0) {
+    const d = v.replace(/\D/g, ""); v = d.slice(0, dig - 1) + d.slice(dig); dig -= 1;
+  }
+  // Colou com +55 / 55 na frente: tira o código do país.
+  let d = v.replace(/\D/g, "");
+  const colou = (e as InputEvent).inputType === "insertFromPaste" || v.trim().startsWith("+");
+  if (colou && d.length > 11 && d.startsWith("55")) { const tira = Math.min(2, dig); d = d.slice(2); dig = Math.max(0, dig - tira); }
+  else if (!colou && d.length > 11 && dig > 0) { d = d.slice(0, dig - 1) + d.slice(dig); dig -= 1; } // já completo: não aceita o número a mais
+  t.value = formatarCelular(d);
+  t.dataset.dig = String(t.value.replace(/\D/g, "").length);
+  let i = 0, n = 0; while (i < t.value.length && n < Math.min(dig, 11)) { if (/\d/.test(t.value[i])) n++; i++; }
+  if (document.activeElement === t) t.setSelectionRange(i, i);
+  const st = t.closest(".eqn-cel")?.querySelector<HTMLElement>(".eqn-cel-st");
+  if (st) { const r = conferirCelular(t.value); st.className = "eqn-cel-st " + r[0]; st.textContent = r[1]; }
+}
+const DDD_OK = new Set("11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99".split(" "));
+/** Confere o número (Brasil): DDD existe, celular tem 11 números e começa com 9. */
+function conferirCelular(v: string): [string, string] {
+  const d = v.replace(/\D/g, "");
+  if (!d) return ["", "Digite o DDD e o número. Ex.: (11) 98765-4321"];
+  if (d.length >= 2 && !DDD_OK.has(d.slice(0, 2))) return ["erro", "DDD " + d.slice(0, 2) + " não existe. Confira."];
+  if (d.length < 10) return ["", "Faltam " + (11 - d.length) + " números."];
+  if (d.length === 10) return d[2] === "9" ? ["", "Falta 1 número."] : ["ok", "✓ Número fixo válido (WhatsApp Business)."];
+  if (d[2] !== "9") return ["erro", "Celular começa com 9 depois do DDD. Confira."];
+  return ["ok", "✓ Número válido · +55 " + formatarCelular(d)];
 }
 
 const vencida = (a: Aluna) => !!a.validade && a.validade < hoje();
@@ -1095,7 +1129,12 @@ export function montar(app: HTMLElement) {
     const cfgAntes = app.querySelector<HTMLElement>(".cfg-grade > .cfg-form"), cfgId = cfgAntes?.id || "", cfgTop = cfgAntes?.scrollTop || 0, janTop = window.scrollY;
     // Tela de entrada: redesenhar não pode apagar o que a pessoa já digitou.
     const digitado = !eu ? [...app.querySelectorAll<HTMLInputElement>("form[data-f] input.campo")].map((x) => [x.closest("form")!.dataset.f + ":" + x.name, x.value] as const).filter(([, val]) => val) : [];
+    // Janela da equipe aberta: um redesenho (dados chegando) não pode apagar o que a pessoa digitou.
+    const eqForm = eu ? app.querySelector<HTMLFormElement>('form.eqn[data-f]') : null;
+    const eqChave = eqForm ? eqForm.dataset.f + "|" + (eqForm.dataset.id || "") : "";
+    const eqVals = eqForm ? [...eqForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[name]:not([type=file]):not([type=radio]):not([type=checkbox]), textarea[name]")].map((x) => [x.name, x.value] as const) : [];
     app.innerHTML = carregando ? carregandoTela() : eu ? painel() : login();
+    if (eqForm) { const nf = app.querySelector<HTMLFormElement>('form.eqn[data-f]'); if (nf && nf.dataset.f + "|" + (nf.dataset.id || "") === eqChave) for (const [nm, val] of eqVals) { const x = nf.querySelector<HTMLInputElement>(`[name="${nm}"]`); if (x && x.value !== val) { x.value = val; if (x.dataset.i === "celular") { x.dataset.dig = String(val.replace(/\D/g, "").length); const st = nf.querySelector<HTMLElement>(".eqn-cel-st"); if (st) { const r = conferirCelular(val); st.className = "eqn-cel-st " + r[0]; st.textContent = r[1]; } } } } }
     for (const [k, val] of digitado) { const [fm, nm] = k.split(":"); const x = app.querySelector<HTMLInputElement>(`form[data-f="${fm}"] input[name="${nm}"]`); if (x && !x.value) x.value = val; }
     document.body.classList.toggle("aa-trava", !!app.querySelector(".aa-painel"));
     ajustarListaLateral();
@@ -7784,7 +7823,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <div class="eqn-pf-campos">
             <label class="eq-campo"><span>Nome <b class="eqn-obr">*</b></span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="pnome" data-eqn-nome value="${h(nomeAt.trim().split(/\s+/)[0] || "")}" placeholder="Ex.: Joana" autocomplete="off" ${semNome ? "readonly" : ""} /></span></label>
             <label class="eq-campo"><span>Sobrenome <b class="eqn-obr">*</b></span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="snome" data-eqn-nome value="${h(nomeAt.trim().split(/\s+/).slice(1).join(" "))}" placeholder="Ex.: Silva" autocomplete="off" ${semNome ? "readonly" : ""} /></span></label>
-            <label class="eq-campo"><span>Celular / WhatsApp <b class="eqn-obr">*</b></span><span class="eqn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.6 18.6z"/><path d="M9 8.8c.2-.6.7-.7 1-.6l.6 1.5-.6.8c.5 1 1.3 1.8 2.4 2.4l.8-.6 1.5.6c.1.4 0 .9-.6 1.1-2.7.6-5.7-2.4-5.1-5.2z"/></svg><input class="campo" name="celEq" data-i="celular" type="tel" inputmode="numeric" maxlength="15" value="${h(ct?.cel ? formatarCelular(ct.cel) : "")}" placeholder="(00) 00000-0000" autocomplete="off" /></span></label>
+            <div class="eq-campo eqn-cel"><label for="celEq"><span>Celular / WhatsApp <b class="eqn-obr">*</b></span></label><span class="eqn-cel-l"><span class="eqn-cel-pais" title="Brasil">🇧🇷 +55</span><span class="eqn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.6 18.6z"/><path d="M9 8.8c.2-.6.7-.7 1-.6l.6 1.5-.6.8c.5 1 1.3 1.8 2.4 2.4l.8-.6 1.5.6c.1.4 0 .9-.6 1.1-2.7.6-5.7-2.4-5.1-5.2z"/></svg><input class="campo" id="celEq" name="celEq" data-i="celular" data-dig="${(ct?.cel || "").replace(/\D/g, "").length}" type="tel" inputmode="numeric" maxlength="16" value="${h(ct?.cel ? formatarCelular(ct.cel) : "")}" placeholder="(11) 98765-4321" autocomplete="off" /></span></span><small class="eqn-cel-st ${ct?.cel ? conferirCelular(ct.cel)[0] : ""}" aria-live="polite">${h(conferirCelular(ct?.cel || "")[1])}</small></div>
             <label class="eq-campo"><span>E-mail profissional <b class="eqn-obr">*</b></span><span class="eqn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg><input class="campo" name="emailEq" type="email" inputmode="email" data-eqn-nome value="${h(ct?.email || "")}" placeholder="Ex.: joana@aion.com.br" autocomplete="off" /></span></label>
           </div>
           <div class="eqn-pv"><span class="eqn-pv-t">${IC_PF_OLHO}Prévia do perfil</span>
@@ -10356,7 +10395,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         const codigo = form.elements.namedItem("codigo") ? v("codigo").trim() : "";
         const perms = permsDoForm(form), permsSup = permsSupDoForm(form);
         if (nome.length < 2 || (form.elements.namedItem("snome") && !v("snome"))) { toast("Preencha o nome e o sobrenome."); return; }
-        { const cl = v("celEq").replace(/\D/g, ""); if (cl && (cl.length < 10 || cl.length > 11)) { toast("Confira o celular: (00) 00000-0000."); return; } const em = v("emailEq"); if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast("Confira o e-mail."); return; } }
+        { const cl = v("celEq").replace(/\D/g, ""); if (cl && conferirCelular(cl)[0] !== "ok") { toast("Celular / WhatsApp: " + conferirCelular(cl)[1]); return; } const em = v("emailEq"); if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast("Confira o e-mail."); return; } }
         if (codigo && !/^\d{4,6}$/.test(codigo)) { toast("O código tem de 4 a 6 números."); return; }
         if (S.equipe.some((x) => x.login === login && x.id !== e.id)) { toast("Esse login já está na equipe."); return; }
         const antes = { nome: e.nome, login: e.login, papel: e.papel === "Administrador" ? "admin" : e.papel === "Dono" ? "dono" : "suporte", codigo: e.codigo ?? "" };
@@ -10674,7 +10713,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     if (t.hasAttribute("data-com-busca")) { ui.comBusca = t.value; ui.comPag = 1; render(); return; }
     if (t.hasAttribute("data-cur-al-busca")) { ui.curAlBusca = t.value; ui.csPag = 1; render(); return; }
     if (t.dataset.contaMax) { const em = t.parentElement?.querySelector(".cs-conta"); if (em) em.textContent = t.value.length + "/" + t.dataset.contaMax; }
-    if (t.dataset.i === "celular") { t.value = formatarCelular(t.value); return; }
+    if (t.dataset.i === "celular") { mascaraCelular(t, e); return; }
     if (t.id === "confirmaPalavra") (document.getElementById("confirmaBotao") as HTMLButtonElement).disabled = t.value.trim().toUpperCase() !== t.dataset.palavra;
   });
   // A lista de categorias do curso fecha ao clicar fora dela.
