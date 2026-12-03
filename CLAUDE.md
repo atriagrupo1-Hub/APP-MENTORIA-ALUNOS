@@ -76,6 +76,12 @@ configuração evita a próxima interrupção.
   painel em `acessos_painel` (ver/editar/admin, bloqueio por painel);
   `paineis` cadastra os cards; Admin da Central = linha `central`/`admin`,
   só o dono dá ou tira. `eh_equipe`/`painel_*` exigem `tem_acesso_painel('aion-adm')`.
+- Perfil da equipe (decisão do dono, 03/12/2026): perfil dos comentários é OPCIONAL
+  ao cadastrar/editar. A própria pessoa edita tudo do seu perfil ("Meu perfil": nome,
+  celular, e-mail de contato, foto, perfil dos comentários; e-mail de entrada e senha em
+  Minha segurança) — menos o acesso, que só o dono muda (0147 `salvar_meu_nome`,
+  `meu_perfil_equipe`). Ao entrar sem perfil dos comentários, aparece o card explicando
+  ("Configurar agora" abre a etapa 2); não aparece para o dono principal.
 
 ## Publicação — regra permanente
 

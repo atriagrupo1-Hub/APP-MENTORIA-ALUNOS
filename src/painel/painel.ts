@@ -197,8 +197,8 @@ const IC_PESSOA_PC = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12
 function eqnFalta(f: HTMLFormElement): { etapa: string; msg: string } | null {
   const v = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
   const ep = eqnPerfilErro(f); if (ep) return { etapa: "perfil", msg: ep + " (etapa Perfil profissional)" };
-  if (!v("nomeCom")) return { etapa: "coment", msg: "Preencha o nome para comentários (etapa Perfil para comentários)." };
-  if (!v("fotoCom")) return { etapa: "coment", msg: "Envie a foto para comentários (etapa Perfil para comentários)." };
+  // Perfil dos comentários é opcional (decisão do dono, 03/12/2026); se tiver nome, de 2 a 60 letras.
+  const nc = v("nomeCom"); if (nc && (nc.length < 2 || nc.length > 60)) return { etapa: "coment", msg: "O nome para comentários precisa ter de 2 a 60 letras." };
   return null;
 }
 
@@ -932,6 +932,22 @@ export function montar(app: HTMLElement) {
     perfilCom: (id) => PERFIL_COM.get(id),
     nomeAluno: (id) => (id ? S.alunas.find((x) => x.id === id)?.nome || "" : ""),
   });
+  /** Meu perfil: a própria pessoa edita perfil pessoal e dos comentários (o acesso só o dono muda). */
+  async function abrirMeuPerfil(etapa: "perfil" | "coment") {
+    const r = await supabase.rpc("meu_perfil_equipe");
+    const x = r.data as Record<string, unknown> | null;
+    if (r.error || !x || !eu) { toast("Não foi possível abrir o seu perfil agora."); return; }
+    colabEd = { id: eu.id, nome: String(x.nome || eu.nome), email: String(x.email || ""), papel: String(x.papel || ""), acesso: (x.acesso as string) || null, areas: (x.areas as Record<string, string>) || {}, funcao: (x.funcao as string) || null, produtos: (x.produtos as string[]) || null, bloqueado: false, pendente: false, ultimo: null, dono: !!x.dono, eu: true };
+    fotoNova = null; ui.modal = { tipo: "colab-editar", id: eu.id }; render();
+    if (etapa !== "perfil") document.querySelector<HTMLElement>(`.eqn-cards [data-a="eqn-aba"][data-v="${etapa}"]`)?.click();
+  }
+  /** Ao entrar: quem ainda não configurou o perfil dos comentários vê um card explicando (não é obrigatório). */
+  function avisoPerfilComent() {
+    if (!eu || souPrincipal() || ui.modal) return;
+    const pc = PERFIL_COM.get(eu.id);
+    if (pc && (pc.nome || pc.foto)) return;
+    ui.modal = { tipo: "pcom-aviso" }; render();
+  }
   function toast(msg: string) {
     toastEl.textContent = msg; toastEl.hidden = false;
     clearTimeout(tToast); tToast = setTimeout(() => { toastEl.hidden = true; }, 3400);
@@ -1309,7 +1325,9 @@ export function montar(app: HTMLElement) {
           </span>` : ""}</span>
           <span class="est3 topo-perfil"><button type="button" class="topo-av-bt" data-a="estado-menu" data-v="perfil" aria-haspopup="menu" aria-expanded="${ui.estMenu === "perfil"}" aria-label="Meu perfil">${avatarEq(eu!.id, eu!.nome, eu!.cor, "topo-av")}</button>${ui.estMenu === "perfil" ? `<span class="pf-pop" role="menu">
             <span class="pf-quem">${avatarEq(eu!.id, eu!.nome, eu!.cor, "pf-av")}<span><b>${h(eu!.nome)}</b><span>${h(eu!.papel)}</span></span></span>
-            <button type="button" role="menuitem" data-a="perfil-abrir">${IC_EQ.pessoa}Perfil</button>
+            <button type="button" role="menuitem" data-a="perfil-abrir">${IC_EQ.pessoa}Meu perfil</button>
+            <button type="button" role="menuitem" data-a="meu-perfil-coment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/></svg>Perfil dos comentários</button>
+            <button type="button" role="menuitem" data-a="perfil-cor-abrir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>Cor do meu círculo</button>
             <button type="button" role="menuitem" data-a="seguranca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Minha segurança</button>
             <button type="button" role="menuitem" data-a="atualizar-dados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>Atualizar dados</button>
             <button type="button" role="menuitem" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>Tema ${tema === "claro" ? "escuro" : "claro"}</button>
@@ -7856,9 +7874,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <div class="eqn-com-av"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10h.01M12 10h.01M16 10h.01M8.5 13.5h7"/></svg><p>Quando esta pessoa responde um comentário, os alunos veem este nome e esta foto no aplicativo, na área de membros. Vazio usa o nome oficial e a foto do perfil.</p></div>
           <div class="eqn-com-g">
             <div class="eqn-com-esq">
-              <label class="eq-campo"><span>Nome para comentários ${ajuda("É o nome que aparece no aplicativo dos alunos, na área de membros, quando a pessoa responde um comentário.")}</span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="nomeCom" data-eqn-com value="${h(pc?.nome || "")}" maxlength="60" placeholder="Ex.: Instrutor João" autocomplete="off" /></span></label>
+              <label class="eq-campo"><span>Nome para comentários <em class="eqn-opc">(opcional)</em> ${ajuda("É o nome que aparece no aplicativo dos alunos, na área de membros, quando a pessoa responde um comentário.")}</span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="nomeCom" data-eqn-com value="${h(pc?.nome || "")}" maxlength="60" placeholder="Ex.: Instrutor João" autocomplete="off" /></span></label>
               <div class="eqn-sug"><span>Sugestões de nomes:</span><div>${SUG_COM.map((x) => `<button type="button" data-a="eqn-sug" data-v="${x}">${x}</button>`).join("")}</div></div>
-              <div class="eqn-com-foto"><span class="eqn-com-rot">Foto para comentários <b class="eqn-obr">*</b> ${ajuda("A foto que aparece ao lado das respostas dos comentários, no aplicativo dos alunos.")}</span>
+              <div class="eqn-com-foto"><span class="eqn-com-rot">Foto para comentários <em class="eqn-opc">(opcional)</em> ${ajuda("A foto que aparece ao lado das respostas dos comentários, no aplicativo dos alunos.")}</span>
                 <div class="eqn-foto"><span class="eqn-circ" id="eqnFotoCom">${fotoCom ? `<img src="${fotoCom}" alt="" />` : IC_EQ.pessoa}</span>
                   <div><button type="button" class="eqn-enviar" data-a="eqn-foto-com">${IC_PF.up}${fotoCom ? "Trocar foto" : "Enviar foto"}</button>${fotoCom ? `<button type="button" class="eqn-tirar" data-a="eqn-foto-com-tirar">Tirar foto</button>` : ""}<small>JPG, PNG ou WEBP. Fica quadrada (1:1). Dá para dar zoom, mover e centralizar.</small></div></div>
                 <a class="eqn-google" data-eqn-google href="${h(googleFotos(pc?.nome || ""))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span data-eqn-gtx>${pc?.nome ? `Ver fotos no Google para “${h(pc.nome)}”` : "Ver fotos no Google para o nome escolhido"}</span></a>
@@ -7869,7 +7887,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           </div>
         </div>
         ${v2 ? `<div class="eqn-pn eqn-acx" data-eqn-p="acx" hidden>
-          ${travado ? `<p class="cx-nota">${ce!.dono ? "O acesso do dono não muda: ele vê e edita tudo." : "O seu próprio acesso não pode ser mudado por você."}</p>` : ""}
+          ${travado ? `<p class="cx-nota">${ce!.dono ? "O acesso do dono não muda: ele vê e edita tudo." : "O seu acesso é definido pelo dono do painel; só ele pode mudar."}</p>` : ""}
+          ${ce?.eu ? `<div class="eqn-login"><div><b>E-mail de entrada e senha</b><span>Para trocar o e-mail com que você entra no painel ou a sua senha, use Minha segurança.</span></div><button type="button" class="eqn-enviar" data-a="seguranca">Abrir Minha segurança</button></div>` : ""}
           <div class="eqn-acx-ctl"${travado ? " hidden" : ""}>
           ${nova ? `<div class="cx-modo" role="group" aria-label="Como convidar"><button type="button" data-a="eqn-modo" data-v="link" aria-pressed="true">Convidar por link</button><button type="button" data-a="eqn-modo" data-v="email" aria-pressed="false">Convidar por e-mail</button><input type="hidden" name="modoEq" value="link" /></div>` : ""}
           <div class="eqn-acx-quem"><span><small>Nome</small><b data-eqn-acx-nome>—</b></span><span><small>E-mail</small><b data-eqn-acx-email>—</b></span></div>
@@ -7922,6 +7941,15 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <span class="pbt-cores"><label class="cfg-ncor"><input type="color" name="cor" value="${h(b.cor || "#d4b170")}" /><span>Fundo</span></label><label class="cfg-ncor"><input type="color" name="corTexto" value="${h(b.corTexto || "#1a1206")}" /><span>Texto</span></label></span></div>
         <div class="eq-mbts"><button type="button" class="al-botao" data-a="fechar">Cancelar</button><button class="al-botao-ouro">${IC_EQ.mais}Salvar</button></div>
       </form>`;
+    } else if (m.tipo === "pcom-aviso") {
+      const IC_BAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>`;
+      corpo = `${cabModal(IC_BAL, "Configure o seu perfil dos comentários", "")}
+        <div class="pca">
+          <p class="pca-txt">Olá, ${h(primeiroNome(eu!.nome))}! Quando você responde um comentário, os alunos veem no aplicativo o <b>nome</b> e a <b>foto</b> deste perfil, ao lado da resposta.</p>
+          <div class="pca-ex"><span class="pca-av">${IC_EQ.pessoa}</span><div><b>Instrutor João</b><small>Resposta da equipe · agora</small><p>Que bom que gostou da aula! Qualquer dúvida, é só chamar.</p></div></div>
+          <ul class="pca-lista"><li>Escolha um nome para os alunos (ex.: “Instrutor João”, “Suporte AION”).</li><li>Envie uma foto quadrada, de rosto ou da marca.</li><li>Sem configurar, as respostas aparecem com o seu nome do cadastro.</li></ul>
+        </div>
+        <div class="rodape-modal"><button type="button" class="botao" data-a="meu-perfil-coment">Configurar agora</button><button type="button" class="botao-neutro grande" data-a="fechar">Agora não</button></div>`;
     } else if (m.tipo === "perfil") {
       const cor = ui.perfCor, [c1, c2] = (cor || "#e9d9b8").split(","), temFoto = !!S.fotos[eu!.id];
       const CORES = ["#e9d9b8", "#c9a25c", "#13284a", "#2f7a3a", "#7a2f3f", "#5b3f8a", "#1d6a7a", "#3a3833", "#c9a25c,#13284a", "#7a2f3f,#c9a25c"];
@@ -9618,7 +9646,11 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "cfg-logo-img": arquivoLogo.click(); return;
       case "cfg-logo-tirar": { const f = document.querySelector<HTMLFormElement>("#cfgInicio"); const x = f?.querySelector<HTMLInputElement>('input[name="marcaLogo"]'); if (x) { x.value = ""; delete previas["cfg-logo"]; ui.sujo = { f: "cfg-inicio", id: "" }; const pv = f?.querySelector("[data-logo-prev]"); if (pv) pv.innerHTML = "<em>Nenhuma logo enviada</em>"; el.remove(); atualizarPreviaCfg(); } return; }
       case "cfg-banner-tirar": { const f = document.querySelector<HTMLFormElement>("#cfgInicio"); const x = f?.querySelector<HTMLInputElement>('input[name="bannerImg"]'); if (x) { x.value = ""; delete previas["cfg-banner"]; ui.sujo = { f: "cfg-inicio", id: "" }; atualizarPreviaCfg(); el.remove(); } return; }
-      case "perfil-abrir": {
+      case "perfil-abrir": case "meu-perfil-coment": {
+        ui.estMenu = ""; ui.modal = null;
+        void abrirMeuPerfil(a === "meu-perfil-coment" ? "coment" : "perfil"); return;
+      }
+      case "perfil-cor-abrir": {
         ui.estMenu = ""; ui.perfCor = eu!.cor || ""; ui.perfVerCod = false; ui.perfCod = ""; ui.modal = { tipo: "perfil" };
         void supabase.from("credenciais").select("codigo").eq("aluna_id", eu!.id).maybeSingle().then((r) => { ui.perfCod = r.data?.codigo ?? ""; });
         break;
@@ -10426,7 +10458,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         const prods = v("prodTodos") === "1" ? null : [...form.querySelectorAll<HTMLInputElement>('input[name="prodEq"]:checked')].map((x) => x.value);
         if (!travado && prods && !prods.length) { toast("Escolha pelo menos um produto, ou marque Todos os produtos (etapa Acesso)."); form.querySelector<HTMLElement>('[data-a="eqn-aba"][data-v="acx"]')?.click(); return; }
         void executar(async () => {
-          if (nome !== ce.nome) await chamarFuncao("colaboradores", { acao: "salvar_nome", id, nome });
+          if (nome !== ce.nome) { if (ce.eu) { await rpc("salvar_meu_nome", { p_nome: nome }); if (eu) eu.nome = nome; } else await chamarFuncao("colaboradores", { acao: "salvar_nome", id, nome }); }
           { const ca = CONTATO_EQ.get(id), cel = v("celEq").replace(/\D/g, ""); if (cel !== (ca?.cel || "") || v("emailEq").toLowerCase() !== (ca?.email || "") || v("obsEq") !== (ca?.obs || "")) { await rpc("salvar_contato_colaborador", { p_id: id, p_celular: cel, p_email: v("emailEq"), p_obs: v("obsEq") }); CONTATO_EQ.set(id, { cel, email: v("emailEq").toLowerCase(), obs: v("obsEq") }); } }
           { const nc = v("nomeCom"), fc = v("fotoCom"), pa = PERFIL_COM.get(id); if (nc !== (pa?.nome || "") || fc !== (pa?.foto || "")) { await rpc("salvar_perfil_comentario", { p_id: id, p_nome: nc, p_foto: fc || null }); PERFIL_COM.set(id, { nome: nc, foto: fc }); } }
           if (fotoNova) { const fp = fotoNova; fotoNova = null; await rpc("salvar_foto_aluna", { p_aluna: id, p_foto: fp.foto, p_original: fp.original, p_ajuste: fp.ajuste }); fotosCache[id] = fp.foto; S.fotos[id] = fp.foto; }
@@ -10434,9 +10466,10 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
             if ((funcao || "") !== (ce.funcao || "")) await chamarFuncao("colaboradores", { acao: "salvar_funcao", id, funcao: funcao || null });
             await chamarFuncao("colaboradores", { acao: "salvar_acesso", id, acesso: tipo, areas, produtos: prods });
           }
-          await registrar(null, "Editou os dados de " + nome + " na equipe", ["equipe", id]);
+          await registrar(null, ce.eu ? "Editou o próprio perfil" : "Editou os dados de " + nome + " na equipe", ["equipe", id]);
           ui.modal = null; colabEd = null; ui.sujo = null; CX.recarregar();
-          return { msg: "Dados de " + nome + " salvos.", texto: "edição de " + nome + " na equipe" };
+          { const pe = S.equipe.find((x) => x.id === id); if (pe) pe.nome = nome; }
+          return { msg: ce.eu ? "Seu perfil foi salvo." : "Dados de " + nome + " salvos.", texto: "edição de " + nome + " na equipe" };
         });
         return;
       }
@@ -11195,7 +11228,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       try { if (ui.tab === "cursoNovo" || sessionStorage.getItem("aion-cn-aberto") === "1") await voltarRascCn(); } catch { /* ignora */ }
       cnPronto = true;
       void supabase.rpc("contatos_equipe").then((r) => { if (r.error) return; for (const x of (r.data ?? []) as { id: string; celular: string | null; email: string | null; observacao: string | null }[]) CONTATO_EQ.set(x.id, { cel: x.celular || "", email: x.email || "", obs: x.observacao || "" }); });
-      void supabase.rpc("perfis_comentario_equipe").then((r) => { if (r.error) return; for (const x of (r.data ?? []) as { id: string; nome_comentario: string | null; foto_comentario: string | null }[]) PERFIL_COM.set(x.id, { nome: x.nome_comentario || "", foto: x.foto_comentario || "" }); });
+      void supabase.rpc("perfis_comentario_equipe").then((r) => { if (r.error) return; setTimeout(avisoPerfilComent, 600); for (const x of (r.data ?? []) as { id: string; nome_comentario: string | null; foto_comentario: string | null }[]) PERFIL_COM.set(x.id, { nome: x.nome_comentario || "", foto: x.foto_comentario || "" }); });
       void supabase.from("profiles").select("cor_perfil").eq("id", eu.id).maybeSingle().then((r) => { if (eu && r.data?.cor_perfil) { eu.cor = r.data.cor_perfil; render(); } });
       ligarSinal();
       seg.esquecerPrefs(); lerSegEq(); lerNotif(); lerEtq();
