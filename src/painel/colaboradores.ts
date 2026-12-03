@@ -38,6 +38,8 @@ export type ColabDeps = {
   acessos: (desdeIso: string) => Promise<{ usuario_id: string; tipo: string; tela: string | null; criado_em: string }[]>;
   /** Nome amigável de uma aba do painel. */
   nomeTela: (id: string) => string;
+  /** Situação do celular digitado: ["ok"|"erro"|"", texto]. */
+  conferirCel: (v: string) => [string, string];
 };
 
 export type Colab = {
@@ -53,7 +55,7 @@ export const AREAS_GRUPOS: [string, [string, string][]][] = [
 ];
 const TODAS_AREAS = AREAS_GRUPOS.flatMap(([, l]) => l.map(([k]) => k));
 const RELATORIOS = new Set(["inicio", "engajamento"]);
-export const FUNCOES = ["Gestor de tráfego", "Copywriter", "Editor de vídeo", "Designer", "Suporte", "Comercial", "Sócio", "Financeiro", "Gestor"];
+export const FUNCOES = ["Suporte", "Administração", "Sócio", "Instrutor", "Colaborador"];
 export const TIPOS: [string, string, string][] = [
   ["admin", "Administrador", "Vê e altera tudo do painel. Não vê Colaboradores nem o Histórico (só o dono)."],
   ["personalizado", "Personalizado", "Você escolhe, tela por tela, o que a pessoa não vê, só vê ou pode editar."],
@@ -122,9 +124,9 @@ export function criarColaboradores(D: ColabDeps) {
   }
   let sessAbertas: Record<string, number> = {};
   // Formulário aberto (novo colaborador / editar acesso / mensagens / dados).
-  let f: { modo: string; nome: string; email: string; funcao: string; funcaoOutro: string; tipo: string; areas: Record<string, string>; prodTodos: boolean; prods: string[]; msg: Record<string, string>; nomeDados: string } = vazio();
+  let f: { modo: string; nome: string; snome: string; cel: string; foto: string; com: boolean; nomeCom: string; fotoCom: string; email: string; funcao: string; funcaoOutro: string; tipo: string; areas: Record<string, string>; prodTodos: boolean; prods: string[]; msg: Record<string, string>; nomeDados: string } = vazio();
   function vazio() {
-    return { modo: "link", nome: "", email: "", funcao: "", funcaoOutro: "", tipo: "personalizado", areas: Object.fromEntries(TODAS_AREAS.filter((k) => RELATORIOS.has(k)).map((k) => [k, "ver"])), prodTodos: true, prods: [] as string[], msg: { ...msgs }, nomeDados: "" };
+    return { modo: "link", nome: "", snome: "", cel: "", foto: "", com: false, nomeCom: "", fotoCom: "", email: "", funcao: "", funcaoOutro: "", tipo: "personalizado", areas: Object.fromEntries(TODAS_AREAS.filter((k) => RELATORIOS.has(k)).map((k) => [k, "ver"])), prodTodos: true, prods: [] as string[], msg: { ...msgs }, nomeDados: "" };
   }
   const painelUrl = () => location.origin + "/admin";
   const colab = (id: string) => lista?.find((x) => x.id === id);
@@ -412,7 +414,7 @@ export function criarColaboradores(D: ColabDeps) {
     const tabela = AREAS_GRUPOS.map(([g, itens]) => `<div class="cx-grp"><div class="cx-grp-cab"><span>${g}</span>${fixo ? "" : `<span class="cx-tudo">Tudo: <button type="button" data-a="cx-grupo" data-v="${g}|">Sem acesso</button><button type="button" data-a="cx-grupo" data-v="${g}|ver">Ver</button><button type="button" data-a="cx-grupo" data-v="${g}|editar">Editar</button></span>`}</div>
       ${itens.map(([k, t]) => { const n = nivel(k); return `<div class="cx-area"><span>${t}</span><span class="cx-seg" role="group" aria-label="${t}">${[["", "Sem acesso"], ["ver", "Ver"], ["editar", "Editar"]].map(([v, r]) => `<button type="button" class="${v ? v : "sem"}" data-a="cx-area" data-v="${k}|${v}" aria-pressed="${n === v}"${fixo ? " disabled" : ""}>${r}</button>`).join("")}</span></div>`; }).join("")}</div>`).join("");
     const P = D.produtos();
-    return `<p class="cx-rot">Acesso (o que a pessoa pode ver e editar)</p><div class="cx-cards">${cards}</div>
+    return `<p class="cx-rot">O que a pessoa pode fazer</p><div class="cx-cards">${cards}</div>
       <div class="cx-areas">${tabela}<p class="cx-nota">Colaboradores e Histórico de acesso são só do dono. Minha conta e Minha segurança ficam para todos.</p></div>
       <p class="cx-rot">Produtos que a pessoa enxerga</p>
       <div class="cx-modo"><button type="button" data-a="cx-prodtodos" data-v="1" aria-pressed="${f.prodTodos}">Todos os produtos</button><button type="button" data-a="cx-prodtodos" data-v="0" aria-pressed="${!f.prodTodos}">Escolher produtos</button></div>
@@ -425,15 +427,24 @@ export function criarColaboradores(D: ColabDeps) {
     const pBt = (t: string, a: string, cls = "ouro", extra = "") => `<button type="button" class="cx-bt ${cls}" data-a="${a}" ${extra}${ocupado ? " disabled" : ""}>${ocupado ? "Aguarde…" : t}</button>`;
     const cancelar = `<button type="button" class="cx-bt" data-a="cx-fechar">Cancelar</button>`;
     if (j.tipo === "novo") {
-      const outro = f.funcao === "__outro";
-      const corpo = `<div class="cx-modo"><button type="button" data-a="cx-modo" data-v="link" aria-pressed="${f.modo === "link"}">Convidar por link</button><button type="button" data-a="cx-modo" data-v="email" aria-pressed="${f.modo === "email"}">Convidar por e-mail</button></div>
-        <div class="cx-duas"><label><span class="cx-rot">Nome</span><input class="campo" data-cx="nome" value="${h(f.nome)}" maxlength="80" autocomplete="off" /></label>
-        <label><span class="cx-rot">E-mail</span><input class="campo" type="email" data-cx="email" value="${h(f.email)}" autocomplete="off" /></label></div>
-        <p class="cx-nota">${f.modo === "link" ? "Sem senha aqui: você copia o acesso (nome, e-mail e link) e manda para a pessoa. Ela abre o link, o e-mail já vem reconhecido e ela mesma cria a senha." : "A pessoa recebe um e-mail com o link para criar a própria senha. Você também copia uma mensagem avisando que o acesso foi enviado por e-mail."}</p>
-        <label><span class="cx-rot">Função (o que a pessoa faz)</span><select class="campo" data-cx="funcao"><option value="" ${f.funcao ? "" : "selected"}>Escolher função</option>${FUNCOES.map((x) => `<option ${x === f.funcao ? "selected" : ""}>${x}</option>`).join("")}<option value="__outro" ${outro ? "selected" : ""}>Outro…</option></select></label>
-        ${outro ? `<label><span class="cx-rot">Qual função?</span><input class="campo" data-cx="funcaoOutro" maxlength="40" value="${h(f.funcaoOutro)}" /></label>` : ""}
-        ${blocoAcesso()}`;
-      return caixa("Convidar colaborador", "", corpo, cancelar + pBt(f.modo === "link" ? "Criar e copiar acesso" : "Enviar convite por e-mail", "cx-criar"), true);
+      const outro = f.funcao === "__outro" || (!!f.funcao && !FUNCOES.includes(f.funcao));
+      const IC_P = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>`;
+      const cel = D.conferirCel(f.cel);
+      const esq = `
+        <div class="cxa-foto">${f.foto ? `<img class="cxa-av" src="${f.foto}" alt="" />` : `<span class="cxa-av">${IC_P}</span>`}<div><b>Foto do perfil</b> <span class="cx-nota">(opcional)</span>
+          <div class="cxa-foto-bts"><label class="cx-bt p cxa-env">${f.foto ? "Trocar foto" : "Enviar foto"}<input type="file" accept="image/jpeg,image/png,image/webp" data-cx-arq="foto" hidden /></label>${f.foto ? `<button type="button" class="cx-link" data-a="cx-tirar-foto" data-v="foto">Tirar</button>` : ""}</div></div></div>
+        <div class="cx-duas"><label><span class="cx-rot">Nome *</span><input class="campo" data-cx="nome" value="${h(f.nome)}" maxlength="30" placeholder="Ex.: Joana" autocomplete="off" /></label>
+          <label><span class="cx-rot">Sobrenome *</span><input class="campo" data-cx="snome" value="${h(f.snome)}" maxlength="30" placeholder="Ex.: Silva" autocomplete="off" /></label></div>
+        <div class="eqn-cel"><span class="cx-rot">Celular / WhatsApp *</span><span class="eqn-cel-l"><span class="eqn-cel-pais" title="Brasil">🇧🇷 +55</span><input class="campo" data-cx="cel" data-i="celular" data-dig="${f.cel.replace(/\D/g, "").length}" type="tel" inputmode="numeric" maxlength="16" value="${h(f.cel)}" placeholder="(11) 98765-4321" autocomplete="off" /></span><small class="eqn-cel-st ${cel[0]}" aria-live="polite">${h(cel[1])}</small></div>
+        <label><span class="cx-rot">E-mail (para entrar) *</span><input class="campo" type="email" data-cx="email" value="${h(f.email)}" placeholder="Ex.: joana@aion.com.br" autocomplete="off" /></label>
+        <div><span class="cx-rot">Função <em class="cx-opc">(só um rótulo)</em></span><div class="cxa-chips">${FUNCOES.map((x) => `<button type="button" data-a="cx-fn" data-v="${h(x)}" aria-pressed="${f.funcao === x}">${h(x)}</button>`).join("")}<button type="button" data-a="cx-fn" data-v="__outro" aria-pressed="${outro}">+ Outra</button></div>
+          ${outro ? `<input class="campo cxa-outra" data-cx="funcaoOutro" maxlength="40" value="${h(f.funcaoOutro)}" placeholder="Qual função?" />` : ""}</div>
+        <div class="cxa-com${f.com ? " on" : ""}"><div class="cxa-com-cab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/></svg><div><b>Perfil dos comentários</b><span class="cx-nota">Opcional. A pessoa também pode configurar quando entrar.</span></div><button type="button" class="cx-tag bt" data-a="cx-com">${f.com ? "Fechar" : "+ Configurar"}</button></div>
+          ${f.com ? `<div class="cxa-com-corpo"><label><span class="cx-rot">Nome para os alunos</span><input class="campo" data-cx="nomeCom" value="${h(f.nomeCom)}" maxlength="60" placeholder="Ex.: Suporte AION" /></label>
+            <div class="cxa-foto">${f.fotoCom ? `<img class="cxa-av p" src="${f.fotoCom}" alt="" />` : `<span class="cxa-av p">${IC_P}</span>`}<div class="cxa-foto-bts"><label class="cx-bt p cxa-env">${f.fotoCom ? "Trocar foto" : "Foto para comentários"}<input type="file" accept="image/jpeg,image/png,image/webp" data-cx-arq="fotoCom" hidden /></label>${f.fotoCom ? `<button type="button" class="cx-link" data-a="cx-tirar-foto" data-v="fotoCom">Tirar</button>` : ""}</div></div></div>` : ""}</div>`;
+      const corpo = `<div class="cxa"><div class="cxa-esq">${esq}</div><div class="cxa-dir">${blocoAcesso()}</div></div>`;
+      const pe = `<button type="button" class="cx-bt" data-a="cx-fechar">Cancelar</button><span class="cxa-sp"></span><span class="cx-nota">Enviar por</span><div class="cx-modo"><button type="button" data-a="cx-modo" data-v="link" aria-pressed="${f.modo === "link"}">Link</button><button type="button" data-a="cx-modo" data-v="email" aria-pressed="${f.modo === "email"}">E-mail</button></div>` + pBt(f.modo === "link" ? "Criar e copiar acesso →" : "Criar e enviar por e-mail →", "cx-criar");
+      return caixa("Novo colaborador", "Preencha quem é e o que pode fazer. Você revisa tudo antes de enviar.", corpo, pe, true).replace('class="cx-jan larga"', 'class="cx-jan larga cxa-jan"');
     }
     if (j.tipo === "acesso") {
       const c = colab(j.id!); if (!c) return "";
@@ -566,7 +577,10 @@ export function criarColaboradores(D: ColabDeps) {
       case "cx-sessoes-ok": void exec(async () => { const n = await D.rpc("encerrar_sessoes_de", { p_id: d.id }); jan = null; D.toast(Number(n) ? "Sessões encerradas." : "Não havia sessão aberta."); await lerSessoes(); }); break;
       case "cx-exportar": exportar(d.id); return true;
       case "cx-fechar-fundo": if (alvo !== el) return true; jan = null; break;
-      case "cx-novo": jan = null; D.novoMembro(); return true;
+      case "cx-novo": f = vazio(); jan = { tipo: "novo" }; break;
+      case "cx-fn": f.funcao = d.v; if (d.v !== "__outro") f.funcaoOutro = ""; break;
+      case "cx-com": f.com = !f.com; break;
+      case "cx-tirar-foto": if (d.v === "foto") f.foto = ""; else f.fotoCom = ""; break;
       case "cx-modo": f.modo = d.v; break;
       case "cx-tipo": f.tipo = d.v; break;
       case "cx-area": { const [k, v] = d.v.split("|"); f.areas[k] = v; break; }
@@ -610,11 +624,22 @@ export function criarColaboradores(D: ColabDeps) {
       case "cx-salvar-acesso": { const j = jan; if (j?.tipo !== "acesso") break; void exec(async () => { await D.chamar("colaboradores", { acao: "salvar_acesso", id: j.id, acesso: f.tipo, areas: areasDoForm(), produtos: f.prodTodos ? null : f.prods }); jan = null; D.toast("Acesso atualizado. Já vale para a pessoa, na hora."); await recarregar(); }); break; }
       case "cx-criar": {
         const funcao = f.funcao === "__outro" ? f.funcaoOutro.trim() : f.funcao;
-        if (!f.nome.trim()) { D.toast("Escreva o nome."); return true; }
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) { D.toast("Confira o e-mail."); return true; }
+        const nomeTodo = (f.nome.trim() + " " + f.snome.trim()).trim();
+        if (!f.nome.trim()) { D.toast("O nome é obrigatório"); return true; }
+        if (!f.snome.trim()) { D.toast("Preencha o sobrenome."); return true; }
+        if (nomeTodo.length < 3 || nomeTodo.length > 50) { D.toast("O nome deve ter entre 3 e 50 caracteres"); return true; }
+        { const r = D.conferirCel(f.cel); if (r[0] !== "ok") { D.toast("Celular / WhatsApp: " + r[1]); return true; } }
+        if (!f.email.trim()) { D.toast("O e-mail é obrigatório"); return true; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) { D.toast("O e-mail deve ser válido"); return true; }
+        if (f.com && f.nomeCom.trim() && (f.nomeCom.trim().length < 2 || f.nomeCom.trim().length > 60)) { D.toast("O nome para comentários precisa ter de 2 a 60 letras."); return true; }
         if (!f.prodTodos && !f.prods.length) { D.toast("Escolha pelo menos um produto, ou marque Todos os produtos."); return true; }
         void exec(async () => {
-          const r = await D.chamar("colaboradores", { acao: "convidar", modo: f.modo, nome: f.nome.trim(), email: f.email.trim(), funcao, acesso: f.tipo, areas: areasDoForm(), produtos: f.prodTodos ? null : f.prods });
+          const r = await D.chamar("colaboradores", { acao: "convidar", modo: f.modo, nome: nomeTodo, email: f.email.trim(), funcao, acesso: f.tipo, areas: areasDoForm(), produtos: f.prodTodos ? null : f.prods });
+          const nid = String(r.id);
+          // Contato, foto e perfil dos comentários: se algo falhar, o cadastro continua e avisa.
+          try { await D.rpc("salvar_contato_colaborador", { p_id: nid, p_celular: f.cel.replace(/\D/g, ""), p_email: f.email.trim().toLowerCase(), p_obs: "" }); } catch { D.toast("Cadastro feito, mas o celular não foi salvo. Edite os dados da pessoa."); }
+          if (f.foto) try { await D.rpc("salvar_foto_aluna", { p_aluna: nid, p_foto: f.foto, p_original: null, p_ajuste: null }); } catch { /* foto é opcional */ }
+          if (f.com && (f.nomeCom.trim() || f.fotoCom)) try { await D.rpc("salvar_perfil_comentario", { p_id: nid, p_nome: f.nomeCom.trim(), p_foto: f.fotoCom || null }); } catch { /* opcional */ }
           await recarregar();
           const c = colab(String(r.id));
           if (c) await abrirCopiar(c, "Cadastro realizado com sucesso!", (r.link as string) || null);
@@ -637,10 +662,24 @@ export function criarColaboradores(D: ColabDeps) {
   }
 
   /** Digitação e escolhas nos campos (sem redesenhar a cada tecla). */
+  /** Foto escolhida: recorta no centro, quadrada, 400 px, JPEG. */
+  function lerFoto(arq: File, onde: "foto" | "fotoCom") {
+    if (!/^image\/(jpeg|png|webp)$/.test(arq.type)) { D.toast("Use JPG, PNG ou WEBP."); return; }
+    if (arq.size > 8e6) { D.toast("Foto grande demais (máximo 8 MB)."); return; }
+    const img = new Image(); const url = URL.createObjectURL(arq);
+    img.onload = () => {
+      const lado = Math.min(img.width, img.height), cv = document.createElement("canvas"); cv.width = cv.height = 400;
+      cv.getContext("2d")!.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 400, 400);
+      f[onde] = cv.toDataURL("image/jpeg", 0.85); URL.revokeObjectURL(url); D.render();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); D.toast("Não foi possível ler esta imagem."); };
+    img.src = url;
+  }
   function campo(el: HTMLElement): boolean {
     const t = el as HTMLInputElement;
+    if (t.dataset.cxArq) { const a = t.files?.[0]; if (a) lerFoto(a, t.dataset.cxArq as "foto" | "fotoCom"); t.value = ""; return true; }
     if (t.dataset.cx) {
-      const k = t.dataset.cx as "nome" | "email" | "funcao" | "funcaoOutro" | "nomeDados";
+      const k = t.dataset.cx as "nome" | "snome" | "cel" | "nomeCom" | "email" | "funcao" | "funcaoOutro" | "nomeDados";
       f[k] = t.value;
       if (k === "funcao") D.render();
       return true;

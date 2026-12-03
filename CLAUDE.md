@@ -88,6 +88,11 @@ configuração evita a próxima interrupção.
   `profiles` (o banco confere na hora, sem esperar o JWT); Histórico de acesso = aba "Atividade
   da equipe" (`atividade_log` 0148 p/ login e telas + `historico_acoes` p/ alterações).
   Mensagens de erro/toasts seguem o texto do modelo.
+- "+ Novo colaborador" = MODELO A (escolha do dono, 03/12/2026): uma tela só (`cx` janela
+  "novo" em colaboradores.ts, classes `cxa-`): quem é à esquerda (foto opcional, nome,
+  sobrenome, WhatsApp +55, e-mail, função em etiquetas, perfil dos comentários recolhido) e o
+  acesso à direita; envio Link/E-mail no rodapé. Funções: Suporte, Administração, Sócio,
+  Instrutor, Colaborador (+ Outra). Editar dados continua na janela de 3 etapas.
 
 ## Publicação — regra permanente
 

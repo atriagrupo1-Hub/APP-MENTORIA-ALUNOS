@@ -933,6 +933,7 @@ export function montar(app: HTMLElement) {
     perfilCom: (id) => PERFIL_COM.get(id),
     nomeAluno: (id) => (id ? S.alunas.find((x) => x.id === id)?.nome || "" : ""),
     acessos: async (desdeIso) => { const r = await supabase.from("atividade_log").select("usuario_id, tipo, tela, criado_em").gte("criado_em", desdeIso).order("criado_em", { ascending: false }).limit(3000); if (r.error) throw new Error(motivo(r.error)); return (r.data ?? []) as { usuario_id: string; tipo: string; tela: string | null; criado_em: string }[]; },
+    conferirCel: (v) => conferirCelular(v),
     nomeTela: (id) => ([...ABAS, ...ABAS_EXTRA] as string[][]).find((x) => x[0] === id)?.[1] || ({ ficha: "Ficha do aluno", curso: "Produto", aula: "Aula", cursoNovo: "Criar produto", catAba: "Categoria", central: "Central" } as Record<string, string>)[id] || id,
   });
   /** Histórico de acesso (0148): cada tela aberta por alguém da equipe, sem repetir a mesma em menos de 2 min. */
