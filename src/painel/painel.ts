@@ -206,6 +206,7 @@ function eqnFalta(f: HTMLFormElement): { etapa: string; msg: string } | null {
 function eqnPerfilErro(f: HTMLFormElement): string {
   const v = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
   if (!v("pnome") || !v("snome")) return "Preencha o nome e o sobrenome.";
+  { const n = (v("pnome") + " " + v("snome")).trim().length; if (n < 3 || n > 50) return "O nome deve ter entre 3 e 50 caracteres"; }
   const cl = v("celEq").replace(/\D/g, "");
   if (cl.length < 10 || cl.length > 11) return "Preencha o celular / WhatsApp: (11) 98765-4321.";
   { const r = conferirCelular(cl); if (r[0] !== "ok") return "Celular / WhatsApp: " + r[1]; }
@@ -931,7 +932,17 @@ export function montar(app: HTMLElement) {
     seg: () => SEG_EQ,
     perfilCom: (id) => PERFIL_COM.get(id),
     nomeAluno: (id) => (id ? S.alunas.find((x) => x.id === id)?.nome || "" : ""),
+    acessos: async (desdeIso) => { const r = await supabase.from("atividade_log").select("usuario_id, tipo, tela, criado_em").gte("criado_em", desdeIso).order("criado_em", { ascending: false }).limit(3000); if (r.error) throw new Error(motivo(r.error)); return (r.data ?? []) as { usuario_id: string; tipo: string; tela: string | null; criado_em: string }[]; },
+    nomeTela: (id) => ([...ABAS, ...ABAS_EXTRA] as string[][]).find((x) => x[0] === id)?.[1] || ({ ficha: "Ficha do aluno", curso: "Produto", aula: "Aula", cursoNovo: "Criar produto", catAba: "Categoria", central: "Central" } as Record<string, string>)[id] || id,
   });
+  /** Histórico de acesso (0148): cada tela aberta por alguém da equipe, sem repetir a mesma em menos de 2 min. */
+  const telasGravadas = new Map<string, number>();
+  function gravarTela(tela: string) {
+    if (!eu || !/^[a-zA-Z]{2,30}$/.test(tela)) return;
+    const t = Date.now(); if (t - (telasGravadas.get(tela) || 0) < 120_000) return;
+    telasGravadas.set(tela, t);
+    void supabase.from("atividade_log").insert({ usuario_id: eu.id, tipo: "tela", tela }).then(() => {});
+  }
   /** Meu perfil: a própria pessoa edita perfil pessoal e dos comentários (o acesso só o dono muda). */
   async function abrirMeuPerfil(etapa: "perfil" | "coment") {
     const r = await supabase.rpc("meu_perfil_equipe");
@@ -1154,6 +1165,7 @@ export function montar(app: HTMLElement) {
     const eqChave = eqForm ? eqForm.dataset.f + "|" + (eqForm.dataset.id || "") : "";
     const eqVals = eqForm ? [...eqForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[name]:not([type=file]):not([type=radio]):not([type=checkbox]), textarea[name]")].map((x) => [x.name, x.value] as const) : [];
     app.innerHTML = carregando ? carregandoTela() : eu ? painel() : login();
+    if (eu && !carregando && !/[?&]previa=1/.test(location.search)) gravarTela(ui.tab);
     if (eqForm) { const nf = app.querySelector<HTMLFormElement>('form.eqn[data-f]'); if (nf && nf.dataset.f + "|" + (nf.dataset.id || "") === eqChave) for (const [nm, val] of eqVals) { const x = nf.querySelector<HTMLInputElement>(`[name="${nm}"]`); if (x && x.value !== val) { x.value = val; if (x.dataset.i === "celular") { x.dataset.dig = String(val.replace(/\D/g, "").length); const st = nf.querySelector<HTMLElement>(".eqn-cel-st"); if (st) { const r = conferirCelular(val); st.className = "eqn-cel-st " + r[0]; st.textContent = r[1]; } } } } }
     for (const [k, val] of digitado) { const [fm, nm] = k.split(":"); const x = app.querySelector<HTMLInputElement>(`form[data-f="${fm}"] input[name="${nm}"]`); if (x && !x.value) x.value = val; }
     document.body.classList.toggle("aa-trava", !!app.querySelector(".aa-painel"));
@@ -9827,7 +9839,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
             }
           } else if (f === "esqueci-senha") {
             erro = await seg.enviarLinkDeSenha(v("email"));
-            if (!erro) acesso.aviso = "Se este e-mail for de alguém da equipe, o link chega em alguns minutos. Confira também a caixa de spam.";
+            if (!erro) acesso.aviso = "Se este e-mail tiver uma conta, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.";
           } else if (f === "confirmar-2fa") {
             erro = await seg.confirmar2fa(v("codigo"));
             if (!erro) {

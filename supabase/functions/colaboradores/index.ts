@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
   const { data: adm } = await admin.from("acessos_painel").select("nivel, bloqueado").eq("usuario_id", eu.id).eq("painel_slug", "central").maybeSingle();
   const souAdminCentral = !!adm && adm.nivel === "admin" && !adm.bloqueado;
   if (!meu || meu.status !== "ativa" || bloq || (!souDono && !souAdminCentral)) {
-    return erro("sem_permissao", "Só o dono e os Admins da Central gerenciam colaboradores.", 403, origem);
+    return erro("sem_permissao", "Só o dono do painel gerencia colaboradores e acessos", 403, origem);
   }
   const { data: fatores } = await admin.auth.admin.mfa.listFactors({ userId: eu.id });
   if ((fatores?.factors ?? []).some((f) => f.status === "verified") && nivelDoToken(token) !== "aal2") {
@@ -153,14 +153,16 @@ Deno.serve(async (req) => {
 
   try {
     if (acao === "convidar") {
-      const nome = String(c.nome ?? "").trim().slice(0, 80);
+      const nome = String(c.nome ?? "").trim();
       const email = String(c.email ?? "").trim().toLowerCase();
       const funcao = String(c.funcao ?? "").trim().slice(0, 40) || null;
       const tipo = String(c.acesso ?? "");
       const modo = c.modo === "email" ? "email" : "link";
-      if (!nome) return erro("nome", "Escreva o nome.", 400, origem);
-      if (!EMAIL.test(email)) return erro("email", "Confira o e-mail.", 400, origem);
-      if (!TIPOS.includes(tipo)) return erro("acesso", "Escolha o tipo de acesso.", 400, origem);
+      if (nome.length < 3 || nome.length > 50) return erro("nome", "O nome deve ter entre 3 e 50 caracteres", 400, origem);
+      if (!EMAIL.test(email)) return erro("email", "E-mail inválido", 400, origem);
+      if (!TIPOS.includes(tipo)) return erro("acesso", "Acesso deve ser admin, leitura, conteudo ou personalizado", 400, origem);
+      { const { data: ja } = await admin.from("profiles").select("id").eq("email", email).in("papel", ["dono", "admin", "suporte"]).limit(1);
+        if ((ja && ja.length) || email === (eu.email ?? "").toLowerCase()) return erro("email_em_uso", "Você não pode adicionar a si mesmo nem um colaborador que já existe", 400, origem); }
       const { papel, areas } = normalizarAcesso(tipo, c.areas);
       const produtos = uuids(c.produtos);
       const meta = { dono: false, papel: tipo, permissoes: areas, funcao, bloqueado: false, senha_propria: false };
@@ -168,7 +170,7 @@ Deno.serve(async (req) => {
       if (modo === "email") {
         const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: { nome }, redirectTo: painel });
         if (error) {
-          if (/already|registered|exists/i.test(error.message)) return erro("email_em_uso", "Este e-mail já tem uma conta.", 400, origem);
+          if (/already|registered|exists/i.test(error.message)) return erro("email_em_uso", "Já existe uma conta com este e-mail", 400, origem);
           console.error("convite por e-mail", error.message);
           return erro("email_falhou", "Não foi possível enviar o convite por e-mail agora. Use o convite por link.", 503, origem);
         }
@@ -177,7 +179,7 @@ Deno.serve(async (req) => {
       } else {
         const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { nome }, app_metadata: meta });
         if (error) {
-          if (/already|registered|exists/i.test(error.message)) return erro("email_em_uso", "Este e-mail já tem uma conta.", 400, origem);
+          if (/already|registered|exists/i.test(error.message)) return erro("email_em_uso", "Já existe uma conta com este e-mail", 400, origem);
           throw new Error(error.message);
         }
         userId = data.user.id;
@@ -195,7 +197,7 @@ Deno.serve(async (req) => {
 
     const id = String(c.id ?? "");
     const alvo = await alvoValido(id);
-    if (!alvo) return erro("nao_encontrado", "Colaborador não encontrado.", 404, origem);
+    if (!alvo) return erro("nao_encontrado", "Usuário não encontrado", 404, origem);
     // Admin da Central não mexe no dono nem em outro Admin da Central.
     if (!souDono && id !== eu.id) {
       const { data: ac } = await admin.from("acessos_painel").select("nivel").eq("usuario_id", id).eq("painel_slug", "central").maybeSingle();
@@ -220,20 +222,36 @@ Deno.serve(async (req) => {
       return json({ ok: true, link: data.properties.action_link }, 200, origem);
     }
     if (acao === "salvar_nome") {
-      const nome = String(c.nome ?? "").trim().slice(0, 80);
-      if (!nome) return erro("nome", "Escreva o nome.", 400, origem);
+      const nome = String(c.nome ?? "").trim();
+      if (nome.length < 3 || nome.length > 50) return erro("nome", "O nome deve ter entre 3 e 50 caracteres", 400, origem);
       await admin.from("profiles").update({ nome }).eq("id", id);
       return json({ ok: true }, 200, origem);
     }
-
-    // Daqui para baixo, nunca o dono principal nem a própria conta.
-    if (alvo.dono_principal || id === eu.id) return erro("dono", "O acesso do dono não pode ser mudado.", 400, origem);
-
+    // Função: só um rótulo; vale para todos (inclusive o dono e a própria conta).
     if (acao === "salvar_funcao") {
-      const funcao = String(c.funcao ?? "").trim().slice(0, 40) || null;
+      const funcao = typeof c.funcao === "string" ? c.funcao.trim().slice(0, 40) || null : null;
       await admin.from("profiles").update({ funcao }).eq("id", id);
       await espelhar(id, { funcao });
       return json({ ok: true }, 200, origem);
+    }
+    // Reenviar: convite pendente ou já ativo, vai o link para criar/trocar a senha no e-mail da pessoa.
+    if (acao === "reenviar") {
+      if (!emailAlvo || emailAlvo.endsWith(".invalid")) return erro("sem_email", "Esta pessoa ainda não tem e-mail.", 400, origem);
+      const r = await fetch(`${URL_SUPABASE}/auth/v1/recover?redirect_to=${encodeURIComponent(painel)}`, { method: "POST", headers: { apikey: CHAVE_SERVICO, Authorization: `Bearer ${CHAVE_SERVICO}`, "Content-Type": "application/json" }, body: JSON.stringify({ email: emailAlvo }) });
+      if (!r.ok) return erro("email_falhou", /rate|limit/i.test(await r.text()) ? "Limite de e-mails atingido. Tente de novo em alguns minutos." : "Não foi possível enviar o e-mail agora. Use “Copiar link de nova senha”.", 503, origem);
+      const pendente = contaAlvo?.user?.app_metadata?.senha_propria !== true;
+      return json({ ok: true, pendente }, 200, origem);
+    }
+
+    // Daqui para baixo, nunca o dono principal nem a própria conta (mensagens do modelo).
+    if (alvo.dono_principal || id === eu.id) {
+      const proprio = id === eu.id;
+      const m: Record<string, [string, string]> = {
+        bloquear: ["Você não pode bloquear a própria conta", "A conta do dono não pode ser bloqueada"],
+        remover: ["Você não pode remover a própria conta", "A conta do dono não pode ser removida"],
+      };
+      const [mp, md] = m[acao] ?? ["Você não pode mudar o próprio acesso", "O acesso do dono não muda"];
+      return erro("protegido", proprio ? mp : md, 400, origem);
     }
     if (acao === "salvar_paineis") {
       if (c.admin_central !== undefined && !souDono) return erro("sem_permissao", "Só o dono cria ou tira Admin da Central.", 403, origem);
@@ -251,7 +269,7 @@ Deno.serve(async (req) => {
     }
     if (acao === "salvar_acesso") {
       const tipo = String(c.acesso ?? "");
-      if (!TIPOS.includes(tipo)) return erro("acesso", "Escolha o tipo de acesso.", 400, origem);
+      if (!TIPOS.includes(tipo)) return erro("acesso", "Acesso deve ser admin, leitura, conteudo ou personalizado", 400, origem);
       const { papel, areas } = normalizarAcesso(tipo, c.areas);
       const mud: Record<string, unknown> = { papel, acesso_tipo: tipo, areas };
       if ("produtos" in c) mud.produtos_vis = uuids(c.produtos);

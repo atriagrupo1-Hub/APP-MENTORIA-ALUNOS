@@ -59,7 +59,7 @@ export async function enviarLinkDeSenha(email: string): Promise<string | null> {
   const destino = location.origin + location.pathname;
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: destino });
   // Não se diz se o e-mail existe: a resposta é a mesma.
-  return error && /rate limit|too many/i.test(error.message) ? traduzir(error.message) : null;
+  return error && /rate limit|too many/i.test(error.message) ? "Limite de e-mails atingido. Tente de novo em alguns minutos." : null;
 }
 
 async function contaEquipe(corpo: Record<string, unknown>): Promise<string | null> {

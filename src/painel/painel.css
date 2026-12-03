@@ -7045,6 +7045,17 @@ p.cx-rot { margin: 6px 0 0; }
 .cx-tempo time { font-size: 12px; color: var(--texto-3); white-space: nowrap; }
 .cx-tempo-pt { width: 9px; height: 9px; margin-top: 5px; background: #d6b36a; border-radius: 50%; }
 .cx-tempo-pt.sens { background: #e0645a; }
+.cx-tempo-pt.login { background: #4fb878; }
+.cx-tempo-pt.tela { background: var(--texto-3); }
+.cx-hcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.cx-hcard { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; font: inherit; color: var(--texto); text-align: left; background: var(--aa-cartao); border: 1px solid var(--linha-suave); border-radius: 12px; cursor: pointer; }
+.cx-hcard:hover, .cx-hcard.on { border-color: #d6b36a; }
+.cx-hcard.on { background: rgba(214, 179, 106, .08); }
+.cx-hcard b { font-size: 14px; } .cx-hcard span, .cx-hcard small { font-size: 12px; color: var(--texto-3); overflow-wrap: anywhere; }
+.cx-hcard em { font-style: normal; font-size: 12px; color: var(--texto-2); }
+.cx-acesso { flex-wrap: wrap; }
+.cx-acesso-res { flex-basis: 100%; font-size: 11.5px; color: var(--texto-3); text-align: left; }
+.cx-st.txt { cursor: default; }
 .cx-tempo-al { color: var(--texto-3); }
 .cx-tempo .cx-tag { min-height: 20px; font-size: 10.5px; }
 .cx-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; font-size: 13px; }

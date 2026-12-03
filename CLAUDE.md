@@ -82,6 +82,12 @@ configuração evita a próxima interrupção.
   Minha segurança) — menos o acesso, que só o dono muda (0147 `salvar_meu_nome`,
   `meu_perfil_equipe`). Ao entrar sem perfil dos comentários, aparece o card explicando
   ("Configurar agora" abre a etapa 2); não aparece para o dono principal.
+- Modelo "Colaboradores" (prompt do dono, 03/12/2026) aplicado SOBRE o que já existe, com
+  mapeamento: `usuarios`→Edge `colaboradores`; `convites_link`→`convites_equipe` (convite na
+  `entrar`); `copy`→`conteudo`; escopo/dashboards→produtos (`produtos_vis`); papel continua em
+  `profiles` (o banco confere na hora, sem esperar o JWT); Histórico de acesso = aba "Atividade
+  da equipe" (`atividade_log` 0148 p/ login e telas + `historico_acoes` p/ alterações).
+  Mensagens de erro/toasts seguem o texto do modelo.
 
 ## Publicação — regra permanente
 

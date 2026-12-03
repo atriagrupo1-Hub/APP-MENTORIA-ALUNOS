@@ -34,6 +34,10 @@ export type ColabDeps = {
   /** Nome e foto que a pessoa usa nos comentários. */
   perfilCom: (id: string) => { nome: string; foto: string | null } | undefined;
   nomeAluno: (id: string | null) => string;
+  /** Entradas (login) e telas abertas da equipe (0148, só o dono lê). */
+  acessos: (desdeIso: string) => Promise<{ usuario_id: string; tipo: string; tela: string | null; criado_em: string }[]>;
+  /** Nome amigável de uma aba do painel. */
+  nomeTela: (id: string) => string;
 };
 
 export type Colab = {
@@ -73,7 +77,8 @@ type Jan =
   | { tipo: "dados"; id: string }
   | { tipo: "confirmar"; id: string; oque: "bloquear" | "remover" | "sessoes" }
   | { tipo: "pedir2fa"; ids: string[]; texto: string }
-  | { tipo: "reenviar"; id: string; link: string | null; texto: string; whats: boolean; email: boolean };
+  | { tipo: "reenviar"; id: string; link: string | null; texto: string; whats: boolean; email: boolean }
+  | { tipo: "linksenha"; id: string; link: string };
 
 /** Tipos de ação no histórico (pelo texto gravado). */
 const TIPOS_AT: [string, string, RegExp][] = [
@@ -83,6 +88,8 @@ const TIPOS_AT: [string, string, RegExp][] = [
   ["contatos", "Contatos", /contato/i],
   ["sensiveis", "Bloqueios e exclusões", /bloque|exclu|apag|remov|c[óo]digo|lixeira/i],
 ];
+/** Linha da atividade: alteração (historico_acoes) ou entrada/tela (atividade_log). */
+type Ev = { id: string; autorId: string; quem: string; quando: string; texto: string; aluna: string | null; tipo?: "login" | "tela" };
 const tipoDe = (t: string) => TIPOS_AT.filter(([, , r]) => r.test(t)).map(([k]) => k);
 const MSG_2FA = "Oi, {primeiro_nome}! Tudo bem?\n\nPara deixar o painel do AION mais seguro, ative a verificação em 2 etapas:\n1. Entre em {painel}\n2. Clique no seu nome (canto de cima) e depois em \"Minha segurança\"\n3. Em \"Verificação em 2 etapas\", siga os passos com o app autenticador do celular (Google Authenticator, por exemplo).\n\nLeva 1 minuto. Obrigado!";
 const SENSIVEIS = new Set(["alunas", "config", "lixeira"]);
@@ -103,6 +110,16 @@ export function criarColaboradores(D: ColabDeps) {
   let fichaTipo = "";
   let filtro = "todos", busca = "", ordem = "recentes";
   let at = { pessoa: "", tipo: "", per: "7", aluno: "" };
+  let acessosLidos: { desde: string; linhas: Ev[] } | null = null, lendoAcessos = false;
+  async function lerAcessos() {
+    if (lendoAcessos) return; lendoAcessos = true;
+    const desde = new Date(Date.now() - 180 * 864e5).toISOString();
+    try {
+      const L = await D.acessos(desde);
+      acessosLidos = { desde, linhas: L.map((x, i) => ({ id: "a" + i, autorId: x.usuario_id, quem: colab(x.usuario_id)?.nome || "—", quando: x.criado_em, texto: x.tipo === "login" ? "Entrou no painel" : "Abriu " + D.nomeTela(x.tela || ""), aluna: null, tipo: x.tipo as "login" | "tela" })) };
+    } catch { acessosLidos = { desde, linhas: [] }; }
+    lendoAcessos = false; D.render();
+  }
   let sessAbertas: Record<string, number> = {};
   // Formulário aberto (novo colaborador / editar acesso / mensagens / dados).
   let f: { modo: string; nome: string; email: string; funcao: string; funcaoOutro: string; tipo: string; areas: Record<string, string>; prodTodos: boolean; prods: string[]; msg: Record<string, string>; nomeDados: string } = vazio();
@@ -145,7 +162,7 @@ export function criarColaboradores(D: ColabDeps) {
       <option value="__outro">Outro…</option></select>`;
   }
   function etiquetaStatus(c: Colab) {
-    if (c.dono) return `<span class="cx-st verde">Ativo</span>`;
+    if (c.dono || c.eu) return `<span class="cx-st verde txt">Ativo</span>`;
     const [cls, t] = c.bloqueado ? ["verm", "Bloqueado"] : c.pendente ? ["amar", "Convite pendente"] : ["verde", "Ativo"];
     return `<button type="button" class="cx-st ${cls}" data-a="cx-status" data-id="${c.id}" aria-haspopup="menu">${t} <i aria-hidden="true">▾</i></button>`;
   }
@@ -234,9 +251,9 @@ export function criarColaboradores(D: ColabDeps) {
         <tbody>${!lista ? `<tr><td colspan="9" class="cx-vazio">Carregando…</td></tr>` : V.map((c) => `
           <tr${c.bloqueado ? ' class="cx-bloq"' : ""}>
             <td><div class="cx-pessoa">${avatar(c)}<div><button type="button" class="cx-nome cx-nome-bt" data-a="cx-ficha" data-id="${c.id}">${h(c.nome)}</button><span class="cx-email">${h(c.email)}</span>
-              <span class="cx-tags">${c.pendente && !c.dono ? `<span class="cx-tag amar">Convite pendente</span>` : ""}<button type="button" class="cx-tag bt" data-a="cx-copiar" data-id="${c.id}">Copiar acesso</button>${c.dono ? `<span class="cx-tag ouro">dono</span>` : ""}${c.eu ? `<span class="cx-tag">você</span>` : ""}</span></div></div></td>
+              <span class="cx-tags">${c.pendente && !c.dono ? `<span class="cx-tag amar">Convite pendente</span>` : ""}<button type="button" class="cx-tag bt" data-a="cx-copiar" data-id="${c.id}">Copiar acesso</button>${tem2fa(c) ? `<span class="cx-tag verde">2FA</span>` : ""}${c.dono ? `<span class="cx-tag ouro">dono</span>` : ""}${c.eu && !c.dono ? `<span class="cx-tag">você</span>` : ""}</span></div></div></td>
             <td>${selFuncao(c)}</td>
-            <td>${c.dono ? "Dono (tudo)" : `<button type="button" class="cx-acesso" data-a="cx-acesso" data-id="${c.id}">${NOME_TIPO[c.acesso || ""] || "Escolher"} <em>editar</em></button>`}</td>
+            <td>${c.dono ? "Dono (tudo)" : c.eu ? h(NOME_TIPO[c.acesso || ""] || "—") : `<button type="button" class="cx-acesso" data-a="cx-acesso" data-id="${c.id}">${NOME_TIPO[c.acesso || ""] || "Escolher"} <em>editar</em>${c.acesso === "personalizado" ? `<small class="cx-acesso-res">${Object.values(c.areas || {}).filter((v) => v === "editar").length} edita · ${Object.values(c.areas || {}).filter((v) => v === "ver").length} só vê</small>` : ""}</button>`}</td>
             <td>${c.dono || !c.produtos ? "Todos os produtos" : c.produtos.length + (c.produtos.length === 1 ? " produto" : " produtos")}${!c.dono && c.produtos && P.length ? "" : ""}</td>
             <td>${chip2fa(c)}</td>
             <td>${etiquetaStatus(c)}</td>
@@ -253,9 +270,9 @@ export function criarColaboradores(D: ColabDeps) {
     let dia = "";
     return `<ol class="cx-tempo">${itens.slice(0, 200).map((x) => {
       const d = nomeDia(x.quando); const cab = d !== dia ? `<li class="cx-tempo-dia">${h(d)}</li>` : ""; dia = d;
-      const sens = tipoDe(x.texto).includes("sensiveis");
+      const ev = x as Ev; const sens = !ev.tipo && tipoDe(x.texto).includes("sensiveis");
       const aluno = x.aluna ? D.nomeAluno(x.aluna) : "";
-      return `${cab}<li><span class="cx-tempo-pt${sens ? " sens" : ""}" aria-hidden="true"></span><div><p>${comQuem ? `<b>${h(x.quem || "—")}</b> · ` : ""}${h(x.texto)}${aluno && !x.texto.includes(aluno) ? ` <span class="cx-tempo-al">· ${h(aluno)}</span>` : ""}${sens ? ` <span class="cx-tag verm">sensível</span>` : ""}</p></div><time>${hora(x.quando)}</time></li>`;
+      return `${cab}<li><span class="cx-tempo-pt${sens ? " sens" : ev.tipo ? " " + ev.tipo : ""}" aria-hidden="true"></span><div><p>${comQuem ? `<b>${h(x.quem || "—")}</b> · ` : ""}${h(x.texto)}${aluno && !x.texto.includes(aluno) ? ` <span class="cx-tempo-al">· ${h(aluno)}</span>` : ""}${sens ? ` <span class="cx-tag verm">sensível</span>` : ""}</p></div><time>${hora(x.quando)}</time></li>`;
     }).join("")}</ol>${itens.length > 200 ? `<p class="cx-nota">Mostrando as 200 mais recentes de ${itens.length}. Use Exportar para ver tudo.</p>` : ""}`;
   }
   function telaFicha(c: Colab) {
@@ -339,10 +356,14 @@ export function criarColaboradores(D: ColabDeps) {
   function filtrarAtividade() {
     const per = at.per === "hoje" ? null : Number(at.per);
     const q = at.aluno.trim().toLowerCase();
-    return D.historico().filter((x) => {
+    if (!acessosLidos && !lendoAcessos) void lerAcessos();
+    const todos: Ev[] = [...D.historico(), ...(acessosLidos?.linhas || [])].sort((a, b) => b.quando.localeCompare(a.quando));
+    return todos.filter((x) => {
       if (at.pessoa && x.autorId !== at.pessoa) return false;
       if (per === null ? !ehHoje(x.quando) : new Date(x.quando).getTime() < desde(per)) return false;
-      if (at.tipo && !tipoDe(x.texto).includes(at.tipo)) return false;
+      if (at.tipo === "login" || at.tipo === "tela") { if (x.tipo !== at.tipo) return false; }
+      else if (at.tipo === "alteracoes") { if (x.tipo) return false; }
+      else if (at.tipo && (x.tipo || !tipoDe(x.texto).includes(at.tipo))) return false;
       if (q && !(x.texto + " " + D.nomeAluno(x.aluna)).toLowerCase().includes(q)) return false;
       return true;
     });
@@ -352,24 +373,30 @@ export function criarColaboradores(D: ColabDeps) {
     const itens = filtrarAtividade();
     const porP = new Map<string, typeof itens>();
     itens.forEach((x) => { const k = x.autorId || x.quem; porP.set(k, [...(porP.get(k) || []), x]); });
-    const linhas = [...porP.entries()].sort((a, b) => b[1].length - a[1].length).map(([id, xs]) => {
+    const cards = [...porP.entries()].map(([id, xs]) => { const c = colab(id); const lg = xs.filter((x) => x.tipo === "login").length, tl = xs.filter((x) => x.tipo === "tela").length, al = xs.length - lg - tl;
+      return `<button type="button" class="cx-hcard${at.pessoa === id ? " on" : ""}" data-a="cx-hpessoa" data-id="${h(id)}"><b>${h(c ? (c.eu ? "Você" : c.nome) : xs[0]?.quem || "—")}</b><span>${h(c?.email || "")}</span><small>Último: ${h(dataHora(xs[0]?.quando || null))}</small><em>${lg} login${lg === 1 ? "" : "s"} · ${tl} tela${tl === 1 ? "" : "s"} · ${al} alteraç${al === 1 ? "ão" : "ões"}</em></button>`; }).join("");
+    const linhas = [...porP.entries()].sort((a, b) => b[1].length - a[1].length).map(([id, xs0]) => { let xs = xs0;
       const c = colab(id); const nome = c ? (c.eu ? "Você" : c.nome) : xs[0]?.quem || "—";
-      const n = (k: string) => xs.filter((x) => tipoDe(x.texto).includes(k)).length;
+      const n = (k: string) => xs.filter((x) => !x.tipo && tipoDe(x.texto).includes(k)).length;
+      xs = xs.filter((x) => !x.tipo);
+      if (!xs.length) return "";
       return `<tr><td>${c ? `<button type="button" class="cx-nome-bt" data-a="cx-ficha" data-id="${c.id}">${h(nome)}</button>` : h(nome)}</td><td><b>${xs.length}</b></td><td>${n("cadastros")}</td><td>${n("liberacoes")}</td><td>${xs.filter((x) => /respondeu/i.test(x.texto)).length}</td><td>${n("contatos")}</td><td>${n("sensiveis")}</td></tr>`;
     }).join("");
-    const perTxt = at.per === "hoje" ? "hoje" : `últimos ${at.per} dias`;
+    const perTxt = at.per === "hoje" ? "hoje" : at.per === "1" ? "últimas 24 h" : `últimos ${at.per} dias`;
     return `
       <div class="cx-filtros cx-at-f">
         <label><span class="cx-rot">Pessoa</span><select class="campo" data-cx-at="pessoa"><option value="">Todas</option>${L.map((c) => `<option value="${c.id}" ${at.pessoa === c.id ? "selected" : ""}>${h(c.eu ? "Você" : c.nome)}</option>`).join("")}</select></label>
-        <label><span class="cx-rot">Tipo</span><select class="campo" data-cx-at="tipo"><option value="">Tudo</option>${TIPOS_AT.map(([k, t]) => `<option value="${k}" ${at.tipo === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label><span class="cx-rot">Período</span><select class="campo" data-cx-at="per">${[["hoje", "Hoje"], ["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"]].map(([v, t]) => `<option value="${v}" ${at.per === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label><span class="cx-rot">Tipo</span><select class="campo" data-cx-at="tipo"><option value="">Tudo</option>${[["login", "Entradas (login)"], ["tela", "Telas abertas"], ["alteracoes", "Alterações"], ...TIPOS_AT.map(([k, t]) => [k, "Alterações · " + t])].map(([k, t]) => `<option value="${k}" ${at.tipo === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label><span class="cx-rot">Período</span><select class="campo" data-cx-at="per">${[["hoje", "Hoje"], ["1", "Últimas 24 h"], ["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["180", "Últimos 180 dias"]].map(([v, t]) => `<option value="${v}" ${at.per === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <label class="cx-at-aluno"><span class="cx-rot">Aluno</span><input class="campo" type="search" placeholder="Nome do aluno" value="${h(at.aluno)}" data-cx-at="aluno" /></label>
         <button type="button" class="cx-bt p" data-a="cx-exportar">Exportar</button>
       </div>
+      <p class="cx-txt">Histórico de acesso: quando cada pessoa entrou, que telas abriu e o que alterou no painel. Só o dono vê esta tela.</p>
+      ${cards ? `<div class="cx-hcards">${cards}</div>` : ""}
       <div class="cx-bloco"><div class="cx-bloco-cab"><h3>Quem fez o quê <small>${perTxt} · clique numa pessoa para abrir a ficha</small></h3></div>
         <div class="cx-tab-w"><table class="cx-tab cx-qq"><thead><tr><th>Pessoa</th><th>Ações</th><th>Alunos cadastrados</th><th>Liberações</th><th>Comentários respondidos</th><th>Contatos</th><th>Ações sensíveis</th></tr></thead>
         <tbody>${linhas || `<tr><td colspan="7" class="cx-vazio">Nenhuma ação neste período.</td></tr>`}</tbody></table></div></div>
-      <div class="cx-bloco"><div class="cx-bloco-cab"><h3>Linha do tempo <small>tudo o que a equipe fez no painel, com quem e quando</small></h3></div>${linhaTempo(itens, true)}</div>`;
+      <div class="cx-bloco"><div class="cx-bloco-cab"><h3>Linha do tempo <small>entradas, telas abertas e alterações, com quem e quando</small></h3></div>${itens.length ? linhaTempo(itens, true) : `<p class="cx-vazio">Nada registrado neste período. O histórico de entradas e telas começa a contar a partir de hoje.</p>`}</div>`;
   }
 
   /* ---------- as janelas ---------- */
@@ -417,8 +444,9 @@ export function criarColaboradores(D: ColabDeps) {
       const linha = (rot: string, v: string) => `<div class="cx-campo-c"><span class="cx-rot">${rot}</span><span class="cx-copia"><input class="campo" value="${h(v)}" readonly /><button type="button" class="cx-bt p" data-a="cx-copiar-texto" data-v="${h(v)}">copiar</button></span></div>`;
       const corpo = `${linha("Nome", c?.nome || "")}${linha("E-mail", c?.email || "")}${j.link ? linha("Link", j.link) : ""}
         <div class="cx-msg-cab"><span class="cx-rot">Mensagem</span><button type="button" class="cx-link" data-a="cx-msgs" data-v="${j.modelo}">Editar modelo</button></div>
-        <textarea class="campo cx-texto" rows="11" data-cx-sucesso>${h(j.texto)}</textarea>`;
-      return caixa(j.titulo, "", corpo, `<button type="button" class="cx-bt" data-a="cx-whats">Enviar pelo WhatsApp</button>` + pBt("Copiar acesso", "cx-copiar-msg"));
+        <textarea class="campo cx-texto" rows="11" data-cx-sucesso>${h(j.texto)}</textarea>
+        <p class="cx-nota">Dá para copiar de novo quando quiser: menu ⋯ do colaborador → Copiar acesso.${j.modelo === "link" ? " Enquanto a pessoa não entrar, cada cópia gera um link novo (o anterior deixa de valer)." : ""}</p>`;
+      return caixa(j.titulo, j.modelo === "link" ? "Mande para a pessoa: ela abre o link, o e-mail já vem reconhecido e ela cria a senha." : j.modelo === "email" ? "O convite foi para o e-mail da pessoa. Mande também esta mensagem avisando." : "Mande para a pessoa: ela entra pelo link com o e-mail e a senha dela.", corpo, `<button type="button" class="cx-bt" data-a="cx-whats">Enviar pelo WhatsApp</button>` + pBt("Copiar acesso", "cx-copiar-msg"));
     }
     if (j.tipo === "opcoes") {
       const c = colab(j.id); if (!c) return "";
@@ -434,7 +462,10 @@ export function criarColaboradores(D: ColabDeps) {
         c.dono ? "" : op("cx-acesso", "Editar acesso", "Tipo de acesso, o que pode ver ou editar em cada tela e os produtos."),
         op("cx-copiar", "Copiar dados de acesso", c.pendente && !c.dono ? "Gera um link novo de convite (o anterior deixa de valer)." : "Nome, e-mail e endereço do painel para mandar."),
         op("cx-reenviar", "Reenviar dados de acesso", "Confere a mensagem e envia pelo WhatsApp e/ou e-mail."),
+        c.pendente && !c.dono ? "" : op("cx-link-senha", "Copiar link de nova senha", "Para quem esqueceu a senha."),
+        op("cx-reenviar-email", c.pendente && !c.dono ? "Reenviar convite por e-mail" : "Enviar link de nova senha por e-mail", "Vai para o e-mail da pessoa."),
         op("cx-ver-ficha", "Ver atividade", "O que a pessoa fez, o que pode fazer e a segurança dela."),
+        op("cx-ver-historico", "Ver histórico de acesso", "Quando entrou, telas abertas e alterações."),
         c.eu ? "" : op("cx-sessoes", "Encerrar sessões abertas", n ? `${n} ${n === 1 ? "aparelho conectado" : "aparelhos conectados"}. A pessoa precisa entrar de novo com e-mail e senha.` : "Nenhum aparelho conectado agora.", n ? "" : "off", n ? "" : " disabled"),
         sit,
       ].join("");
@@ -470,6 +501,12 @@ export function criarColaboradores(D: ColabDeps) {
       const c = colab(j.id); if (!c) return "";
       return caixa("Editar dados", c.email, `<label><span class="cx-rot">Nome</span><input class="campo" data-cx="nomeDados" value="${h(f.nomeDados)}" maxlength="80" /></label>`, cancelar + pBt("Salvar", "cx-salvar-dados"));
     }
+    if (j.tipo === "linksenha") {
+      const c = colab(j.id); if (!c) return "";
+      const corpo = `<p class="cx-txt">Mande este link para <b>${h(c.nome)}</b>. A pessoa abre, confirma o e-mail <b>${h(c.email)}</b> e cria a senha. Vale por 7 dias e funciona uma vez só (gerar outro cancela este).</p>
+        <span class="cx-copia"><input class="campo" value="${h(j.link)}" readonly /><button type="button" class="cx-bt p" data-a="cx-copiar-texto" data-v="${h(j.link)}" data-ok="Link copiado!">Copiar</button></span>`;
+      return caixa("Link de nova senha", "", corpo, `<button type="button" class="cx-bt" data-a="cx-fechar">Fechar</button><button type="button" class="cx-bt ouro" data-a="cx-whats-link" data-v="${h(j.link)}">Enviar pelo WhatsApp</button>`);
+    }
     if (j.tipo === "pedir2fa") {
       const nomes = j.ids.map((id) => colab(id)?.nome).filter(Boolean) as string[];
       const corpo = `<p class="cx-txt">${nomes.length === 1 ? "Mensagem para " + h(nomes[0]) : "Para " + nomes.length + " pessoas: " + h(nomes.join(", "))}. Copie e envie pelo WhatsApp ou como preferir. Ativar é a própria pessoa quem faz, em Minha segurança.</p>
@@ -480,8 +517,8 @@ export function criarColaboradores(D: ColabDeps) {
       const c = colab(j.id); if (!c) return "";
       if (j.oque === "sessoes") return caixa("Encerrar as sessões de " + c.nome + "?", "", `<p class="cx-txt">A pessoa sai do painel em todos os aparelhos e precisa entrar de novo com e-mail e senha. O acesso dela continua o mesmo.</p>`, cancelar + pBt("Encerrar sessões", "cx-sessoes-ok", "verm", `data-id="${c.id}"`));
       return j.oque === "bloquear"
-        ? caixa("Bloquear " + c.nome + "?", "", `<p class="cx-txt">A pessoa perde o acesso na hora, mesmo com o painel aberto. Você pode reativar depois.</p>`, cancelar + pBt("Bloquear", "cx-bloquear-ok", "verm", `data-id="${c.id}"`))
-        : caixa("Remover " + c.nome + "?", "", `<p class="cx-txt">A pessoa sai da equipe e a conta dela é apagada. Não dá para desfazer. O histórico do que ela fez continua.</p>`, cancelar + pBt("Remover", "cx-remover-ok", "verm", `data-id="${c.id}"`));
+        ? caixa("Bloquear " + c.nome + "?", "", `<p class="cx-txt">A pessoa perde o acesso na hora (mesmo com o painel aberto) e não consegue mais entrar. Os dados e o cadastro continuam; dá para ativar de novo quando quiser.</p>`, cancelar + pBt("Bloquear", "cx-bloquear-ok", "verm", `data-id="${c.id}"`))
+        : caixa("Remover " + c.nome + "?", "", `<p class="cx-txt">A pessoa perde o acesso ao painel na hora. Esta ação não pode ser desfeita.</p>`, `<button type="button" class="cx-bt" data-a="cx-fechar">Não remover</button>` + pBt("Sim, remover", "cx-remover-ok", "verm", `data-id="${c.id}"`));
     }
     return "";
   }
@@ -498,7 +535,7 @@ export function criarColaboradores(D: ColabDeps) {
     ocupado = false; D.render();
   }
   async function copiarTexto(t: string, ok = "Copiado.") {
-    try { await navigator.clipboard.writeText(t); D.toast(ok); } catch { D.toast("Não foi possível copiar. Selecione e copie à mão."); }
+    try { await navigator.clipboard.writeText(t); D.toast(ok); } catch { D.toast("Selecione o texto e copie."); }
   }
   async function abrirCopiar(c: Colab, titulo?: string, linkPronto?: string | null) {
     let link: string | null = linkPronto ?? null, modelo = "ja";
@@ -550,23 +587,27 @@ export function criarColaboradores(D: ColabDeps) {
         break;
       }
       case "cx-status": { if (pop?.id === d.id) { pop = null; break; } const r = el?.getBoundingClientRect(); if (r) pop = { id: d.id, x: Math.max(8, Math.min(r.left, innerWidth - 200)), y: r.bottom + 100 > innerHeight ? Math.max(8, r.top - 96) : r.bottom + 6 }; break; }
-      case "cx-ativar": { const c = colab(d.id); if (c && c.bloqueado) void exec(async () => { await D.chamar("colaboradores", { acao: "ativar", id: c.id }); D.toast(c.nome + " está ativo de novo."); await recarregar(); }); break; }
+      case "cx-ativar": { const c = colab(d.id); if (c && c.bloqueado) void exec(async () => { await D.chamar("colaboradores", { acao: "ativar", id: c.id }); D.toast("Colaborador ativo de novo."); await recarregar(); }); break; }
       case "cx-bloquear": { const c = colab(d.id); if (c && !c.bloqueado && !c.dono) jan = { tipo: "confirmar", id: c.id, oque: "bloquear" }; break; }
-      case "cx-bloquear-ok": void exec(async () => { await D.chamar("colaboradores", { acao: "bloquear", id: d.id }); jan = null; D.toast("Acesso bloqueado."); await recarregar(); }); break;
+      case "cx-bloquear-ok": void exec(async () => { await D.chamar("colaboradores", { acao: "bloquear", id: d.id }); jan = null; D.toast("Colaborador bloqueado."); await recarregar(); }); break;
       case "cx-remover": jan = { tipo: "confirmar", id: d.id, oque: "remover" }; break;
-      case "cx-remover-ok": void exec(async () => { await D.chamar("colaboradores", { acao: "remover", id: d.id }); jan = null; D.toast("Colaborador removido."); await recarregar(); }); break;
+      case "cx-remover-ok": void exec(async () => { await D.chamar("colaboradores", { acao: "remover", id: d.id }); jan = null; ficha = null; D.toast("Colaborador removido!"); await recarregar(); }); break;
       case "cx-copiar": { const c = colab(d.id); if (c) void exec(async () => { await abrirCopiar(c); }); break; }
-      case "cx-copiar-texto": void copiarTexto(d.v); return true;
-      case "cx-copiar-msg": { const t = (document.querySelector<HTMLTextAreaElement>("[data-cx-sucesso]")?.value) ?? (jan?.tipo === "sucesso" ? jan.texto : ""); void copiarTexto(t, "Acesso copiado."); return true; }
+      case "cx-copiar-texto": void copiarTexto(d.v, d.ok || "Copiado."); return true;
+      case "cx-whats-link": { const c = jan?.tipo === "linksenha" ? colab(jan.id) : null; window.open("https://wa.me/" + (c && D.celular(c.id) ? "55" + D.celular(c.id) : "") + "?text=" + encodeURIComponent((c ? "Olá, " + c.nome.split(/\s+/)[0] + "! " : "") + "Crie a sua nova senha do painel AION neste link (vale 7 dias, funciona uma vez): " + d.v), "_blank", "noopener"); return true; }
+      case "cx-reenviar-email": { const c = colab(d.id); if (c) void exec(async () => { const r = await D.chamar("colaboradores", { acao: "reenviar", id: c.id }); jan = null; D.toast(r.pendente ? "Convite reenviado!" : "Enviamos um link para a pessoa definir uma nova senha."); }); break; }
+      case "cx-hpessoa": at.pessoa = at.pessoa === d.id ? "" : d.id; break;
+      case "cx-ver-historico": aba = "atividade"; ficha = null; jan = null; at = { pessoa: d.id, tipo: "", per: "7", aluno: "" }; scrollTo(0, 0); break;
+      case "cx-copiar-msg": { const t = (document.querySelector<HTMLTextAreaElement>("[data-cx-sucesso]")?.value) ?? (jan?.tipo === "sucesso" ? jan.texto : ""); void copiarTexto(t, "Acesso copiado! Agora é só colar e enviar."); return true; }
       case "cx-whats": { const t = (document.querySelector<HTMLTextAreaElement>("[data-cx-sucesso]")?.value) ?? ""; window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener"); return true; }
-      case "cx-link-senha": void exec(async () => { const r = await D.chamar("colaboradores", { acao: "link_senha", id: d.id }); await copiarTexto(String(r.link || ""), "Link de nova senha copiado."); }); break;
+      case "cx-link-senha": void exec(async () => { const r = await D.chamar("colaboradores", { acao: "link_senha", id: d.id }); jan = { tipo: "linksenha", id: d.id, link: String(r.link || "") }; }); break;
       case "cx-enviar-senha": void exec(async () => { await D.chamar("colaboradores", { acao: "enviar_link_senha", id: d.id }); jan = null; D.toast("Link de nova senha enviado por e-mail."); }); break;
       case "cx-msgs": f = vazio(); jan = { tipo: "msgs", aba: d.v || "link" }; break;
       case "cx-msg-aba": if (jan?.tipo === "msgs") jan.aba = d.v; break;
       case "cx-msg-padrao": f.msg[d.v] = MENSAGENS_PADRAO[d.v]; break;
-      case "cx-msg-salvar": void exec(async () => { await D.salvarMensagens(f.msg); msgs = { ...MENSAGENS_PADRAO, ...f.msg }; jan = null; D.toast("Mensagens salvas."); }); break;
-      case "cx-salvar-dados": { const j = jan; if (j?.tipo !== "dados") break; if (!f.nomeDados.trim()) { D.toast("Escreva o nome."); return true; } void exec(async () => { await D.chamar("colaboradores", { acao: "salvar_nome", id: j.id, nome: f.nomeDados.trim() }); jan = null; D.toast("Dados salvos."); await recarregar(); }); break; }
-      case "cx-salvar-acesso": { const j = jan; if (j?.tipo !== "acesso") break; void exec(async () => { await D.chamar("colaboradores", { acao: "salvar_acesso", id: j.id, acesso: f.tipo, areas: areasDoForm(), produtos: f.prodTodos ? null : f.prods }); jan = null; D.toast("Acesso salvo. Já vale para a pessoa."); await recarregar(); }); break; }
+      case "cx-msg-salvar": void exec(async () => { await D.salvarMensagens(f.msg); msgs = { ...MENSAGENS_PADRAO, ...f.msg }; jan = null; D.toast("Mensagens salvas"); }); break;
+      case "cx-salvar-dados": { const j = jan; if (j?.tipo !== "dados") break; if (!f.nomeDados.trim()) { D.toast("Escreva o nome."); return true; } void exec(async () => { await D.chamar("colaboradores", { acao: "salvar_nome", id: j.id, nome: f.nomeDados.trim() }); jan = null; D.toast("Colaborador editado com sucesso!"); await recarregar(); }); break; }
+      case "cx-salvar-acesso": { const j = jan; if (j?.tipo !== "acesso") break; void exec(async () => { await D.chamar("colaboradores", { acao: "salvar_acesso", id: j.id, acesso: f.tipo, areas: areasDoForm(), produtos: f.prodTodos ? null : f.prods }); jan = null; D.toast("Acesso atualizado. Já vale para a pessoa, na hora."); await recarregar(); }); break; }
       case "cx-criar": {
         const funcao = f.funcao === "__outro" ? f.funcaoOutro.trim() : f.funcao;
         if (!f.nome.trim()) { D.toast("Escreva o nome."); return true; }
@@ -590,7 +631,7 @@ export function criarColaboradores(D: ColabDeps) {
   async function recarregar() { try { lista = ((await D.rpc("colaboradores_lista")) as Colab[]) || []; } catch { /* mantém */ } void lerSessoes(); }
   async function lerSessoes() { try { sessAbertas = ((await D.rpc("equipe_sessoes_abertas")) as Record<string, number>) || {}; D.render(); } catch { /* sem a contagem */ } }
   async function salvarFuncao(id: string, v: string) {
-    try { await D.chamar("colaboradores", { acao: "salvar_funcao", id, funcao: v }); const c = colab(id); if (c) c.funcao = v; D.toast("Função salva."); }
+    try { await D.chamar("colaboradores", { acao: "salvar_funcao", id, funcao: v }); const c = colab(id); if (c) c.funcao = v; D.toast("Colaborador editado com sucesso!"); }
     catch (e) { D.toast(e instanceof Error ? e.message : "Não foi possível salvar."); }
     D.render();
   }
