@@ -106,12 +106,14 @@ configuração evita a próxima interrupção.
 ## Publicação — regra permanente
 
 - **Push em `claude/new-session-3krqjt` = PRODUÇÃO** (Cloudflare publica o
-  site). Só com pedido explícito ("publique"). Nunca para testar.
+  site). **Publicar SEMPRE ao terminar qualquer pedido do dono** (decisão do dono,
+  04/12/2026): não esperar a palavra "publique". Antes de publicar: tsc, build e teste.
+  Nunca publicar só para testar algo que o dono não pediu.
 - Depois de publicar: `bash scripts/avisar-versao.sh <hash-antigo>` — espera o site
   trocar e manda o sinal que faz aparecer "Atualizar agora" nos painéis abertos
   (o painel não fica procurando versão; só escuta o canal `aion-versao`).
-- Trabalho do dia a dia: commit e push no branch de desenvolvimento da sessão
-  (não publica o site). **Prévia só quando o dono pedir** (decisão do dono,
+- Trabalho do dia a dia: commit e push no branch de desenvolvimento da sessão e,
+  terminado o pedido, publicar. **Prévia só quando o dono pedir** (decisão do dono,
   04/12/2026): não rodar `scripts/previa.sh` por conta própria.
 - **Banco é um só** (prévia e produção). SQL, funções, uploads e dados de
   alunos valem na hora para todos: só com pedido específico.
@@ -178,5 +180,5 @@ Desde 19/11/2026 (modelo v301), tudo que for mudado no modelo ilustrativo fica s
 ## Git
 
 Desenvolver e commitar no branch de desenvolvimento da sessão.
-`claude/new-session-3krqjt` só recebe envio quando o dono pede para
-publicar (ver Publicação).
+`claude/new-session-3krqjt` recebe o envio ao fim de cada pedido do dono
+(ver Publicação).
