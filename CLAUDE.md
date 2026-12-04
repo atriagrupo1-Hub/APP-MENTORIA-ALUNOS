@@ -19,7 +19,7 @@ resposta para demonstrar trabalho.
 
 ```
 FEITO: uma frase.
-PRÉVIA: atualizada e verificada (ou motivo de não ter sido).
+PRÉVIA: só se o dono pediu (senão, omitir).
 VALIDADO: o que foi conferido.
 TEMPO: duração total, se medida.
 PENDENTE: só se houver (o quê, por quê, como resolver).
@@ -120,8 +120,8 @@ configuração evita a próxima interrupção.
   - App da aluna: `bash scripts/previa.sh app-css` (só `area.css`) ou
     `bash scripts/previa.sh app`.
   - O modo só CSS precisa de um build completo antes na sessão (o script avisa).
-- Tarefa pequena (cor, tamanho, texto): `grep` → Edit → prévia → resposta.
-  Sem leitura extra, sem medição, sem prévia repetida.
+- Tarefa pequena (cor, tamanho, texto): `grep` → Edit → resposta.
+  Sem leitura extra, sem medição.
 - Quando a prévia for pedida: só dizer "feito" depois de o script imprimir `PRÉVIA OK`.
 - **SEM PRINT — regra obrigatória.** Não tirar print/captura de tela, a
   não ser que o dono peça. Nem para conferir.
@@ -130,7 +130,7 @@ configuração evita a próxima interrupção.
 
 ## MODO TURBO — como trabalhar (permanente)
 
-Pedido → execução → prévia → resultado. Metas (não garantias): visual
+Pedido → execução → teste → resultado. Metas (não garantias): visual
 pequeno 30–60 s; intermediário 1–3 min; complexo o necessário. Velocidade
 nunca justifica pular segurança, teste necessário ou validação.
 
@@ -155,7 +155,7 @@ nunca justifica pular segurança, teste necessário ou validação.
   `domcontentloaded` + o elemento, nunca `networkidle`; só a área mexida.
 - **Tarefa complexa** (fluxo, dados, liberação, permissões, autenticação,
   componente compartilhado): mapear dependências → executar no escopo →
-  testar como equipe e como aluna → regressões → prévia.
+  testar como equipe e como aluna → regressões.
 - **Sessões curtas:** conversa longa gera compactação lenta (1 min 24 s
   medido). Guardar o que importa em `CLAUDE.md`/`TELAS.md`; recomendar
   conversa nova antes de tarefa grande quando a sessão estiver longa.
