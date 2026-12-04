@@ -93,6 +93,10 @@ configuração evita a próxima interrupção.
   sobrenome, WhatsApp +55, e-mail, função em etiquetas, perfil dos comentários recolhido) e o
   acesso à direita; envio Link/E-mail no rodapé. Funções: Suporte, Administração, Sócio,
   Instrutor, Colaborador (+ Outra). Editar dados continua na janela de 3 etapas.
+- Remover alguém da equipe NUNCA apaga os comentários/respostas dela (decisão do dono,
+  04/12/2026): o gatilho `antes_de_remover_perfil` (0150) guarda nome, nome dos comentários e
+  foto em `equipe_removida`, e as funções de leitura usam isso. Aluno removido continua tendo
+  os comentários apagados. `comentarios.autora_id` não tem mais FK.
 
 ## Publicação — regra permanente
 
