@@ -107,7 +107,7 @@ export function criarColaboradores(D: ColabDeps) {
   let erroJan = "";
   let outroFn = "";
   // Abas da Equipe, ficha aberta e filtros.
-  let aba: "pessoas" | "funcoes" | "atividade" = "pessoas";
+  let aba: "pessoas" | "atividade" = "pessoas";
   let ficha: string | null = null;
   let fichaAba: "atividade" | "pode" | "seguranca" | "comentarios" = "atividade";
   let fichaTipo = "";
@@ -186,7 +186,7 @@ export function criarColaboradores(D: ColabDeps) {
 
   function abas() {
     const b = (k: string, t: string) => `<button type="button" role="tab" data-a="cx-aba" data-v="${k}" aria-selected="${aba === k && !ficha}">${t}</button>`;
-    return `<div class="cx-abas" role="tablist">${b("pessoas", "Pessoas")}${b("funcoes", "Funções e permissões")}${b("atividade", "Atividade da equipe")}</div>`;
+    return `<div class="cx-abas" role="tablist">${b("pessoas", "Pessoas")}${b("atividade", "Atividade da equipe")}</div>`;
   }
 
   function tela() {
@@ -197,7 +197,7 @@ export function criarColaboradores(D: ColabDeps) {
       </div>`;
     const c = ficha ? colab(ficha) : null;
     if (ficha && !c && lista) ficha = null;
-    const corpo = c ? telaFicha(c) : aba === "funcoes" ? telaFuncoes() : aba === "atividade" ? telaAtividade() : telaPessoas();
+    const corpo = c ? telaFicha(c) : aba === "atividade" ? telaAtividade() : telaPessoas();
     return `<section class="tela ativa cx">${c ? "" : abas() + cab}${corpo}
       ${pop ? (() => { const p = colab(pop!.id); if (!p) return ""; return `<span class="cx-pop" role="menu" style="left:${pop!.x}px;top:${pop!.y}px">
         <button type="button" role="menuitem" data-a="cx-ativar" data-id="${p.id}"${!p.bloqueado ? ' aria-current="true"' : ""}><i class="verde"></i>Ativo</button>
@@ -293,28 +293,6 @@ export function criarColaboradores(D: ColabDeps) {
           ${c.dono || c.eu ? "" : `<button type="button" class="cx-bt verm-l" data-a="cx-remover" data-id="${c.id}">Remover da equipe</button>`}
         </aside>
       </div>`;
-  }
-
-  /* ----- Funções e permissões ----- */
-  function telaFuncoes() {
-    const L = lista || [];
-    const cols: [string, string, (k: string) => string, number][] = [
-      ["dono", "Dono", () => "editar", L.filter((c) => c.dono).length],
-      ["admin", "Administrador", () => "editar", L.filter((c) => !c.dono && c.acesso === "admin").length],
-      ["conteudo", "Só conteúdo", (k) => (k === "cursos" || k === "layout" ? "editar" : ""), L.filter((c) => !c.dono && c.acesso === "conteudo").length],
-      ["leitura", "Só leitura", () => "ver", L.filter((c) => !c.dono && c.acesso === "leitura").length],
-    ];
-    const cel = (n: string) => n === "editar" ? `<span class="cx-nv editar">✓ Edita</span>` : n === "ver" ? `<span class="cx-nv ver">Vê</span>` : `<span class="cx-nv sem">—</span>`;
-    const pess = (n: number) => n ? `${n} ${n === 1 ? "pessoa" : "pessoas"}` : "ninguém";
-    const pers = L.filter((c) => !c.dono && c.acesso === "personalizado");
-    const linhas = AREAS_GRUPOS.map(([g, itens]) => `<tr class="cx-mx-g"><th colspan="${cols.length + 1 + pers.length}">${g}</th></tr>${itens.map(([k, t]) => `<tr><td>${t}${SENSIVEIS.has(k) ? ` <span class="cx-tag verm">sensível</span>` : ""}</td>${cols.map(([, , fn]) => `<td>${cel(fn(k))}</td>`).join("")}${pers.map((c) => `<td class="cx-mx-p">${cel(nivelDe(c, k))}</td>`).join("")}</tr>`).join("")}`).join("");
-    return `
-      <p class="cx-txt">Os tipos de acesso ficam fixos. Em <b>Personalizado</b> você escolhe, tela por tela, o que cada pessoa não vê, só vê ou pode editar — cada uma aparece numa coluna. O banco confere tudo isso a cada ação; não depende só da tela.</p>
-      <div class="cx-tab-w"><table class="cx-tab cx-mx">
-        <thead><tr><th>O que pode fazer</th>${cols.map(([, t, , n]) => `<th>${t}<small>${pess(n)} · fixo</small></th>`).join("")}${pers.map((c) => `<th class="cx-mx-p"><button type="button" class="cx-nome-bt" data-a="cx-ficha" data-id="${c.id}">${h(c.nome.split(/\s+/)[0])}</button><small>Personalizado · <button type="button" class="cx-link" data-a="cx-acesso" data-id="${c.id}">editar</button></small></th>`).join("")}</tr></thead>
-        <tbody>${linhas}<tr class="cx-mx-g"><th colspan="${cols.length + 1 + pers.length}">Equipe</th></tr><tr><td>Equipe (colaboradores) e Histórico de acesso <span class="cx-tag verm">sensível</span></td>${cols.map(([k]) => `<td>${cel(k === "dono" ? "editar" : "")}</td>`).join("")}${pers.map(() => `<td class="cx-mx-p">${cel("")}</td>`).join("")}</tr></tbody>
-      </table></div>
-      <p class="cx-nota">“Sensível” = mexe em acesso de alunos, códigos, configurações ou apagar dados; para quem tem isso, o painel recomenda verificação em 2 etapas. Para mudar o tipo de uma pessoa, use “editar” no Acesso dela.</p>`;
   }
 
   /* ----- Atividade da equipe ----- */
