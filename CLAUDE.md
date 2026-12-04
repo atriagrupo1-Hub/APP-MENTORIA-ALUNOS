@@ -105,8 +105,9 @@ configuração evita a próxima interrupção.
 - Depois de publicar: `bash scripts/avisar-versao.sh <hash-antigo>` — espera o site
   trocar e manda o sinal que faz aparecer "Atualizar agora" nos painéis abertos
   (o painel não fica procurando versão; só escuta o canal `aion-versao`).
-- Trabalho do dia a dia: só na **prévia**. Commit e push no branch de
-  desenvolvimento da sessão (não publica o site).
+- Trabalho do dia a dia: commit e push no branch de desenvolvimento da sessão
+  (não publica o site). **Prévia só quando o dono pedir** (decisão do dono,
+  04/12/2026): não rodar `scripts/previa.sh` por conta própria.
 - **Banco é um só** (prévia e produção). SQL, funções, uploads e dados de
   alunos valem na hora para todos: só com pedido específico.
 
@@ -121,7 +122,7 @@ configuração evita a próxima interrupção.
   - O modo só CSS precisa de um build completo antes na sessão (o script avisa).
 - Tarefa pequena (cor, tamanho, texto): `grep` → Edit → prévia → resposta.
   Sem leitura extra, sem medição, sem prévia repetida.
-- Só dizer "feito" depois de o script imprimir `PRÉVIA OK`.
+- Quando a prévia for pedida: só dizer "feito" depois de o script imprimir `PRÉVIA OK`.
 - **SEM PRINT — regra obrigatória.** Não tirar print/captura de tela, a
   não ser que o dono peça. Nem para conferir.
 - O script só envia ao depósito `previa` do Supabase: não publica o site
@@ -149,8 +150,7 @@ nunca justifica pular segurança, teste necessário ou validação.
 - **Verificar proporcional:** `npx tsc --noEmit -p tsconfig.app.json` se
   mexeu em .ts; CSS/texto isolado não pede bateria completa; regra de
   negócio pede teste funcional e de regressão. Sem build repetido à toa.
-- **Prévia uma vez por tarefa** (validar antes para não soltar várias
-  versões — cada versão recarrega a tela aberta).
+- Prévia só quando o dono pedir (e aí uma vez por tarefa).
 - **Sem print** (só se o dono pedir). Se pedir: esperar
   `domcontentloaded` + o elemento, nunca `networkidle`; só a área mexida.
 - **Tarefa complexa** (fluxo, dados, liberação, permissões, autenticação,

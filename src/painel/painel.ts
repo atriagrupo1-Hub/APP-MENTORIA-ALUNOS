@@ -393,7 +393,7 @@ let nTeste = 0;
 const idTeste = () => "00000000-0000-4000-8000-" + String(Date.now() % 1e12).padStart(12, "0").slice(0, 10) + String(++nTeste).padStart(2, "0");
 if (PREVIA && typeof window !== "undefined") {
   const SUPA = String(import.meta.env.VITE_SUPABASE_URL || "");
-  const LEITURA = /^(pode|eh_|conferir|listar|meu_|meus_|minha_|minhas_|resumo_|relatorio_|engajamento_|equipe_do_|alunas_do_|contatos_|comentarios_para|comentarios_do|curtidas_da|aulas_concluidas|atividades_|opcoes_|lixeira_listar|sinal_painel)/;
+  const LEITURA = /^(pode|eh_|conferir|listar|meu_|meus_|minha_|minhas_|resumo_|relatorio_|engajamento_|equipe_do_|alunas_do_|contatos_|comentarios_para|comentarios_do|curtidas_da|aulas_concluidas|atividades_|opcoes_|lixeira_listar|sinal_painel|tem_acesso_painel|colaboradores_lista|equipe_seguranca|equipe_sessoes_abertas|perfis_comentario_equipe|central_colaboradores|painel_engajamento)/;
   const anterior = window.fetch.bind(window);
   window.fetch = async (entrada: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
