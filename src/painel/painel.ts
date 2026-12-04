@@ -1010,12 +1010,27 @@ export function montar(app: HTMLElement) {
     S.geralRaw = vg;
     return supabase.from("configuracoes").update({ ...dir, versao_geral: vg }).not("id", "is", null).select("id");
   }
-  async function executar(fn: () => Promise<Resultado>) {
+  /** Salvando: logo do AION girando no meio da tela e, no fim, "Salvo com sucesso!". */
+  function telaSalvando(fase: "on" | "ok" | "fim") {
+    let el = document.querySelector<HTMLElement>(".sv-ov");
+    if (fase === "fim") { if (el) { el.classList.remove("on"); setTimeout(() => el!.remove(), 300); } return; }
+    if (!el) {
+      el = document.createElement("div"); el.className = "sv-ov"; el.setAttribute("role", "status");
+      el.innerHTML = `<div class="sv-caixa"><div class="versao-carga-centro sv-centro"><span class="versao-carga-anel" aria-hidden="true"></span><img src="/marca/logo-aion.png" alt="" class="versao-carga-logo sv-logo" /><span class="sv-ok" aria-hidden="true">✓</span></div><p class="sv-txt">Salvando…</p></div>`;
+      document.body.appendChild(el); requestAnimationFrame(() => el!.classList.add("on"));
+    }
+    if (fase === "ok") { el.classList.add("pronto"); el.querySelector(".sv-txt")!.textContent = "Salvo com sucesso!"; setTimeout(() => telaSalvando("fim"), 1400); }
+  }
+  async function executar(fn: () => Promise<Resultado>, comTela = false) {
     if (ocupado) return;
     ocupado = true;
+    if (comTela) telaSalvando("on");
+    let deuCerto = false;
     try {
       const r = await fn();
-      if (typeof r === "string") toast(r);
+      deuCerto = true;
+      if (comTela) { /* a mensagem vai no meio da tela */ }
+      else if (typeof r === "string") toast(r);
       else if (r) {
         if (r.desfazer) pilha = [{ texto: r.texto, quando: new Date().toISOString(), fn: r.desfazer }, ...pilha].slice(0, LIMITE_DESFAZER);
         toast(r.msg);
@@ -1026,6 +1041,7 @@ export function montar(app: HTMLElement) {
     try { if (eu) S = await lerTudo(eu); } catch (e) { toast(motivo(e)); }
     ocupado = false;
     render();
+    if (comTela) telaSalvando(deuCerto ? "ok" : "fim");
     // Salvou algo com o celular da prévia à vista: ele recarrega com o que ficou gravado.
     if (celReal && celReal.style.display !== "none") recarregarCel();
   }
@@ -7915,7 +7931,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
             <p class="cx-nota">Colaboradores e Histórico de acesso são só do dono. Minha conta e Minha segurança ficam para todos.</p></div>
           <p class="cx-rot">Produtos que a pessoa enxerga</p>
           <div class="cx-modo"><button type="button" data-a="eqn-prod" data-v="1" aria-pressed="${prodTodosAt}">Todos os produtos</button><button type="button" data-a="eqn-prod" data-v="0" aria-pressed="${!prodTodosAt}">Escolher produtos</button><input type="hidden" name="prodTodos" value="${prodTodosAt ? "1" : "0"}" /></div>
-          <div class="cx-prods" data-eqn-prods${prodTodosAt ? " hidden" : ""}>${S.cursos.map((c) => `<label><input type="checkbox" name="prodEq" value="${c.id}"${ce?.produtos?.includes(c.id) ? " checked" : ""} /> ${h(c.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>
+          <div class="cx-prods" data-eqn-prods${prodTodosAt ? " hidden" : ""}>${S.cursos.length ? `<label class="cx-prods-todos"><input type="checkbox" data-eqn-prodtodos${S.cursos.every((c) => ce?.produtos?.includes(c.id)) ? " checked" : ""} /> <b>Selecionar todos</b></label>` : ""}${S.cursos.map((c) => `<label><input type="checkbox" name="prodEq" value="${c.id}"${ce?.produtos?.includes(c.id) ? " checked" : ""} /> ${h(c.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>
           </div>
         </div>` : ""}
         <div class="eq-mbts"><button type="button" class="al-botao" data-a="fechar">Cancelar</button><span style="flex:1"></span><button type="button" class="al-botao eqn-proxb" data-a="eqn-prox">Próximo →</button><button class="al-botao-ouro" data-eqn-salvar ${nova ? "hidden" : ""}>${IC_EQ.mais}${nova ? "Criar e copiar acesso" : "Salvar"}</button></div>
@@ -10462,7 +10478,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         return;
       }
       case "colab-editar": {
-        const ce = colabEd; if (!ce || ce.id !== id) { toast("Abra de novo o Editar dados."); return; }
+        // Os dados de quem está sendo editado: da janela aberta ou, se se perderam, de novo da lista.
+        const ce: ColabInfo | null = colabEd && colabEd.id === id ? colabEd : CX.porId(id) || (eu && id === eu.id ? { id, nome: eu.nome, email: "", papel: "", acesso: eu.acesso || null, areas: eu.areas || {}, funcao: null, produtos: null, bloqueado: false, pendente: false, ultimo: null, dono: souPrincipal(), eu: true } : null);
+        if (!ce) { toast("Não encontrei esta pessoa na lista. Feche e abra de novo."); return; }
         { const fa = eqnFalta(form); if (fa) { toast(fa.msg); form.querySelector<HTMLElement>(`[data-a="eqn-aba"][data-v="${fa.etapa}"]`)?.click(); return; } }
         const nome = (v("pnome") + " " + v("snome")).trim(), travado = ce.dono || ce.eu;
         const tipo = v("tipoEq") || "personalizado", funcao = v("funcaoEq") === "__outro" ? v("funcaoOutro").slice(0, 40) : v("funcaoEq");
@@ -10483,7 +10501,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           ui.modal = null; colabEd = null; ui.sujo = null; CX.recarregar();
           { const pe = S.equipe.find((x) => x.id === id); if (pe) pe.nome = nome; }
           return { msg: ce.eu ? "Seu perfil foi salvo." : "Dados de " + nome + " salvos.", texto: "edição de " + nome + " na equipe" };
-        });
+        }, true);
         return;
       }
       case "equipe-add": {
@@ -10764,6 +10782,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     if (t.hasAttribute("data-cur-al-busca")) { ui.curAlBusca = t.value; ui.csPag = 1; render(); return; }
     if (t.dataset.contaMax) { const em = t.parentElement?.querySelector(".cs-conta"); if (em) em.textContent = t.value.length + "/" + t.dataset.contaMax; }
     if (t.dataset.i === "celular") { mascaraCelular(t, e); return; }
+    if (t.hasAttribute("data-eqn-prodtodos")) { t.closest("[data-eqn-prods]")?.querySelectorAll<HTMLInputElement>('input[name="prodEq"]').forEach((x) => { x.checked = t.checked; }); return; }
+    if (t.name === "prodEq") { const box = t.closest("[data-eqn-prods]"); const tt = box?.querySelector<HTMLInputElement>("[data-eqn-prodtodos]"); if (box && tt) tt.checked = [...box.querySelectorAll<HTMLInputElement>('input[name="prodEq"]')].every((x) => x.checked); }
     if (t.id === "confirmaPalavra") (document.getElementById("confirmaBotao") as HTMLButtonElement).disabled = t.value.trim().toUpperCase() !== t.dataset.palavra;
   });
   // A lista de categorias do curso fecha ao clicar fora dela.

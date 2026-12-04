@@ -418,7 +418,7 @@ export function criarColaboradores(D: ColabDeps) {
       <div class="cx-areas">${tabela}<p class="cx-nota">Colaboradores e Histórico de acesso são só do dono. Minha conta e Minha segurança ficam para todos.</p></div>
       <p class="cx-rot">Produtos que a pessoa enxerga</p>
       <div class="cx-modo"><button type="button" data-a="cx-prodtodos" data-v="1" aria-pressed="${f.prodTodos}">Todos os produtos</button><button type="button" data-a="cx-prodtodos" data-v="0" aria-pressed="${!f.prodTodos}">Escolher produtos</button></div>
-      ${f.prodTodos ? `<p class="cx-nota">Vê todos os produtos, inclusive os criados depois.</p>` : `<div class="cx-prods">${P.map((p) => `<label><input type="checkbox" data-cx-prod="${p.id}" ${f.prods.includes(p.id) ? "checked" : ""} /> ${h(p.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>`}`;
+      ${f.prodTodos ? `<p class="cx-nota">Vê todos os produtos, inclusive os criados depois.</p>` : `<div class="cx-prods"><label class="cx-prods-todos"><input type="checkbox" data-cx-prodtodos ${P.length && P.every((p) => f.prods.includes(p.id)) ? "checked" : ""} /> <b>Selecionar todos</b> <span class="cx-nota">(${f.prods.filter((id) => P.some((p) => p.id === id)).length} de ${P.length})</span></label>${P.map((p) => `<label><input type="checkbox" data-cx-prod="${p.id}" ${f.prods.includes(p.id) ? "checked" : ""} /> ${h(p.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>`}`;
   }
 
   function janela() {
@@ -685,7 +685,8 @@ export function criarColaboradores(D: ColabDeps) {
       return true;
     }
     if (t.dataset.cxMsg) { f.msg[t.dataset.cxMsg] = t.value; const pv = document.querySelector(".cx-previa"); if (pv) pv.textContent = preencher(t.value, { nome: "Maria Silva", email: "maria@exemplo.com", produtos: null }, painelUrl() + "#/convite?t=…"); return true; }
-    if (t.dataset.cxProd) { const id = t.dataset.cxProd; f.prods = t.checked ? [...new Set([...f.prods, id])] : f.prods.filter((x) => x !== id); return true; }
+    if (t.dataset.cxProdtodos !== undefined) { f.prods = t.checked ? D.produtos().map((p) => p.id) : []; D.render(); return true; }
+    if (t.dataset.cxProd) { const id = t.dataset.cxProd; f.prods = t.checked ? [...new Set([...f.prods, id])] : f.prods.filter((x) => x !== id); D.render(); return true; }
     if (t.dataset.cxSucesso !== undefined) { if (jan?.tipo === "sucesso") jan.texto = t.value; return true; }
     if (t.dataset.cxBusca !== undefined) { busca = t.value; const pos = t.selectionStart; D.render(); const n = document.querySelector<HTMLInputElement>("[data-cx-busca]"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* */ } } return true; }
     if (t.dataset.cxOrdem !== undefined) { ordem = t.value; D.render(); return true; }
@@ -720,5 +721,5 @@ export function criarColaboradores(D: ColabDeps) {
     if (c) await abrirCopiar(c, "Cadastro realizado com sucesso!", link);
     D.render();
   }
-  return { tela, janela, acao, campo, fecharPop, abrirSucesso, recarregar: () => { lista = null; }, abrirFicha: (id: string) => { ficha = id; fichaAba = "atividade"; }, temJanela: () => !!jan };
+  return { tela, janela, acao, campo, fecharPop, abrirSucesso, porId: (id: string) => colab(id), recarregar: () => { lista = null; }, abrirFicha: (id: string) => { ficha = id; fichaAba = "atividade"; }, temJanela: () => !!jan };
 }

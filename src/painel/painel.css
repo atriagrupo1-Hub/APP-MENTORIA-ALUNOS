@@ -6932,6 +6932,8 @@ p.cx-rot { margin: 6px 0 0; }
 .cx-seg button:disabled { cursor: default; }
 .cx-prods { display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--linha-suave); border-radius: 10px; }
 .cx-prods label { flex-direction: row !important; align-items: center; gap: 8px; font-size: 13.5px; }
+.cx-prods-todos { padding-bottom: 8px; border-bottom: 1px solid var(--linha-suave); }
+.cx-prods-todos b { color: #e2c68c; }
 .cx-copia { display: flex; gap: 6px; }
 .cx-copia .campo { flex: 1 1 auto; min-width: 0; }
 .cx-msg-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -7178,3 +7180,15 @@ html[data-tema="claro"] .eqn-passo-l { background: #ddd7cb; }
 .tp-central { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; font-size: 12.5px; font-weight: 700; color: #d6b36a; text-decoration: none; white-space: nowrap; border: 1px solid rgba(214, 179, 106, .45); border-radius: 7px; }
 .tp-central:hover { background: rgba(214, 179, 106, .1); }
 @media (max-width: 760px) { .tp-central { display: none; } }
+
+/* Salvando: logo do AION no meio da tela e "Salvo com sucesso!" */
+.sv-ov { position: fixed; inset: 0; z-index: 100001; display: grid; place-items: center; background: rgba(5, 5, 6, .55); backdrop-filter: blur(2px); opacity: 0; transition: opacity .25s ease; }
+.sv-ov.on { opacity: 1; }
+.sv-caixa { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 30px 40px; background: #121214; border: 1px solid rgba(214, 179, 106, .35); border-radius: 18px; box-shadow: 0 24px 70px rgba(0, 0, 0, .6); }
+.sv-centro { position: relative; display: grid; place-items: center; width: 110px; height: 110px; }
+.sv-logo { width: 64px; }
+.sv-ok { position: absolute; inset: 0; display: grid; place-items: center; font-size: 46px; font-weight: 800; color: #1d1a14; background: #E2C68C; border-radius: 50%; transform: scale(.4); opacity: 0; transition: transform .3s ease, opacity .3s ease; }
+.sv-ov.pronto .sv-ok { transform: scale(1); opacity: 1; }
+.sv-ov.pronto .versao-carga-anel { animation: none; border-color: #E2C68C; }
+.sv-txt { margin: 0; font-size: 15px; font-weight: 700; color: #f2efe8; }
+.sv-ov.pronto .sv-txt { color: #E2C68C; }
