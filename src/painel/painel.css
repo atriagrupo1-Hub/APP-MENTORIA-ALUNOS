@@ -7194,3 +7194,5 @@ html[data-tema="claro"] .eqn-passo-l { background: #ddd7cb; }
 .sv-ov.pronto .sv-txt { color: #E2C68C; }
 .cx-erro { margin: 0; padding: 10px 14px; font-size: 13.5px; font-weight: 600; color: #f0928a; background: rgba(214, 72, 61, .12); border: 1px solid rgba(214, 72, 61, .45); border-radius: 10px; }
 .cxa-jan .cx-erro { margin: 16px 24px 0; }
+.cx-tit { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.cx-tit h1 { margin: 0; }

@@ -40,6 +40,8 @@ export type ColabDeps = {
   nomeTela: (id: string) => string;
   /** Situação do celular digitado: ["ok"|"erro"|"", texto]. */
   conferirCel: (v: string) => [string, string];
+  /** Botão "?" de ajuda da aba (o mesmo do cabeçalho do painel). */
+  ajuda: () => string;
 };
 
 export type Colab = {
@@ -192,7 +194,7 @@ export function criarColaboradores(D: ColabDeps) {
   function tela() {
     if (!lista && !carregando) void carregar();
     const cab = `<div class="cx-cab">
-        <div><h1>Colaboradores</h1><p>Quem pode entrar no painel. Convide por e-mail; cada pessoa define a própria senha e pode ter acesso só a alguns produtos e telas.</p></div>
+        <div><div class="cx-tit"><h1>Colaboradores</h1>${D.ajuda()}</div><p>Quem pode entrar no painel. Convide por e-mail; cada pessoa define a própria senha e pode ter acesso só a alguns produtos e telas.</p></div>
         <div class="cx-cab-bts"><button type="button" class="cx-bt" data-a="cx-msgs">Editar mensagens</button><button type="button" class="cx-bt ouro" data-a="cx-novo">+ Novo colaborador</button></div>
       </div>`;
     const c = ficha ? colab(ficha) : null;
