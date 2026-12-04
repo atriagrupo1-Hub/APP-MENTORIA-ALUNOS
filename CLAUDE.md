@@ -41,6 +41,11 @@ qualquer outra confirmação. Não interromper entre passos.
 Onde houver permissão persistente disponível, configurá-la em vez de
 pedir autorização de novo.
 
+**Banco e melhorias (decisão do dono, 04/12/2026):** autorização permanente para mexer
+no banco e aplicar qualquer melhoria que seja para o bem do sistema, sem pedir antes
+(sempre com teste e sem apagar dados reais). Regras RLS: funções de acesso sempre dentro
+de `(select …)` (0151; sem isso o painel ficava 3x mais lento).
+
 **Exceção única:** confirmação obrigatória da interface (Claude Code,
 MCP, Supabase). Nesse caso: pedir só o obrigatório, sem explicação;
 continuar de onde parou assim que autorizado; e dizer objetivamente qual
