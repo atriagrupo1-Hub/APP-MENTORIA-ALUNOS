@@ -111,7 +111,6 @@ export function criarColaboradores(D: ColabDeps) {
   let ficha: string | null = null;
   let fichaAba: "atividade" | "pode" | "seguranca" | "comentarios" = "atividade";
   let fichaTipo = "";
-  let filtro = "todos", busca = "", ordem = "recentes";
   let at = { pessoa: "", tipo: "", per: "7", aluno: "" };
   let acessosLidos: { desde: string; linhas: Ev[] } | null = null, lendoAcessos = false;
   async function lerAcessos() {
@@ -160,7 +159,7 @@ export function criarColaboradores(D: ColabDeps) {
     const extra = atual && !FUNCOES.includes(atual) ? [atual] : [];
     if (outroFn === c.id) return `<span class="cx-fn-outro"><input class="campo" maxlength="40" placeholder="Qual função?" data-cx-fn="${c.id}" aria-label="Função de ${h(c.nome)}" /><button type="button" class="cx-bt p ouro" data-a="cx-fn-ok" data-id="${c.id}">OK</button></span>`;
     return `<select class="campo cx-sel" data-cx-funcao="${c.id}" aria-label="Função de ${h(c.nome)}"${c.dono ? "" : ""}>
-      <option value="" ${atual ? "" : "selected"} disabled>Escolher função</option>
+      <option value="" ${atual ? "" : "selected"} disabled>${c.dono ? "Dono" : "Escolher função"}</option>
       ${[...FUNCOES, ...extra].map((x) => `<option ${x === atual ? "selected" : ""}>${h(x)}</option>`).join("")}
       <option value="__outro">Outro…</option></select>`;
   }
@@ -193,13 +192,13 @@ export function criarColaboradores(D: ColabDeps) {
   function tela() {
     if (!lista && !carregando) void carregar();
     const cab = `<div class="cx-cab">
-        <div><h1>Equipe</h1><p>Quem ajuda a cuidar dos alunos, o que cada pessoa pode fazer e o que foi feito. Convide por link ou por e-mail; cada pessoa cria a própria senha.</p></div>
+        <div><h1>Colaboradores</h1><p>Quem pode entrar no painel. Convide por e-mail; cada pessoa define a própria senha e pode ter acesso só a alguns produtos e telas.</p></div>
         <div class="cx-cab-bts"><button type="button" class="cx-bt" data-a="cx-msgs">Editar mensagens</button><button type="button" class="cx-bt ouro" data-a="cx-novo">+ Novo colaborador</button></div>
       </div>`;
     const c = ficha ? colab(ficha) : null;
     if (ficha && !c && lista) ficha = null;
     const corpo = c ? telaFicha(c) : aba === "funcoes" ? telaFuncoes() : aba === "atividade" ? telaAtividade() : telaPessoas();
-    return `<section class="tela ativa cx">${c ? "" : cab + abas()}${corpo}
+    return `<section class="tela ativa cx">${c ? "" : abas() + cab}${corpo}
       ${pop ? (() => { const p = colab(pop!.id); if (!p) return ""; return `<span class="cx-pop" role="menu" style="left:${pop!.x}px;top:${pop!.y}px">
         <button type="button" role="menuitem" data-a="cx-ativar" data-id="${p.id}"${!p.bloqueado ? ' aria-current="true"' : ""}><i class="verde"></i>Ativo</button>
         <button type="button" role="menuitem" data-a="cx-bloquear" data-id="${p.id}"${p.bloqueado ? ' aria-current="true"' : ""}><i class="verm"></i>Bloquear</button></span>`; })() : ""}
@@ -211,59 +210,22 @@ export function criarColaboradores(D: ColabDeps) {
   function telaPessoas() {
     const L = lista || [];
     const P = D.produtos();
-    const hist = D.historico();
-    const hojeAcoes = hist.filter((x) => ehHoje(x.quando));
-    const porPessoaHoje = new Map<string, number>();
-    hojeAcoes.forEach((x) => porPessoaHoje.set(x.autorId, (porPessoaHoje.get(x.autorId) || 0) + 1));
-    const bloq = L.filter((c) => c.bloqueado).length, pend = L.filter((c) => c.pendente && !c.dono).length;
-    const com2 = L.filter((c) => tem2fa(c)).length;
-    const sf = semFa();
-    const met = (rot: string, n: string | number, sub: string, a = "") => `<div class="cx-met"${a ? ` data-a="${a}" role="button" tabindex="0"` : ""}><span>${rot}</span><b>${n}</b><em>${sub}</em></div>`;
-    const conta: Record<string, number> = { todos: L.length, donos: L.filter((c) => c.dono || c.papel === "dono").length, admin: L.filter((c) => !c.dono && c.acesso === "admin").length, personalizado: L.filter((c) => !c.dono && c.acesso === "personalizado").length, leitura: L.filter((c) => !c.dono && c.acesso === "leitura").length, conteudo: L.filter((c) => !c.dono && c.acesso === "conteudo").length, sem2fa: sf.length, pendentes: pend, bloqueados: bloq };
-    const FILTROS: [string, string][] = [["todos", "Todos"], ["donos", "Donos"], ["admin", "Administrador"], ["personalizado", "Personalizado"], ["leitura", "Só leitura"], ["conteudo", "Só conteúdo"], ["sem2fa", "Sem 2FA"], ["pendentes", "Convite pendente"], ["bloqueados", "Bloqueados"]];
-    const q = busca.trim().toLowerCase();
-    let V = L.filter((c) => {
-      if (q && !(c.nome + " " + c.email + " " + (c.funcao || "")).toLowerCase().includes(q)) return false;
-      switch (filtro) {
-        case "donos": return c.dono || c.papel === "dono";
-        case "admin": case "personalizado": case "leitura": case "conteudo": return !c.dono && c.acesso === filtro;
-        case "sem2fa": return sf.includes(c);
-        case "pendentes": return c.pendente && !c.dono;
-        case "bloqueados": return c.bloqueado;
-        default: return true;
-      }
-    });
-    V = [...V].sort((a, b) => ordem === "nome" ? a.nome.localeCompare(b.nome, "pt-BR") : ordem === "antigos" ? (a.ultimo || "9").localeCompare(b.ultimo || "9") : (b.ultimo || "").localeCompare(a.ultimo || ""));
-    if (ordem === "recentes") V.sort((a, b) => Number(b.dono) - Number(a.dono));
+    // Como no Atria Track: todos na lista, o dono por último.
+    const V = [...L].sort((a, b) => Number(a.dono) - Number(b.dono));
     return `
-      <div class="cx-mets">
-        ${met("Pessoas na equipe", L.length, `${L.length - bloq} ativas · ${bloq} bloqueada${bloq === 1 ? "" : "s"}`)}
-        ${met("Entraram hoje", L.filter((c) => ehHoje(c.ultimo)).length, "no painel")}
-        ${met("Com verificação em 2 etapas", `${com2} <small>de ${L.length}</small>`, "2FA ativo")}
-        ${met("Convites pendentes", pend, "ainda não criaram a senha")}
-        ${met("Ações hoje", hojeAcoes.length, "ver o que foi feito →", "cx-ver-atividade")}
-      </div>
-      ${sf.length ? `<div class="cx-aviso"><span class="cx-aviso-ic" aria-hidden="true">!</span><p><b>${sf.length} ${sf.length === 1 ? "pessoa" : "pessoas"} sem verificação em 2 etapas.</b> Quem pode liberar conteúdo ou ver códigos de alunos deveria ativar.</p><button type="button" class="cx-bt p" data-a="cx-pedir2fa">Pedir para ativar</button></div>` : ""}
-      <div class="cx-filtros">
-        <div class="cx-chips">${FILTROS.filter(([k]) => k === "todos" || conta[k]).map(([k, t]) => `<button type="button" data-a="cx-filtro" data-v="${k}" aria-pressed="${filtro === k}">${t} <small>${conta[k]}</small></button>`).join("")}</div>
-        <div class="cx-busca-l"><input class="campo cx-busca" type="search" placeholder="Buscar por nome, e-mail ou função" value="${h(busca)}" data-cx-busca aria-label="Buscar na equipe" />
-          <select class="campo cx-ordem" data-cx-ordem aria-label="Ordem">${[["recentes", "Último acesso"], ["nome", "Nome (A–Z)"], ["antigos", "Mais antigos"]].map(([v, t]) => `<option value="${v}" ${ordem === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-      </div>
       <div class="cx-tab-w"><table class="cx-tab">
-        <thead><tr><th>Pessoa</th><th>Função</th><th>Acesso</th><th>Produtos</th><th>Segurança</th><th>Status</th><th>Último acesso</th><th>Hoje</th><th><span class="sr">Opções</span></th></tr></thead>
-        <tbody>${!lista ? `<tr><td colspan="9" class="cx-vazio">Carregando…</td></tr>` : V.map((c) => `
+        <thead><tr><th>Colaborador</th><th>Função</th><th>Acesso</th><th>Produtos</th><th>Último acesso</th><th>Status</th><th><span class="sr">Opções</span></th></tr></thead>
+        <tbody>${!lista ? `<tr><td colspan="7" class="cx-vazio">Carregando…</td></tr>` : V.map((c) => `
           <tr${c.bloqueado ? ' class="cx-bloq"' : ""}>
-            <td><div class="cx-pessoa">${avatar(c)}<div><button type="button" class="cx-nome cx-nome-bt" data-a="cx-ficha" data-id="${c.id}">${h(c.nome)}</button><span class="cx-email">${h(c.email)}</span>
+            <td><div class="cx-pessoa"><div><button type="button" class="cx-nome cx-nome-bt" data-a="cx-ficha" data-id="${c.id}">${h(c.nome)}</button><span class="cx-email">${h(c.email)}</span>
               <span class="cx-tags">${c.pendente && !c.dono ? `<span class="cx-tag amar">Convite pendente</span>` : ""}<button type="button" class="cx-tag bt" data-a="cx-copiar" data-id="${c.id}">Copiar acesso</button>${tem2fa(c) ? `<span class="cx-tag verde">2FA</span>` : ""}${c.dono ? `<span class="cx-tag ouro">dono</span>` : ""}${c.eu && !c.dono ? `<span class="cx-tag">você</span>` : ""}</span></div></div></td>
             <td>${selFuncao(c)}</td>
             <td>${c.dono ? "Dono (tudo)" : c.eu ? h(NOME_TIPO[c.acesso || ""] || "—") : `<button type="button" class="cx-acesso" data-a="cx-acesso" data-id="${c.id}">${NOME_TIPO[c.acesso || ""] || "Escolher"} <em>editar</em>${c.acesso === "personalizado" ? `<small class="cx-acesso-res">${Object.values(c.areas || {}).filter((v) => v === "editar").length} edita · ${Object.values(c.areas || {}).filter((v) => v === "ver").length} só vê</small>` : ""}</button>`}</td>
             <td>${c.dono || !c.produtos ? "Todos os produtos" : c.produtos.length + (c.produtos.length === 1 ? " produto" : " produtos")}${!c.dono && c.produtos && P.length ? "" : ""}</td>
-            <td>${chip2fa(c)}</td>
+            <td>${c.pendente && !c.dono ? "—" : h(dataHora(c.ultimo))}</td>
             <td>${etiquetaStatus(c)}</td>
-            <td>${c.pendente && !c.dono ? "—" : `<span title="${h(dataHora(c.ultimo))}">${h(relativo(c.ultimo))}</span>`}</td>
-            <td>${porPessoaHoje.get(c.id) ? `<button type="button" class="cx-link" data-a="cx-ficha" data-id="${c.id}">${porPessoaHoje.get(c.id)} ${porPessoaHoje.get(c.id) === 1 ? "ação" : "ações"}</button>` : "—"}</td>
             <td><button type="button" class="cx-pts" data-a="cx-opcoes" data-id="${c.id}" aria-label="Opções de ${h(c.nome)}">${IC_PTS}</button></td>
-          </tr>`).join("") || `<tr><td colspan="9" class="cx-vazio">${L.length ? "Ninguém com esse filtro." : "Ninguém na equipe ainda."}</td></tr>`}</tbody>
+          </tr>`).join("") || `<tr><td colspan="7" class="cx-vazio">Ninguém na equipe ainda.</td></tr>`}</tbody>
       </table></div>`;
   }
 
@@ -568,7 +530,6 @@ export function criarColaboradores(D: ColabDeps) {
       case "cx-ficha": case "cx-ver-ficha": ficha = d.id; fichaAba = "atividade"; fichaTipo = ""; jan = null; scrollTo(0, 0); break;
       case "cx-ficha-fechar": ficha = null; break;
       case "cx-ficha-aba": fichaAba = d.v as typeof fichaAba; break;
-      case "cx-filtro": filtro = d.v; break;
       case "cx-ver-atividade": aba = "atividade"; at = { pessoa: "", tipo: "", per: "hoje", aluno: "" }; break;
       case "cx-pedir2fa": {
         const ids = d.id ? [d.id] : semFa().map((c) => c.id);
@@ -691,8 +652,6 @@ export function criarColaboradores(D: ColabDeps) {
     if (t.dataset.cxProdtodos !== undefined) { f.prods = t.checked ? D.produtos().map((p) => p.id) : []; D.render(); return true; }
     if (t.dataset.cxProd) { const id = t.dataset.cxProd; f.prods = t.checked ? [...new Set([...f.prods, id])] : f.prods.filter((x) => x !== id); D.render(); return true; }
     if (t.dataset.cxSucesso !== undefined) { if (jan?.tipo === "sucesso") jan.texto = t.value; return true; }
-    if (t.dataset.cxBusca !== undefined) { busca = t.value; const pos = t.selectionStart; D.render(); const n = document.querySelector<HTMLInputElement>("[data-cx-busca]"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* */ } } return true; }
-    if (t.dataset.cxOrdem !== undefined) { ordem = t.value; D.render(); return true; }
     if (t.dataset.cxFichatipo !== undefined) { fichaTipo = t.value; D.render(); return true; }
     if (t.dataset.cxAt) {
       const k = t.dataset.cxAt as keyof typeof at; at[k] = t.value; D.render();
