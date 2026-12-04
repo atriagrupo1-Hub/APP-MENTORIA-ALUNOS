@@ -935,6 +935,7 @@ export function montar(app: HTMLElement) {
     acessos: async (desdeIso) => { const r = await supabase.from("atividade_log").select("usuario_id, tipo, tela, criado_em").gte("criado_em", desdeIso).order("criado_em", { ascending: false }).limit(3000); if (r.error) throw new Error(motivo(r.error)); return (r.data ?? []) as { usuario_id: string; tipo: string; tela: string | null; criado_em: string }[]; },
     conferirCel: (v) => conferirCelular(v),
     ajuda: () => ajudaAba(),
+    aoEntrar: (cb) => { supabase.channel("equipe-entradas").on("postgres_changes", { event: "INSERT", schema: "public", table: "atividade_log", filter: "tipo=eq.login" }, () => cb()).subscribe(); },
     nomeTela: (id) => ([...ABAS, ...ABAS_EXTRA] as string[][]).find((x) => x[0] === id)?.[1] || ({ ficha: "Ficha do aluno", curso: "Produto", aula: "Aula", cursoNovo: "Criar produto", catAba: "Categoria", central: "Central" } as Record<string, string>)[id] || id,
   });
   /** Histórico de acesso (0148): cada tela aberta por alguém da equipe, sem repetir a mesma em menos de 2 min. */

@@ -42,6 +42,8 @@ export type ColabDeps = {
   conferirCel: (v: string) => [string, string];
   /** Botão "?" de ajuda da aba (o mesmo do cabeçalho do painel). */
   ajuda: () => string;
+  /** Avisa quando alguém da equipe entra no painel (Realtime), para o status mudar sozinho. */
+  aoEntrar: (cb: () => void) => void;
 };
 
 export type Colab = {
@@ -134,7 +136,9 @@ export function criarColaboradores(D: ColabDeps) {
   const colab = (id: string) => lista?.find((x) => x.id === id);
   const dataHora = (iso: string | null) => { if (!iso) return "—"; const d = new Date(iso); const z = (n: number) => String(n).padStart(2, "0"); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)}, ${z(d.getHours())}:${z(d.getMinutes())}`; };
 
+  let ouvindo = false;
   async function carregar() {
+    if (!ouvindo) { ouvindo = true; D.aoEntrar(() => { void recarregar().then(() => D.render()); }); }
     if (carregando) return;
     carregando = true;
     try {
