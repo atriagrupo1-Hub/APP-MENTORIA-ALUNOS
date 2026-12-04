@@ -227,6 +227,21 @@ Deno.serve(async (req) => {
       await admin.from("profiles").update({ nome }).eq("id", id);
       return json({ ok: true }, 200, origem);
     }
+    // E-mail de entrada (o dono corrige o e-mail de quem é da equipe; a própria pessoa troca em Minha segurança).
+    if (acao === "salvar_email") {
+      const email = String(c.email ?? "").trim().toLowerCase();
+      if (!EMAIL.test(email)) return erro("email", "E-mail inválido", 400, origem);
+      if (id === eu.id) return erro("proprio", "Troque o seu e-mail em Minha segurança.", 400, origem);
+      if (email !== emailAlvo.toLowerCase()) {
+        const { data: ja } = await admin.from("profiles").select("id").eq("email", email).neq("id", id).limit(1);
+        if (ja && ja.length) return erro("email_em_uso", "Já existe uma conta com este e-mail", 400, origem);
+        const { error } = await admin.auth.admin.updateUserById(id, { email, email_confirm: true });
+        if (error) return erro("email_em_uso", /already|registered|exists/i.test(error.message) ? "Já existe uma conta com este e-mail" : "Não foi possível trocar o e-mail agora.", 400, origem);
+      }
+      await admin.from("profiles").update({ email }).eq("id", id);
+      await historico("acesso", { id, nome: alvo.nome }, "trocou o e-mail de entrada");
+      return json({ ok: true }, 200, origem);
+    }
     // Função: só um rótulo; vale para todos (inclusive o dono e a própria conta).
     if (acao === "salvar_funcao") {
       const funcao = typeof c.funcao === "string" ? c.funcao.trim().slice(0, 40) || null : null;

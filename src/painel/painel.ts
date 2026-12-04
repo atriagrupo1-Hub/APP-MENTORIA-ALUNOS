@@ -10490,6 +10490,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         if (!travado && prods && !prods.length) { toast("Escolha pelo menos um produto, ou marque Todos os produtos (etapa Acesso)."); form.querySelector<HTMLElement>('[data-a="eqn-aba"][data-v="acx"]')?.click(); return; }
         void executar(async () => {
           if (nome !== ce.nome) { if (ce.eu) { await rpc("salvar_meu_nome", { p_nome: nome }); if (eu) eu.nome = nome; } else await chamarFuncao("colaboradores", { acao: "salvar_nome", id, nome }); }
+          // O e-mail profissional é também o e-mail de entrada: o dono corrige o de quem é da equipe.
+          if (!ce.eu && v("emailEq") && v("emailEq").toLowerCase() !== (ce.email || "").toLowerCase()) await chamarFuncao("colaboradores", { acao: "salvar_email", id, email: v("emailEq") });
           { const ca = CONTATO_EQ.get(id), cel = v("celEq").replace(/\D/g, ""); if (cel !== (ca?.cel || "") || v("emailEq").toLowerCase() !== (ca?.email || "") || v("obsEq") !== (ca?.obs || "")) { await rpc("salvar_contato_colaborador", { p_id: id, p_celular: cel, p_email: v("emailEq"), p_obs: v("obsEq") }); CONTATO_EQ.set(id, { cel, email: v("emailEq").toLowerCase(), obs: v("obsEq") }); } }
           { const nc = v("nomeCom"), fc = v("fotoCom"), pa = PERFIL_COM.get(id); if (nc !== (pa?.nome || "") || fc !== (pa?.foto || "")) { await rpc("salvar_perfil_comentario", { p_id: id, p_nome: nc, p_foto: fc || null }); PERFIL_COM.set(id, { nome: nc, foto: fc }); } }
           if (fotoNova) { const fp = fotoNova; fotoNova = null; await rpc("salvar_foto_aluna", { p_aluna: id, p_foto: fp.foto, p_original: fp.original, p_ajuste: fp.ajuste }); fotosCache[id] = fp.foto; S.fotos[id] = fp.foto; }

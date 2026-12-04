@@ -104,6 +104,7 @@ export function criarColaboradores(D: ColabDeps) {
   let jan: Jan | null = null;
   let pop: { id: string; x: number; y: number } | null = null;
   let ocupado = false;
+  let erroJan = "";
   let outroFn = "";
   // Abas da Equipe, ficha aberta e filtros.
   let aba: "pessoas" | "funcoes" | "atividade" = "pessoas";
@@ -442,7 +443,7 @@ export function criarColaboradores(D: ColabDeps) {
         <div class="cxa-com${f.com ? " on" : ""}"><div class="cxa-com-cab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/></svg><div><b>Perfil dos comentários</b><span class="cx-nota">Opcional. A pessoa também pode configurar quando entrar.</span></div><button type="button" class="cx-tag bt" data-a="cx-com">${f.com ? "Fechar" : "+ Configurar"}</button></div>
           ${f.com ? `<div class="cxa-com-corpo"><label><span class="cx-rot">Nome para os alunos</span><input class="campo" data-cx="nomeCom" value="${h(f.nomeCom)}" maxlength="60" placeholder="Ex.: Suporte AION" /></label>
             <div class="cxa-foto">${f.fotoCom ? `<img class="cxa-av p" src="${f.fotoCom}" alt="" />` : `<span class="cxa-av p">${IC_P}</span>`}<div class="cxa-foto-bts"><label class="cx-bt p cxa-env">${f.fotoCom ? "Trocar foto" : "Foto para comentários"}<input type="file" accept="image/jpeg,image/png,image/webp" data-cx-arq="fotoCom" hidden /></label>${f.fotoCom ? `<button type="button" class="cx-link" data-a="cx-tirar-foto" data-v="fotoCom">Tirar</button>` : ""}</div></div></div>` : ""}</div>`;
-      const corpo = `<div class="cxa"><div class="cxa-esq">${esq}</div><div class="cxa-dir">${blocoAcesso()}</div></div>`;
+      const corpo = `${erroJan ? `<p class="cx-erro" role="alert">${h(erroJan)}</p>` : ""}<div class="cxa"><div class="cxa-esq">${esq}</div><div class="cxa-dir">${blocoAcesso()}</div></div>`;
       const pe = `<button type="button" class="cx-bt" data-a="cx-fechar">Cancelar</button><span class="cxa-sp"></span><span class="cx-nota">Enviar por</span><div class="cx-modo"><button type="button" data-a="cx-modo" data-v="link" aria-pressed="${f.modo === "link"}">Link</button><button type="button" data-a="cx-modo" data-v="email" aria-pressed="${f.modo === "email"}">E-mail</button></div>` + pBt(f.modo === "link" ? "Criar e copiar acesso →" : "Criar e enviar por e-mail →", "cx-criar");
       return caixa("Novo colaborador", "Preencha quem é e o que pode fazer. Você revisa tudo antes de enviar.", corpo, pe, true).replace('class="cx-jan larga"', 'class="cx-jan larga cxa-jan"');
     }
@@ -542,7 +543,8 @@ export function criarColaboradores(D: ColabDeps) {
   }
   async function exec(fn: () => Promise<void>) {
     if (ocupado) return; ocupado = true; D.render();
-    try { await fn(); } catch (e) { D.toast(e instanceof Error ? e.message : "Não foi possível concluir agora."); }
+    erroJan = "";
+    try { await fn(); } catch (e) { const m = e instanceof Error ? e.message : "Não foi possível concluir agora."; D.toast(m); if (jan) erroJan = m; }
     ocupado = false; D.render();
   }
   async function copiarTexto(t: string, ok = "Copiado.") {
@@ -556,6 +558,7 @@ export function criarColaboradores(D: ColabDeps) {
     jan = { tipo: "sucesso", id: c.id, titulo: titulo || "Acesso de " + c.nome, link, modelo, texto: preencher(msgs[modelo], c, link) };
   }
 
+  function avisoNovo(m: string) { D.toast(m); erroJan = m; D.render(); }
   function acao(a: string, d: Record<string, string>, el: HTMLElement | null, alvo: EventTarget | null = null): boolean {
     if (!a.startsWith("cx-")) { if (pop) { pop = null; } return false; }
     if (a !== "cx-status") pop = null;
@@ -577,7 +580,7 @@ export function criarColaboradores(D: ColabDeps) {
       case "cx-sessoes-ok": void exec(async () => { const n = await D.rpc("encerrar_sessoes_de", { p_id: d.id }); jan = null; D.toast(Number(n) ? "Sessões encerradas." : "Não havia sessão aberta."); await lerSessoes(); }); break;
       case "cx-exportar": exportar(d.id); return true;
       case "cx-fechar-fundo": if (alvo !== el) return true; jan = null; break;
-      case "cx-novo": f = vazio(); jan = { tipo: "novo" }; break;
+      case "cx-novo": f = vazio(); erroJan = ""; jan = { tipo: "novo" }; break;
       case "cx-fn": f.funcao = d.v; if (d.v !== "__outro") f.funcaoOutro = ""; break;
       case "cx-com": f.com = !f.com; break;
       case "cx-tirar-foto": if (d.v === "foto") f.foto = ""; else f.fotoCom = ""; break;
@@ -625,14 +628,14 @@ export function criarColaboradores(D: ColabDeps) {
       case "cx-criar": {
         const funcao = f.funcao === "__outro" ? f.funcaoOutro.trim() : f.funcao;
         const nomeTodo = (f.nome.trim() + " " + f.snome.trim()).trim();
-        if (!f.nome.trim()) { D.toast("O nome é obrigatório"); return true; }
-        if (!f.snome.trim()) { D.toast("Preencha o sobrenome."); return true; }
-        if (nomeTodo.length < 3 || nomeTodo.length > 50) { D.toast("O nome deve ter entre 3 e 50 caracteres"); return true; }
-        { const r = D.conferirCel(f.cel); if (r[0] !== "ok") { D.toast("Celular / WhatsApp: " + r[1]); return true; } }
-        if (!f.email.trim()) { D.toast("O e-mail é obrigatório"); return true; }
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) { D.toast("O e-mail deve ser válido"); return true; }
-        if (f.com && f.nomeCom.trim() && (f.nomeCom.trim().length < 2 || f.nomeCom.trim().length > 60)) { D.toast("O nome para comentários precisa ter de 2 a 60 letras."); return true; }
-        if (!f.prodTodos && !f.prods.length) { D.toast("Escolha pelo menos um produto, ou marque Todos os produtos."); return true; }
+        if (!f.nome.trim()) { avisoNovo("O nome é obrigatório"); return true; }
+        if (!f.snome.trim()) { avisoNovo("Preencha o sobrenome."); return true; }
+        if (nomeTodo.length < 3 || nomeTodo.length > 50) { avisoNovo("O nome deve ter entre 3 e 50 caracteres"); return true; }
+        { const r = D.conferirCel(f.cel); if (r[0] !== "ok") { avisoNovo("Celular / WhatsApp: " + r[1]); return true; } }
+        if (!f.email.trim()) { avisoNovo("O e-mail é obrigatório"); return true; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) { avisoNovo("O e-mail deve ser válido"); return true; }
+        if (f.com && f.nomeCom.trim() && (f.nomeCom.trim().length < 2 || f.nomeCom.trim().length > 60)) { avisoNovo("O nome para comentários precisa ter de 2 a 60 letras."); return true; }
+        if (!f.prodTodos && !f.prods.length) { avisoNovo("Escolha pelo menos um produto, ou marque Todos os produtos."); return true; }
         void exec(async () => {
           const r = await D.chamar("colaboradores", { acao: "convidar", modo: f.modo, nome: nomeTodo, email: f.email.trim(), funcao, acesso: f.tipo, areas: areasDoForm(), produtos: f.prodTodos ? null : f.prods });
           const nid = String(r.id);
