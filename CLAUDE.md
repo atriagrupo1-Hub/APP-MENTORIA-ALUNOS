@@ -101,6 +101,9 @@ configuração evita a próxima interrupção.
   veem, sugestões e prévia; SEM Link/E-mail. Nada de comentários dentro do Perfil principal.
   EDITAR (⋯ Editar dados) e "Meu perfil" usam a MESMA janela de abas (sem Link/E-mail; botão
   Salvar; para o dono e para a própria pessoa o acesso não aparece).
+- Comentários da equipe (decisão do dono, 05/12/2026): no app aparece o NOME do perfil dos
+  comentários com o selo AZUL de verificado (tipo Facebook), nunca "Equipe AION" nem a
+  etiqueta "equipe". Sem sugestões de nome na aba Perfil comentários.
 - Remover alguém da equipe NUNCA apaga os comentários/respostas dela (decisão do dono,
   04/12/2026): o gatilho `antes_de_remover_perfil` (0150) guarda nome, nome dos comentários e
   foto em `equipe_removida`, e as funções de leitura usam isso. Aluno removido continua tendo

@@ -442,16 +442,14 @@ export function criarColaboradores(D: ColabDeps) {
           </div>`}`;
       } else {
         const primeiro = f.nome.trim().split(/\s+/)[0] || "";
-        const sug = [primeiro ? primeiro + " · " + (f.funcao && f.funcao !== "__outro" ? f.funcao : "Equipe") : "", "Suporte AION", "Equipe AION"].filter(Boolean);
         const nomeVer = f.nomeCom.trim() || f.nome.trim() || "Nome nos comentários";
         const fotoVer = f.fotoCom || f.foto;
         corpo = `<p class="cxv-txt">Quando ${primeiro ? h(primeiro) : "a pessoa"} responder um comentário, os alunos veem este nome e esta foto no aplicativo.</p>
           ${fotoBloco("fotoCom", "Enviar foto para comentários", "Quadrada · vazio usa a foto do perfil")}
           <label class="cxv-c"><span>Nome que os alunos veem</span><input class="cxv-in" data-cx="nomeCom" value="${h(f.nomeCom)}" maxlength="60" placeholder="Ex.: Suporte AION" /></label>
-          <div class="cxv-sug"><small>Sugestões</small>${sug.map((x) => `<button type="button" data-a="cx-sug-com" data-v="${h(x)}" aria-pressed="${f.nomeCom === x}">${h(x)}</button>`).join("")}</div>
           <div class="cxv-c"><span>Como fica para o aluno</span>
             <div class="cxv-prev"><span class="cxv-av p">MF</span><div><b>Maria Fernanda</b><p>Amei a aula 4! Onde acho o material?</p></div></div>
-            <div class="cxv-prev resp">${fotoVer ? `<img class="cxv-av p" src="${fotoVer}" alt="" />` : `<span class="cxv-av p">${h(iniciais(nomeVer))}</span>`}<div><b>${h(nomeVer)} <em>equipe</em></b><p>Oi, Maria! O material está logo abaixo do vídeo.</p></div></div></div>`;
+            <div class="cxv-prev resp">${fotoVer ? `<img class="cxv-av p" src="${fotoVer}" alt="" />` : `<span class="cxv-av p">${h(iniciais(nomeVer))}</span>`}<div><b>${h(nomeVer)}<svg class="selo-v" viewBox="0 0 24 24" role="img" aria-label="Verificado"><path fill="#1D9BF0" d="M12 1.6l2.5 1.9 3.1-.3 1.1 2.9 2.7 1.6-.6 3.1 1.5 2.7-2.2 2.2-.2 3.1-3 .8-1.8 2.6-3-.9-2.9 1.3-2.3-2.1-3.1-.4-.6-3.1L1.6 14l1-3-1-2.9 2.3-2.1.4-3.1 3.1-.4L9.6 1z"/><path d="M7.8 12.4l2.7 2.7 5.7-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></b><p>Oi, Maria! O material está logo abaixo do vídeo.</p></div></div></div>`;
       }
       const pe = (f.abaNovo === "principal" && !ed ? `<div class="cxv-mod"><button type="button" data-a="cx-modo" data-v="link" aria-pressed="${f.modo === "link"}">Link</button><button type="button" data-a="cx-modo" data-v="email" aria-pressed="${f.modo === "email"}">E-mail</button></div>` : "")
         + `<span class="cxa-sp"></span><button type="button" class="cx-bt" data-a="cx-fechar">Cancelar</button>` + (ed ? pBt("Salvar", "cx-salvar-ed", "ouro", `data-id="${ed.id}"`) : pBt("Convidar", "cx-criar"));
@@ -742,6 +740,7 @@ export function criarColaboradores(D: ColabDeps) {
       const k = t.dataset.cx as "nome" | "snome" | "cel" | "nomeCom" | "email" | "funcao" | "funcaoOutro" | "nomeDados";
       f[k] = t.value;
       if (k === "funcao") D.render();
+      if (k === "nomeCom") { const b = document.querySelector(".cxv-prev.resp b"); const sel = b?.querySelector(".selo-v")?.outerHTML || ""; if (b) b.innerHTML = h(t.value.trim() || f.nome.trim() || "Nome nos comentários") + sel; }
       return true;
     }
     if (t.dataset.cxMsg) { f.msg[t.dataset.cxMsg] = t.value; const pv = document.querySelector(".cx-previa"); if (pv) pv.textContent = preencher(t.value, { nome: "Maria Silva", email: "maria@exemplo.com", produtos: null }, painelUrl() + "#/convite?t=…"); return true; }

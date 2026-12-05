@@ -1221,9 +1221,11 @@ export function montar(raiz: HTMLElement) {
     const pend = todos.filter((x) => x.minha && x.pendente && !x.respostaA);
     const raizes = todos.filter((x) => !x.respostaA && !x.pendente);
     const respsDe = (rid) => todos.filter((x) => x.respostaA === rid && !x.pendente);
-    const nomeDe = (x) => (x.ehInstrutor ? "Equipe AION" : x.minha ? (S.nome || "").split(" ")[0] || "Você" : x.autoraNome || "Aluna");
+    // Equipe: aparece o nome do perfil dos comentários com o selo azul de verificado (decisão do dono, 05/12/2026).
+    const nomeDe = (x) => (x.ehInstrutor ? x.autoraNome || "Equipe AION" : x.minha ? (S.nome || "").split(" ")[0] || "Você" : x.autoraNome || "Aluna");
     const corC = (x) => (x.minha ? S.corNome : x.autoraCor || corDe(nomeDe(x)));
     const fotoC = (x) => (x.minha ? S.foto : x.autoraFoto || "");
+    const selo = (x) => (x.ehInstrutor ? `<svg class="selo-v" viewBox="0 0 24 24" role="img" aria-label="Verificado"><path fill="#1D9BF0" d="M12 1.6l2.5 1.9 3.1-.3 1.1 2.9 2.7 1.6-.6 3.1 1.5 2.7-2.2 2.2-.2 3.1-3 .8-1.8 2.6-3-.9-2.9 1.3-2.3-2.1-3.1-.4-.6-3.1L1.6 14l1-3-1-2.9 2.3-2.1.4-3.1 3.1-.4L9.6 1z"/><path d="M7.8 12.4l2.7 2.7 5.7-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "");
     return `
             <section class="coms" aria-labelledby="h-com">
               <div class="coms-cab">
@@ -1243,13 +1245,13 @@ export function montar(raiz: HTMLElement) {
                 return `<div class="com">
                 ${avCom(nm, corC(x), fotoC(x))}
                 <div class="com-corpo">
-                  <div class="com-topo"><b class="com-nome">${h(nm)}</b><span class="quando">${h(quandoTxt(x.criadoEm))}</span>${x.minha ? "" : `<button class="com-mais" data-a="com-mais" data-id="${x.id}" aria-label="Opções do comentário">${ICONES.mais}</button>`}</div>
+                  <div class="com-topo"><b class="com-nome">${h(nm)}${selo(x)}</b><span class="quando">${h(quandoTxt(x.criadoEm))}</span>${x.minha ? "" : `<button class="com-mais" data-a="com-mais" data-id="${x.id}" aria-label="Opções do comentário">${ICONES.mais}</button>`}</div>
                   <p>${h(x.texto)}</p>
                   <div class="com-acoes">
                     <button data-a="com-curtir" data-id="${x.id}" aria-pressed="${!!x.curti}">${ICONES.curtido}<span>${x.curtidas || 0}</span></button>
                     <button data-a="com-responder" data-v="${h(nm)}" data-id="${x.id}">${ICONES.balao}Responder</button>
                   </div>
-                  ${vis.length ? `<div class="resps">${vis.map((r) => { const rn = nomeDe(r); return `<div class="resp">${avCom(rn, corC(r), fotoC(r), true)}<div class="com-corpo"><div class="com-topo"><b class="com-nome">${h(rn)}</b><span class="quando">${h(quandoTxt(r.criadoEm))}</span></div><p>${h(r.texto)}</p></div></div>`; }).join("")}
+                  ${vis.length ? `<div class="resps">${vis.map((r) => { const rn = nomeDe(r); return `<div class="resp">${avCom(rn, corC(r), fotoC(r), true)}<div class="com-corpo"><div class="com-topo"><b class="com-nome">${h(rn)}${selo(r)}</b><span class="quando">${h(quandoTxt(r.criadoEm))}</span></div><p>${h(r.texto)}</p></div></div>`; }).join("")}
                     ${rs.length > 2 ? `<button class="ver-mais pq" data-a="resp-ver-mais" data-v="${x.id}">${todas ? "Ver menos respostas" : "Ver mais " + (rs.length - 2) + (rs.length - 2 === 1 ? " resposta" : " respostas")}</button>` : ""}</div>` : ""}
                 </div>
               </div>`; }).join("")}

@@ -7322,3 +7322,4 @@ select.cxv-in option { color: #111; }
 /* Equipe: espaço padrão entre cabeçalho, filtros e cards (antes os botões colavam no card) */
 .tela.ativa.cx { display: flex; flex-direction: column; gap: 24px; }
 .tela.ativa.cx > .cx-abas { margin-bottom: -4px; }
+.cxv-prev b .selo-v { display: inline-block; width: 15px; height: 15px; margin-left: 5px; vertical-align: -2px; }

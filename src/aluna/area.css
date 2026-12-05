@@ -1645,3 +1645,6 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 
 /* Presentes: linha de divisão entre os cartões das categorias */
 .pres-div { grid-column: 1 / -1; width: 100%; height: 1px; margin: 6px 0; border: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ouro, #d6b36a) 55%, transparent), transparent); }
+
+/* Selo azul de verificado da equipe nos comentários (05/12/2026) */
+.com-nome .selo-v { display: inline-block; width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; }
