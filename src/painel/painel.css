@@ -7323,3 +7323,11 @@ select.cxv-in option { color: #111; }
 .tela.ativa.cx { display: flex; flex-direction: column; gap: 24px; }
 .tela.ativa.cx > .cx-abas { margin-bottom: -4px; }
 .cxv-prev b .selo-v { display: inline-block; width: 15px; height: 15px; margin-left: 5px; vertical-align: -2px; }
+
+/* Lixeira: selecionar vários (05/12/2026) */
+.lx-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; min-height: 40px; }
+.lx-todos, .lx-selbt { display: inline-flex; align-items: center; gap: 10px; padding: 0; font: inherit; font-size: 13.5px; color: var(--texto-2); background: none; border: 0; cursor: pointer; }
+.lx-selbt { flex: none; }
+.lx-ck { display: inline-grid; place-items: center; width: 18px; height: 18px; font-size: 12px; font-weight: 600; color: #1d1a14; border: 1.5px solid var(--linha); border-radius: 5px; }
+.lx-ck.on, .lx-ck.mix { background: #D6B36A; border-color: #D6B36A; }
+.lx-item.sel { border-color: rgba(214, 179, 106, .4); }

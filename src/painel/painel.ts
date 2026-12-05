@@ -5751,14 +5751,21 @@ ${ehModTeste(m) ? blocoPubMod(c, m) : `      <footer class="cs-ed-pe">
     lixo = null;
     void (async () => { const r = await supabase.rpc("lixeira_listar"); lixo = r.error ? [] : (r.data as ItemLixo[]); if (r.error) toast(motivo(r.error)); if (ui.tab === "lixeira") render(); })();
   }
+  const lixoSel = new Set<string>();
   function telaLixeira() {
     if (lixo === null) return `<section class="tela ativa lx"><div class="vazio">Carregando a lixeira…</div></section>`;
     const TIPO: Record<string, string> = { categoria: "Categoria", curso: "Curso", modulo: "Módulo", aula: "Aula" };
     const resta = (q: string) => { const d = 30 - Math.floor((Date.now() - new Date(q).getTime()) / 864e5); return d <= 1 ? "sai amanhã" : "sai em " + d + " dias"; };
+    for (const k of [...lixoSel]) if (!lixo.some((x) => String(x.lote) === k)) lixoSel.delete(k);
+    const nSel = lixoSel.size, todos = !!lixo.length && nSel === lixo.length;
+    const ck = (on: boolean, mix = false) => `<span class="lx-ck${on ? " on" : mix ? " mix" : ""}" aria-hidden="true">${on ? "✓" : mix ? "–" : ""}</span>`;
     return `
     <section class="tela ativa lx">
+      ${lixo.length ? `<div class="lx-barra"><button type="button" class="lx-todos" data-a="lixo-sel-tudo" role="checkbox" aria-checked="${todos ? "true" : nSel ? "mixed" : "false"}">${ck(todos, nSel > 0)}<span>${nSel ? `${nSel} selecionado${nSel === 1 ? "" : "s"}` : `Selecionar tudo (${lixo.length})`}</span></button>
+        ${nSel ? `<span class="lx-bts"><button type="button" class="al-botao-ouro" data-a="lixo-restaurar-sel">Restaurar ${nSel === 1 ? "selecionado" : "selecionados"}</button><button type="button" class="al-botao lx-del" data-a="lixo-excluir-sel">Excluir de vez</button></span>` : ""}</div>` : ""}
       ${lixo.length ? `<div class="lx-lista">${lixo.map((x) => `
-        <article class="lx-item">
+        <article class="lx-item${lixoSel.has(String(x.lote)) ? " sel" : ""}">
+          <button type="button" class="lx-selbt" data-a="lixo-sel" data-v="${x.lote}" role="checkbox" aria-checked="${lixoSel.has(String(x.lote))}" aria-label="Selecionar ${h(x.titulo)}">${ck(lixoSel.has(String(x.lote)))}</button>
           <span class="lx-tipo">${TIPO[x.tipo] || x.tipo}</span>
           <div class="lx-txt"><b>${h(x.titulo)}</b><span>Apagado em ${dataHoraCurta(x.apagado_em)}${x.autor ? " por " + h(x.autor) : ""} · ${p(x.itens, "item guardado", "itens guardados")} · <em>${resta(x.apagado_em)}</em></span></div>
           <span class="lx-bts"><button type="button" class="al-botao-ouro" data-a="lixo-restaurar" data-v="${x.lote}">Restaurar</button><button type="button" class="al-botao lx-del" data-a="lixo-excluir" data-v="${x.lote}">Excluir de vez</button></span>
@@ -9027,6 +9034,20 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         break;
       }
       case "mods-sel-limpar": ui.modSel.clear(); break;
+      case "lixo-sel": { const k = String(d.v); if (lixoSel.has(k)) lixoSel.delete(k); else lixoSel.add(k); break; }
+      case "lixo-sel-tudo": { if (lixo && lixoSel.size === lixo.length) lixoSel.clear(); else (lixo || []).forEach((x) => lixoSel.add(String(x.lote))); break; }
+      case "lixo-restaurar-sel": case "lixo-excluir-sel": {
+        const sel = (lixo || []).filter((x) => lixoSel.has(String(x.lote))); if (!sel.length) return;
+        const exc = a === "lixo-excluir-sel", n = sel.length, nomes = sel.slice(0, 3).map((x) => x.titulo).join(", ") + (n > 3 ? " e mais " + (n - 3) : "");
+        confirmar(exc ? { titulo: "Excluir de vez " + p(n, "item", "itens") + "?", texto: nomes + ". Saem da lixeira e não dá mais para restaurar.", palavra: "EXCLUIR", rotulo: "Excluir de vez" } : { titulo: "Restaurar " + p(n, "item", "itens") + "?", texto: nomes + ". Volta tudo o que foi apagado junto, no mesmo lugar de antes." }, async () => {
+          let ok = 0;
+          for (const x of sel) { try { await rpc(exc ? "lixeira_excluir" : "lixeira_restaurar", { p_lote: x.lote }); ok++; } catch { /* segue com os outros */ } }
+          await registrar(null, (exc ? "Excluiu de vez da lixeira: " : "Restaurou da lixeira: ") + sel.map((x) => x.titulo).join(", ").slice(0, 400));
+          lixoSel.clear(); carregarLixeira();
+          return ok === n ? p(n, exc ? "item excluído de vez." : "item restaurado.", exc ? "itens excluídos de vez." : "itens restaurados.") : `${ok} de ${n} concluídos; tente de novo os que faltaram.`;
+        });
+        break;
+      }
       case "lixo-restaurar": {
         const x = lixo?.find((y) => String(y.lote) === d.v); if (!x) return;
         confirmar({ titulo: "Restaurar " + x.titulo + "?", texto: "Volta tudo o que foi apagado junto (" + p(x.itens, "item", "itens") + "), no mesmo lugar de antes." }, async () => {
