@@ -139,6 +139,12 @@ configuração evita a próxima interrupção.
 - O script só envia ao depósito `previa` do Supabase: não publica o site
   nem mexe em branch.
 
+## Antes de criar tela nova (decisão do dono, 05/12/2026)
+
+Tudo que for pedido e não vier com modelo do dono: PRIMEIRO pesquisar como as
+plataformas SaaS conhecidas fazem essa função, montar uma IMAGEM do modelo e mostrar
+ao dono. Só implementar depois que ele aprovar. Se o dono mandar o modelo, seguir o modelo.
+
 ## MODO TURBO — como trabalhar (permanente)
 
 Pedido → execução → teste → resultado. Metas (não garantias): visual
