@@ -116,6 +116,7 @@ export function criarColaboradores(D: ColabDeps) {
   let fichaAba: "atividade" | "pode" | "seguranca" | "comentarios" = "atividade";
   let fichaTipo = "";
   let at = { pessoa: "", tipo: "", per: "7", aluno: "" };
+  let atMostrar = 50;
   let acessosLidos: { desde: string; linhas: Ev[] } | null = null, lendoAcessos = false;
   async function lerAcessos() {
     if (lendoAcessos) return; lendoAcessos = true;
@@ -204,7 +205,7 @@ export function criarColaboradores(D: ColabDeps) {
     const c = ficha ? colab(ficha) : null;
     if (ficha && !c && lista) ficha = null;
     const corpo = c ? telaFicha(c) : aba === "atividade" ? telaAtividade() : telaPessoas();
-    return `<section class="tela ativa cx">${c ? "" : abas() + cab}${corpo}
+    return `<section class="tela ativa cx">${c ? "" : abas() + (aba === "atividade" ? "" : cab)}${corpo}
       ${pop ? (() => { const p = colab(pop!.id); if (!p) return ""; return `<span class="cx-pop" role="menu" style="left:${pop!.x}px;top:${pop!.y}px">
         <button type="button" role="menuitem" data-a="cx-ativar" data-id="${p.id}"${!p.bloqueado ? ' aria-current="true"' : ""}><i class="verde"></i>Ativo</button>
         <button type="button" role="menuitem" data-a="cx-bloquear" data-id="${p.id}"${p.bloqueado ? ' aria-current="true"' : ""}><i class="verm"></i>Bloquear</button></span>`; })() : ""}
@@ -302,50 +303,80 @@ export function criarColaboradores(D: ColabDeps) {
   }
 
   /* ----- Atividade da equipe ----- */
+  /** Ação de cada linha, no estilo dos registros de atividade (Notion, Linear, Vercel). */
+  function acaoDe(x: Ev): [string, string] {
+    if (x.tipo === "login") return ["Entrou", "l"];
+    if (x.tipo === "tela") return ["Abriu tela", "t"];
+    if (/respondeu/i.test(x.texto)) return ["Respondeu", "c"];
+    if (/exclu|apag|remov|bloque|lixeira/i.test(x.texto)) return ["Excluiu", "e"];
+    if (/cadastr|criou|adicionou|convid/i.test(x.texto)) return ["Criou", "c"];
+    return ["Alterou", "a"];
+  }
+  function todasAtividades(): Ev[] {
+    if (!acessosLidos && !lendoAcessos) void lerAcessos();
+    return [...D.historico(), ...(acessosLidos?.linhas || [])].sort((a, b) => b.quando.localeCompare(a.quando));
+  }
   function filtrarAtividade() {
     const per = at.per === "hoje" ? null : Number(at.per);
     const q = at.aluno.trim().toLowerCase();
-    if (!acessosLidos && !lendoAcessos) void lerAcessos();
-    const todos: Ev[] = [...D.historico(), ...(acessosLidos?.linhas || [])].sort((a, b) => b.quando.localeCompare(a.quando));
-    return todos.filter((x) => {
+    return todasAtividades().filter((x) => {
       if (at.pessoa && x.autorId !== at.pessoa) return false;
       if (per === null ? !ehHoje(x.quando) : new Date(x.quando).getTime() < desde(per)) return false;
       if (at.tipo === "login" || at.tipo === "tela") { if (x.tipo !== at.tipo) return false; }
       else if (at.tipo === "alteracoes") { if (x.tipo) return false; }
       else if (at.tipo && (x.tipo || !tipoDe(x.texto).includes(at.tipo))) return false;
-      if (q && !(x.texto + " " + D.nomeAluno(x.aluna)).toLowerCase().includes(q)) return false;
+      if (q && !(x.texto + " " + D.nomeAluno(x.aluna) + " " + x.quem).toLowerCase().includes(q)) return false;
       return true;
     });
   }
+  const CORES_AV = ["#E2C68C", "#8fb0ff", "#7fd09b", "#f0a5c8", "#b9a2ff", "#7fd3d9", "#f2b27a"];
+  const corAv = (id: string) => CORES_AV[[...id].reduce((t, ch) => t + ch.charCodeAt(0), 0) % CORES_AV.length];
   function telaAtividade() {
-    const L = lista || [];
-    const itens = filtrarAtividade();
-    const porP = new Map<string, typeof itens>();
-    itens.forEach((x) => { const k = x.autorId || x.quem; porP.set(k, [...(porP.get(k) || []), x]); });
-    const cards = [...porP.entries()].map(([id, xs]) => { const c = colab(id); const lg = xs.filter((x) => x.tipo === "login").length, tl = xs.filter((x) => x.tipo === "tela").length, al = xs.length - lg - tl;
-      return `<button type="button" class="cx-hcard${at.pessoa === id ? " on" : ""}" data-a="cx-hpessoa" data-id="${h(id)}"><b>${h(c ? (c.eu ? "Você" : c.nome) : xs[0]?.quem || "—")}</b><span>${h(c?.email || "")}</span><small>Último: ${h(dataHora(xs[0]?.quando || null))}</small><em>${lg} login${lg === 1 ? "" : "s"} · ${tl} tela${tl === 1 ? "" : "s"} · ${al} alteraç${al === 1 ? "ão" : "ões"}</em></button>`; }).join("");
-    const linhas = [...porP.entries()].sort((a, b) => b[1].length - a[1].length).map(([id, xs0]) => { let xs = xs0;
-      const c = colab(id); const nome = c ? (c.eu ? "Você" : c.nome) : xs[0]?.quem || "—";
-      const n = (k: string) => xs.filter((x) => !x.tipo && tipoDe(x.texto).includes(k)).length;
-      xs = xs.filter((x) => !x.tipo);
-      if (!xs.length) return "";
-      return `<tr><td>${c ? `<button type="button" class="cx-nome-bt" data-a="cx-ficha" data-id="${c.id}">${h(nome)}</button>` : h(nome)}</td><td><b>${xs.length}</b></td><td>${n("cadastros")}</td><td>${n("liberacoes")}</td><td>${xs.filter((x) => /respondeu/i.test(x.texto)).length}</td><td>${n("contatos")}</td><td>${n("sensiveis")}</td></tr>`;
+    if (!lista) return `<p class="atv-vazio">Carregando…</p>`;
+    const L = lista;
+    const per = at.per;
+    const desdeMs = per === "hoje" ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : desde(Number(per));
+    const noPer = todasAtividades().filter((x) => new Date(x.quando).getTime() >= desdeMs);
+    // Cards: quem é da equipe hoje e quem saiu mas tem registro no período.
+    const ids = [...new Set([...L.map((c) => c.id), ...noPer.map((x) => x.autorId).filter(Boolean)])];
+    const cards = ids.map((id) => {
+      const c = colab(id); const xs = noPer.filter((x) => x.autorId === id);
+      if (!c && !xs.length) return "";
+      const nome = c ? c.nome : xs[0]?.quem || "—";
+      const papel = c ? (c.dono ? "Dono" : c.funcao || nomeAcesso(c)) : "Removido";
+      const ult = c ? (c.pendente && !c.dono ? "nunca entrou" : relativo(c.ultimo)) : dataHora(xs[0]?.quando || null).split(",")[0];
+      const ent = xs.filter((x) => x.tipo === "login").length, alt = xs.filter((x) => !x.tipo).length;
+      return `<button type="button" class="atv-card${at.pessoa === id ? " on" : ""}" data-a="cx-hpessoa" data-id="${h(id)}"><span class="atv-av${c ? "" : " x"}" style="${c ? `background:${corAv(id)}` : ""}">${h(iniciais(nome))}</span><span class="atv-cdados"><b>${h(nome)}</b><small>${h(papel)} · ${h(ult)}</small><em>${ent} entrada${ent === 1 ? "" : "s"} · ${alt} alteraç${alt === 1 ? "ão" : "ões"}</em></span></button>`;
     }).join("");
-    const perTxt = at.per === "hoje" ? "hoje" : at.per === "1" ? "últimas 24 h" : `últimos ${at.per} dias`;
+    const itens = filtrarAtividade();
+    const ver = itens.slice(0, atMostrar);
+    let dia = "";
+    const linhas = ver.map((x) => {
+      const d = nomeDia(x.quando); const cabDia = d !== dia ? `<div class="atv-dia">${h(d)}${d === "Hoje" || d === "Ontem" ? " · " + h(new Date(x.quando).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })) : ""}</div>` : ""; dia = d;
+      const c = colab(x.autorId); const nome = c ? c.nome : x.quem || "—";
+      const papel = c ? (c.dono ? "Dono" : c.funcao || nomeAcesso(c)) : "Removido";
+      const [rot, cls] = acaoDe(x);
+      const sens = !x.tipo && tipoDe(x.texto).includes("sensiveis");
+      const texto = x.tipo === "tela" ? `Abriu <b>${h(x.texto.replace(/^Abriu /, ""))}</b>` : h(x.texto);
+      const aluno = x.aluna ? D.nomeAluno(x.aluna) : "";
+      return `${cabDia}<div class="atv-tr"><span class="atv-hora">${hora(x.quando)}</span><span class="atv-quem"><span class="atv-av p${c ? "" : " x"}" style="${c ? `background:${corAv(x.autorId)}` : ""}">${h(iniciais(nome))}</span><span>${h(nome)}<small>${h(papel)}</small></span></span><span><span class="atv-tag ${cls}">${rot}</span></span><span class="atv-det">${texto}${sens ? ` <span class="atv-sens">sensível</span>` : ""}</span><span class="atv-alvo">${aluno ? h(aluno) : "—"}</span></div>`;
+    }).join("");
+    const chips = [["hoje", "Hoje"], ["7", "7 dias"], ["30", "30 dias"], ["180", "180 dias"]].map(([v, t]) => `<button type="button" data-a="cx-per" data-v="${v}" aria-pressed="${per === v}">${t}</button>`).join("");
     return `
-      <div class="cx-filtros cx-at-f">
-        <label><span class="cx-rot">Pessoa</span><select class="campo" data-cx-at="pessoa"><option value="">Todas</option>${L.map((c) => `<option value="${c.id}" ${at.pessoa === c.id ? "selected" : ""}>${h(c.eu ? "Você" : c.nome)}</option>`).join("")}</select></label>
-        <label><span class="cx-rot">Tipo</span><select class="campo" data-cx-at="tipo"><option value="">Tudo</option>${[["login", "Entradas (login)"], ["tela", "Telas abertas"], ["alteracoes", "Alterações"], ...TIPOS_AT.map(([k, t]) => [k, "Alterações · " + t])].map(([k, t]) => `<option value="${k}" ${at.tipo === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label><span class="cx-rot">Período</span><select class="campo" data-cx-at="per">${[["hoje", "Hoje"], ["1", "Últimas 24 h"], ["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["180", "Últimos 180 dias"]].map(([v, t]) => `<option value="${v}" ${at.per === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label class="cx-at-aluno"><span class="cx-rot">Aluno</span><input class="campo" type="search" placeholder="Nome do aluno" value="${h(at.aluno)}" data-cx-at="aluno" /></label>
-        <button type="button" class="cx-bt p" data-a="cx-exportar">Exportar</button>
+      <div class="cx-cab"><div><div class="cx-tit"><h1>Atividade da equipe</h1>${D.ajuda()}</div><p>Quem entrou, que telas abriu e o que mudou no painel. Só o dono vê. Guardado por 180 dias.</p></div>
+        <div class="cx-cab-bts"><button type="button" class="cx-bt" data-a="cx-exportar">⤓ Exportar CSV</button></div></div>
+      ${cards ? `<div class="atv-cards">${cards}</div>` : ""}
+      <div class="atv-bar">
+        <label class="atv-sel"><span>Pessoa</span><select data-cx-at="pessoa"><option value="">Todas</option>${ids.map((id) => { const c = colab(id); const nm = c ? c.nome : noPer.find((x) => x.autorId === id)?.quem; return nm ? `<option value="${h(id)}" ${at.pessoa === id ? "selected" : ""}>${h(nm)}${c ? "" : " (removido)"}</option>` : ""; }).join("")}</select></label>
+        <label class="atv-sel"><span>Tipo</span><select data-cx-at="tipo">${[["", "Tudo"], ["login", "Entradas"], ["tela", "Telas abertas"], ["alteracoes", "Alterações"], ...TIPOS_AT.map(([k, t]) => [k, t])].map(([k, t]) => `<option value="${k}" ${at.tipo === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <div class="atv-chips">${chips}</div>
+        <input class="atv-busca" type="search" placeholder="Buscar por aluno, produto ou ação…" value="${h(at.aluno)}" data-cx-at="aluno" />
       </div>
-      <p class="cx-txt">Histórico de acesso: quando cada pessoa entrou, que telas abriu e o que alterou no painel. Só o dono vê esta tela.</p>
-      ${cards ? `<div class="cx-hcards">${cards}</div>` : ""}
-      <div class="cx-bloco"><div class="cx-bloco-cab"><h3>Quem fez o quê <small>${perTxt} · clique numa pessoa para abrir a ficha</small></h3></div>
-        <div class="cx-tab-w"><table class="cx-tab cx-qq"><thead><tr><th>Pessoa</th><th>Ações</th><th>Alunos cadastrados</th><th>Liberações</th><th>Comentários respondidos</th><th>Contatos</th><th>Ações sensíveis</th></tr></thead>
-        <tbody>${linhas || `<tr><td colspan="7" class="cx-vazio">Nenhuma ação neste período.</td></tr>`}</tbody></table></div></div>
-      <div class="cx-bloco"><div class="cx-bloco-cab"><h3>Linha do tempo <small>entradas, telas abertas e alterações, com quem e quando</small></h3></div>${itens.length ? linhaTempo(itens, true) : `<p class="cx-vazio">Nada registrado neste período. O histórico de entradas e telas começa a contar a partir de hoje.</p>`}</div>`;
+      <div class="atv-tab">
+        <div class="atv-th"><span>Hora</span><span>Pessoa</span><span>Ação</span><span>O que aconteceu</span><span>Aluno / item</span></div>
+        ${linhas || `<p class="atv-vazio">${acessosLidos ? "Nada registrado neste período." : "Carregando…"}</p>`}
+        <div class="atv-pe"><span>Mostrando ${ver.length} de ${itens.length} registro${itens.length === 1 ? "" : "s"}</span>${itens.length > ver.length ? `<button type="button" class="cx-bt" data-a="cx-mais">Carregar mais</button>` : ""}</div>
+      </div>`;
   }
 
   /* ---------- as janelas ---------- */
@@ -558,7 +589,9 @@ export function criarColaboradores(D: ColabDeps) {
       case "cx-copiar-texto": void copiarTexto(d.v, d.ok || "Copiado."); return true;
       case "cx-whats-link": { const c = jan?.tipo === "linksenha" ? colab(jan.id) : null; window.open("https://wa.me/" + (c && D.celular(c.id) ? "55" + D.celular(c.id) : "") + "?text=" + encodeURIComponent((c ? "Olá, " + c.nome.split(/\s+/)[0] + "! " : "") + "Crie a sua nova senha do painel AION neste link (vale 7 dias, funciona uma vez): " + d.v), "_blank", "noopener"); return true; }
       case "cx-reenviar-email": { const c = colab(d.id); if (c) void exec(async () => { const r = await D.chamar("colaboradores", { acao: "reenviar", id: c.id }); jan = null; D.toast(r.pendente ? "Convite reenviado!" : "Enviamos um link para a pessoa definir uma nova senha."); }); break; }
-      case "cx-hpessoa": at.pessoa = at.pessoa === d.id ? "" : d.id; break;
+      case "cx-hpessoa": at.pessoa = at.pessoa === d.id ? "" : d.id; atMostrar = 50; break;
+      case "cx-per": at.per = d.v; atMostrar = 50; break;
+      case "cx-mais": atMostrar += 50; break;
       case "cx-ver-historico": aba = "atividade"; ficha = null; jan = null; at = { pessoa: d.id, tipo: "", per: "7", aluno: "" }; scrollTo(0, 0); break;
       case "cx-copiar-msg": { const t = (document.querySelector<HTMLTextAreaElement>("[data-cx-sucesso]")?.value) ?? (jan?.tipo === "sucesso" ? jan.texto : ""); void copiarTexto(t, "Acesso copiado! Agora é só colar e enviar."); return true; }
       case "cx-whats": { const t = (document.querySelector<HTMLTextAreaElement>("[data-cx-sucesso]")?.value) ?? ""; window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener"); return true; }
