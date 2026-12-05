@@ -106,6 +106,9 @@ configuração evita a próxima interrupção.
   tabelas e janelas #222227 (mais claros que o fundo); cabeçalho de tabela/realce #2a2a30;
   campos (input/select) #16161a; bordas #34343a. Bloco no fim de painel.css + variáveis
   do iframe `np/modelo.html`. Modo claro: a ajustar depois.
+- Visual MINIMALISTA (decisão do dono, 05/12/2026): contorno de destaque/seleção sempre fino
+  (1px rgba(214,179,106,.4)), sem anel duplo nem borda de 2px dourada; letras leves: texto
+  400, ênfase 500, títulos 600. Nada de font-weight 700/800 fora de título.
 
 ## Publicação — regra permanente
 
