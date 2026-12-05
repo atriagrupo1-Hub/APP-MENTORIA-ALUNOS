@@ -93,11 +93,13 @@ configuração evita a próxima interrupção.
   `profiles` (o banco confere na hora, sem esperar o JWT); Histórico de acesso = aba "Atividade
   da equipe" (`atividade_log` 0148 p/ login e telas + `historico_acoes` p/ alterações).
   Mensagens de erro/toasts seguem o texto do modelo.
-- "+ Novo colaborador" = MODELO A (escolha do dono, 03/12/2026): uma tela só (`cx` janela
-  "novo" em colaboradores.ts, classes `cxa-`): quem é à esquerda (foto opcional, nome,
-  sobrenome, WhatsApp +55, e-mail, função em etiquetas, perfil dos comentários recolhido) e o
-  acesso à direita; envio Link/E-mail no rodapé. Funções: Suporte, Administração, Sócio,
-  Instrutor, Colaborador (+ Outra). Editar dados continua na janela de 3 etapas.
+- "+ Novo colaborador" = "Convidar colaborador" (modelo aprovado 05/12/2026; `cx` janela
+  "novo", classes `cxv-`, fonte Inter): DUAS ABAS SEPARADAS. "Perfil principal": foto, nome
+  completo, e-mail, WhatsApp +55, Função (lista: Suporte, Administração, Sócio, Instrutor,
+  Colaborador, Outra…), acesso "Tudo" (admin) ou "Só o que eu escolher" (telas Não vê/Só vê/
+  Edita + produtos); rodapé com Link/E-mail. "Perfil comentários": foto e nome que os alunos
+  veem, sugestões e prévia; SEM Link/E-mail. Nada de comentários dentro do Perfil principal.
+  Editar dados continua na janela de 3 etapas.
 - Remover alguém da equipe NUNCA apaga os comentários/respostas dela (decisão do dono,
   04/12/2026): o gatilho `antes_de_remover_perfil` (0150) guarda nome, nome dos comentários e
   foto em `equipe_removida`, e as funções de leitura usam isso. Aluno removido continua tendo
