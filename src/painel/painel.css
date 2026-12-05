@@ -7359,3 +7359,11 @@ select.cxv-in option { color: #111; }
 .casca2 .m2 .m2-meio { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .casca2 .m2 .ini-spark, .casca2 .m2 .m2-meio .ini-spark { position: static; flex: 0 0 64px; width: 64px; height: 24px; margin: 0; }
 .casca2 .m2-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 18px; }
+/* Faixa de pendências: uma linha organizada (05/12/2026) */
+.casca2 .vgx-atencao.vgx-faixa { flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 16px 20px; }
+.casca2 .vgx-faixa-txt { flex: 1 1 auto; min-width: 0; }
+.casca2 .vgx-faixa .vgx-ets { order: 3; flex: 1 1 100%; justify-content: flex-start; align-items: center; gap: 8px; min-width: 0; padding-left: 36px; }
+.casca2 .vgx-faixa .vgx-et { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; font-family: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; color: #DFC089; background: rgba(214, 179, 106, .08); border: 1px solid rgba(214, 179, 106, .22); border-radius: 999px; }
+.casca2 .vgx-faixa .vgx-et:hover { border-color: rgba(214, 179, 106, .4); }
+.casca2 .vgx-faixa .vgx-abrir { flex: 0 0 auto; margin-left: auto; white-space: nowrap; font-size: 14px; }
+@media (max-width: 640px) { .casca2 .vgx-faixa .vgx-ets { padding-left: 0; } .casca2 .vgx-faixa .vgx-et { white-space: normal; height: auto; min-height: 28px; padding: 5px 12px; line-height: 1.3; } }
