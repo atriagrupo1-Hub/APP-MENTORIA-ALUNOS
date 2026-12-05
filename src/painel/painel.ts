@@ -935,6 +935,9 @@ export function montar(app: HTMLElement) {
     acessos: async (desdeIso) => { const r = await supabase.from("atividade_log").select("usuario_id, tipo, tela, criado_em").gte("criado_em", desdeIso).order("criado_em", { ascending: false }).limit(3000); if (r.error) throw new Error(motivo(r.error)); return (r.data ?? []) as { usuario_id: string; tipo: string; tela: string | null; criado_em: string }[]; },
     conferirCel: (v) => conferirCelular(v),
     ajuda: () => ajudaAba(),
+    fotoDe: (id) => S.fotos[id] || fotosCache[id] || "",
+    salvando: (fase) => telaSalvando(fase),
+    atualizar: async () => { if (eu) { try { S = await lerTudo(eu); } catch { /* segue */ } } void supabase.rpc("contatos_equipe").then((r) => { for (const x of (r.data ?? []) as { id: string; celular: string | null; email: string | null; observacao: string | null }[]) CONTATO_EQ.set(x.id, { cel: x.celular || "", email: x.email || "", obs: x.observacao || "" }); }); void supabase.rpc("perfis_comentario_equipe").then((r) => { for (const x of (r.data ?? []) as { id: string; nome_comentario: string | null; foto_comentario: string | null }[]) PERFIL_COM.set(x.id, { nome: x.nome_comentario || "", foto: x.foto_comentario || "" }); }); },
     aoEntrar: (cb) => { supabase.channel("equipe-entradas").on("postgres_changes", { event: "INSERT", schema: "public", table: "atividade_log", filter: "tipo=eq.login" }, () => cb()).subscribe(); },
     nomeTela: (id) => ([...ABAS, ...ABAS_EXTRA] as string[][]).find((x) => x[0] === id)?.[1] || ({ ficha: "Ficha do aluno", curso: "Produto", aula: "Aula", cursoNovo: "Criar produto", catAba: "Categoria", central: "Central" } as Record<string, string>)[id] || id,
   });
@@ -952,8 +955,7 @@ export function montar(app: HTMLElement) {
     const x = r.data as Record<string, unknown> | null;
     if (r.error || !x || !eu) { toast("Não foi possível abrir o seu perfil agora."); return; }
     colabEd = { id: eu.id, nome: String(x.nome || eu.nome), email: String(x.email || ""), papel: String(x.papel || ""), acesso: (x.acesso as string) || null, areas: (x.areas as Record<string, string>) || {}, funcao: (x.funcao as string) || null, produtos: (x.produtos as string[]) || null, bloqueado: false, pendente: false, ultimo: null, dono: !!x.dono, eu: true };
-    fotoNova = null; ui.modal = { tipo: "colab-editar", id: eu.id }; render();
-    if (etapa !== "perfil") document.querySelector<HTMLElement>(`.eqn-cards [data-a="eqn-aba"][data-v="${etapa}"]`)?.click();
+    fotoNova = null; ui.modal = null; CX.editar(colabEd, etapa === "coment" ? "comentarios" : "principal");
   }
   /** Ao entrar: quem ainda não configurou o perfil dos comentários vê um card explicando (não é obrigatório). */
   function avisoPerfilComent() {

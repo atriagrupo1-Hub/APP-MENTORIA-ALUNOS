@@ -99,7 +99,8 @@ configuração evita a próxima interrupção.
   Colaborador, Outra…), acesso "Tudo" (admin) ou "Só o que eu escolher" (telas Não vê/Só vê/
   Edita + produtos); rodapé com Link/E-mail. "Perfil comentários": foto e nome que os alunos
   veem, sugestões e prévia; SEM Link/E-mail. Nada de comentários dentro do Perfil principal.
-  Editar dados continua na janela de 3 etapas.
+  EDITAR (⋯ Editar dados) e "Meu perfil" usam a MESMA janela de abas (sem Link/E-mail; botão
+  Salvar; para o dono e para a própria pessoa o acesso não aparece).
 - Remover alguém da equipe NUNCA apaga os comentários/respostas dela (decisão do dono,
   04/12/2026): o gatilho `antes_de_remover_perfil` (0150) guarda nome, nome dos comentários e
   foto em `equipe_removida`, e as funções de leitura usam isso. Aluno removido continua tendo
