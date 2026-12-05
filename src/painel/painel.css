@@ -7318,3 +7318,7 @@ select.cxv-in option { color: #111; }
 .cxv-jan .cx-bt { font-weight: 500; }
 .cxv-jan .cx-erro { margin-bottom: 12px; }
 @media (max-width: 560px) { .cxv-duas, .cxv-ac { grid-template-columns: 1fr; } }
+
+/* Equipe: espaço padrão entre cabeçalho, filtros e cards (antes os botões colavam no card) */
+.tela.ativa.cx { display: flex; flex-direction: column; gap: 24px; }
+.tela.ativa.cx > .cx-abas { margin-bottom: -4px; }
