@@ -7779,7 +7779,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <label class="grupo" style="margin-top:10px"><span class="rotulo">Senha atual (para trocar o e-mail)</span>${seg.campoSenha('name="senha_atual" autocomplete="current-password"')}</label>
           <div class="rodape-modal" style="margin-top:12px"><button class="botao" ${ocupado ? "disabled" : ""}>Salvar e-mail</button></div>
         </form>`)}
-        ${cartao("Alterar senha", "", `<form data-f="trocar-senha" novalidate>${senhaDupla("Nova senha", "Repita a nova senha")}
+        ${cartao("Alterar senha", "", `<form data-f="trocar-senha" novalidate><label class="grupo"><span class="rotulo">Senha atual</span>${seg.campoSenha('name="senha_atual" autocomplete="current-password"')}</label><div style="margin-top:10px"></div>${senhaDupla("Nova senha", "Repita a nova senha")}
           <div class="rodape-modal" style="margin-top:12px"><button class="botao" ${ocupado ? "disabled" : ""}>${ocupado ? "Salvando…" : "Alterar senha"}</button></div></form>`)}
         ${cartao("Autenticação em dois fatores (2FA)", selo(!!x.fator2fa, "Ativada", "Desativada"), `
           <p class="explica">${x.fator2fa ? "Sua conta está com a autenticação em dois fatores ativada." : "A autenticação em dois fatores está desativada. Ative para aumentar a segurança da sua conta."}</p>
@@ -9888,13 +9888,14 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         if ((f === "criar-login" || f === "trocar-email") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email"))) { toast("O e-mail deve ser válido."); return; }
         if (f === "trocar-email" && v("email").toLowerCase() === (segInfo?.email || "").toLowerCase()) { toast("Este já é o seu e-mail de entrada."); return; }
         if (f === "trocar-email" && !campoV("senha_atual")) { toast("Digite sua senha atual para trocar o e-mail."); return; }
+        if (f === "trocar-senha" && !campoV("senha_atual")) { toast("Digite sua senha atual."); return; }
         if (f === "ativar-2fa" && v("codigo").length !== 6) { toast("Digite os 6 números do aplicativo."); return; }
         const marcadas = [...form.querySelectorAll<HTMLInputElement>('input[name="acao"]:checked')].map((x) => x.value);
         // Sem redesenhar enquanto salva: se der erro, o que a pessoa digitou continua nos campos.
         ocupado = true; const btSalvar = form.querySelector<HTMLButtonElement>("button.botao"); if (btSalvar) btSalvar.disabled = true;
         void (async () => {
           const erro = f === "criar-login" ? await seg.criarLogin(v("email"), senha)
-            : f === "trocar-senha" ? await seg.trocarSenha(senha)
+            : f === "trocar-senha" ? await seg.trocarSenhaComAtual(senha, campoV("senha_atual"))
             : f === "trocar-email" ? await seg.trocarEmail(v("email"), campoV("senha_atual"))
             : f === "seg-prefs" ? await seg.salvarPrefs2fa(marcadas)
             : await seg.ativar2fa(segInfo?.novoFator ?? "", v("codigo"));

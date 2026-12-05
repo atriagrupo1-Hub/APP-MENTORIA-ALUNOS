@@ -133,22 +133,42 @@ Deno.serve(async (req) => {
 
   // Trocar o e-mail de entrada: só com a senha atual (quem pegou uma sessão
   // aberta não consegue desviar o "Esqueci minha senha" para outro e-mail).
+  // Trocar a senha como nas outras plataformas: confere a senha atual antes.
+  if (acao === "trocar_senha") {
+    const nova = String(corpo?.senha ?? ""), atual = String(corpo?.senha_atual ?? "");
+    if (!eu.email) return resposta({ erro: "sem_login", mensagem: "Crie primeiro seu e-mail e senha." }, 400, origem);
+    if (nova.length < 8) return resposta({ erro: "senha_curta", mensagem: "A senha precisa ter pelo menos 8 caracteres" }, 400, origem);
+    if (nova === atual) return resposta({ erro: "igual", mensagem: "A nova senha precisa ser diferente da anterior." }, 400, origem);
+    const teste = await fetch(`${URL_SUPABASE}/auth/v1/token?grant_type=password`, {
+      method: "POST", headers: { apikey: CHAVE_ANONIMA, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: eu.email, password: atual }),
+    });
+    if (!teste.ok) return resposta({ erro: "senha_errada", mensagem: "Senha atual incorreta." }, 400, origem);
+    const { error } = await admin.auth.admin.updateUserById(eu.id, { password: nova, app_metadata: { ...(eu.app_metadata ?? {}), senha_propria: true } });
+    if (error) {
+      const fraca = /weak|pwned|leak|password/i.test(error.message ?? "");
+      return resposta({ erro: fraca ? "senha_fraca" : "indisponivel", mensagem: fraca ? "Senha fraca ou já vazada na internet. Escolha outra." : "Não foi possível salvar agora. Tente de novo." }, fraca ? 400 : 503, origem);
+    }
+    return resposta({ ok: true }, 200, origem);
+  }
   if (acao === "trocar_email") {
     const email = String(corpo?.email ?? "").trim().toLowerCase();
     const senhaAtual = String(corpo?.senha_atual ?? "");
     if (!EMAIL.test(email) || email.endsWith(".invalid")) {
       return resposta({ erro: "email_invalido", mensagem: "Confira o e-mail." }, 400, origem);
     }
-    if (!eu.app_metadata?.senha_propria || !eu.email) {
+    if (!eu.email) {
       return resposta({ erro: "sem_login", mensagem: "Crie primeiro seu e-mail e senha." }, 400, origem);
     }
+    if (email === eu.email.toLowerCase()) return resposta({ erro: "igual", mensagem: "Este já é o seu e-mail de entrada." }, 400, origem);
     const teste = await fetch(`${URL_SUPABASE}/auth/v1/token?grant_type=password`, {
       method: "POST",
       headers: { apikey: CHAVE_ANONIMA, "Content-Type": "application/json" },
       body: JSON.stringify({ email: eu.email, password: senhaAtual }),
     });
     if (!teste.ok) return resposta({ erro: "senha_errada", mensagem: "Senha atual incorreta." }, 400, origem);
-    const { error } = await admin.auth.admin.updateUserById(eu.id, { email, email_confirm: true });
+    const { error } = await admin.auth.admin.updateUserById(eu.id, { email, email_confirm: true, app_metadata: { ...(eu.app_metadata ?? {}), senha_propria: true } });
+    if (!error) await admin.from("profiles").update({ email }).eq("id", eu.id);
     if (error) {
       if (/already|registered|exists/i.test(error.message ?? "")) {
         return resposta({ erro: "email_em_uso", mensagem: "Este e-mail já está em uso." }, 400, origem);

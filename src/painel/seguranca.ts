@@ -100,6 +100,12 @@ export async function criarLogin(email: string, senha: string): Promise<string |
   return erro;
 }
 
+/** Minha segurança: troca a senha conferindo a senha atual (no servidor). */
+export async function trocarSenhaComAtual(senha: string, atual: string): Promise<string | null> {
+  const erro = await contaEquipe({ acao: "trocar_senha", senha, senha_atual: atual });
+  if (!erro) await supabase.auth.refreshSession();
+  return erro;
+}
 export async function trocarSenha(senha: string): Promise<string | null> {
   const { error } = await supabase.auth.updateUser({ password: senha });
   if (error) return erroDeSenha(error.message);
@@ -117,7 +123,8 @@ export async function situacao(): Promise<Situacao | null> {
   if (!u) return null;
   const { data: f } = await supabase.auth.mfa.listFactors();
   const email = u.email && !u.email.endsWith(".invalid") ? u.email : "";
-  return { email, senhaPropria: u.app_metadata?.senha_propria === true, fator2fa: f?.totp.find((x) => x.status === "verified")?.id ?? null, exigir: (u.user_metadata?.exigir_2fa as string[] | undefined) ?? [] };
+  return { email, // Equipe só entra com e-mail e senha (0144): tendo e-mail de verdade, já tem login.
+    senhaPropria: u.app_metadata?.senha_propria === true || !!email, fator2fa: f?.totp.find((x) => x.status === "verified")?.id ?? null, exigir: (u.user_metadata?.exigir_2fa as string[] | undefined) ?? [] };
 }
 
 /** Começa a ativar o 2FA: devolve o QR para o aplicativo autenticador. */
