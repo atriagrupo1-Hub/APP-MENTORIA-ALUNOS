@@ -7331,3 +7331,27 @@ select.cxv-in option { color: #111; }
 .lx-ck { display: inline-grid; place-items: center; width: 18px; height: 18px; font-size: 12px; font-weight: 600; color: #1d1a14; border: 1.5px solid var(--linha); border-radius: 5px; }
 .lx-ck.on, .lx-ck.mix { background: #D6B36A; border-color: #D6B36A; }
 .lx-item.sel { border-color: rgba(214, 179, 106, .4); }
+
+/* Início: fonte em tamanho padrão (05/12/2026) — nada abaixo de 12px */
+.casca2 .m2-rot { font-size: 14px; }
+.casca2 .m2 .ini-met-val { font-size: 28px; }
+.casca2 .m2-sub { font-size: 12.5px; line-height: 1.45; }
+.casca2 .m2-sub .eng-var { font-size: 12px; }
+.casca2 .m2-grupo button { font-size: 12.5px; }
+.casca2 .vgx-ccab h3, .casca2 .vgx-scab h3 { font-size: 16px; font-weight: 600; }
+.casca2 .vgx-link { font-size: 14px; }
+.vgx-bib-it b { font-size: 22px; }
+.vgx-bib-it small { margin-top: 4px; font-size: 13px; }
+.casca2 .vgx-sobre, .casca2 .eng-cab .vgx-sobre, .casca2 .cm-topo .vgx-sobre { font-size: 12px; }
+.casca2 .vgx-cab p { font-size: 13.5px; }
+.casca2 .vgx-cont, .casca2 .vgx-pill, .casca2 .vgx-st.perto, .casca2 .vgx-st { font-size: 12px; }
+.casca2 .vgx-abas button { font-size: 13px; }
+.casca2 .vgx-ltxt b { font-size: 14px; font-weight: 500; }
+.casca2 .vgx-ltxt span, .casca2 .vgx-cpe, .casca2 .vgx-leg, .casca2 .vgx-leg b { font-size: 12.5px; }
+.casca2 .vgx-linha .vgx-bt { font-size: 12.5px; }
+.casca2 .vgx-tl b { font-size: 13.5px; }
+.casca2 .vgx-tl span { font-size: 12px; }
+.casca2 .vgx-tab th { font-size: 12px; }
+.casca2 .vgx-quem > span span, .casca2 .vgx-tab .mono { font-size: 12.5px; }
+.casca2 .vgx-quem .avatar { font-size: 12px; }
+.casca2 .vgx-rodape { font-size: 12px; }
