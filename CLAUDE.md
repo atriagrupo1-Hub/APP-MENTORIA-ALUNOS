@@ -102,6 +102,10 @@ configuração evita a próxima interrupção.
   04/12/2026): o gatilho `antes_de_remover_perfil` (0150) guarda nome, nome dos comentários e
   foto em `equipe_removida`, e as funções de leitura usam isso. Aluno removido continua tendo
   os comentários apagados. `comentarios.autora_id` não tem mais FK.
+- Cores do modo escuro (decisão do dono, 05/12/2026): fundo do painel #101113; cards,
+  tabelas e janelas #222227 (mais claros que o fundo); cabeçalho de tabela/realce #2a2a30;
+  campos (input/select) #16161a; bordas #34343a. Bloco no fim de painel.css + variáveis
+  do iframe `np/modelo.html`. Modo claro: a ajustar depois.
 
 ## Publicação — regra permanente
 
