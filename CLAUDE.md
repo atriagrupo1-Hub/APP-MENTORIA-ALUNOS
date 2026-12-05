@@ -104,6 +104,10 @@ configuração evita a próxima interrupção.
 - Comentários da equipe (decisão do dono, 05/12/2026): no app aparece o NOME do perfil dos
   comentários com o selo AZUL de verificado (tipo Facebook), nunca "Equipe AION" nem a
   etiqueta "equipe". Sem sugestões de nome na aba Perfil comentários.
+- Curtir e avisar (decisão do dono, 05/12/2026; 0153/0154): a equipe curte comentário publicado
+  com coração (tipo Instagram) no painel. O aluno recebe push quando a equipe RESPONDE ou CURTE o
+  comentário dele (`avisos_pendentes` tipos `resposta`/`curtida`, Edge `enviar-avisos`; 1 aviso por
+  resposta e 1 por comentário curtido, mesmo se descurtir e curtir de novo).
 - Remover alguém da equipe NUNCA apaga os comentários/respostas dela (decisão do dono,
   04/12/2026): o gatilho `antes_de_remover_perfil` (0150) guarda nome, nome dos comentários e
   foto em `equipe_removida`, e as funções de leitura usam isso. Aluno removido continua tendo
