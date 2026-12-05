@@ -7355,3 +7355,7 @@ select.cxv-in option { color: #111; }
 .casca2 .vgx-quem > span span, .casca2 .vgx-tab .mono { font-size: 12.5px; }
 .casca2 .vgx-quem .avatar { font-size: 12px; }
 .casca2 .vgx-rodape { font-size: 12px; }
+/* Cards do Início: gráfico ao lado do número, texto de baixo livre (05/12/2026) */
+.casca2 .m2 .m2-meio { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.casca2 .m2 .ini-spark, .casca2 .m2 .m2-meio .ini-spark { position: static; flex: 0 0 64px; width: 64px; height: 24px; margin: 0; }
+.casca2 .m2-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 18px; }
