@@ -7367,3 +7367,13 @@ select.cxv-in option { color: #111; }
 .casca2 .vgx-faixa .vgx-et:hover { border-color: rgba(214, 179, 106, .4); }
 .casca2 .vgx-faixa .vgx-abrir { flex: 0 0 auto; margin-left: auto; white-space: nowrap; font-size: 14px; }
 @media (max-width: 640px) { .casca2 .vgx-faixa .vgx-ets { padding-left: 0; } .casca2 .vgx-faixa .vgx-et { white-space: normal; height: auto; min-height: 28px; padding: 5px 12px; line-height: 1.3; } }
+/* Curtir comentário no painel (05/12/2026): coração tipo Instagram */
+.cm-curtir { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px 0 4px; font: inherit; font-size: 13px; font-weight: 500; color: var(--texto-2); background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.cm-curtir svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; transition: transform .15s ease; }
+.cm-curtir:hover { color: var(--texto); }
+.cm-curtir:hover svg { transform: scale(1.08); }
+.cm-curtir.on { color: #ff3040; }
+.cm-curtir.on svg { fill: #ff3040; stroke: #ff3040; animation: cmCurtir .3s ease; }
+.cm-curtir:focus-visible { outline: 1px solid rgba(214, 179, 106, .4); outline-offset: 2px; }
+@keyframes cmCurtir { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .cm-curtir.on svg { animation: none; } }

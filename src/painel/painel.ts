@@ -752,6 +752,9 @@ export function montar(app: HTMLElement) {
   let segInfo: null | (seg.Situacao & { qr?: string; segredo?: string; novoFator?: string; etapa?: "intro" | "qr" | "pronto"; prefs?: boolean; exigir?: string[] }) = null;
   /** Alunos que recebem notificação no celular (têm inscrição de push); null = ainda não carregou. */
   let COM_NOTIF: Set<string> | null = null;
+  /** Curtidas dos comentários (0153): total e se eu curti. */
+  const CURT_COM = new Map<string, { n: number; eu: boolean }>();
+  const lerCurtCom = () => void supabase.rpc("curtidas_comentarios_painel").then((r) => { if (r.error) return; CURT_COM.clear(); for (const x of (r.data ?? []) as { comentario_id: string; total: number; eu: boolean }[]) CURT_COM.set(String(x.comentario_id), { n: x.total, eu: !!x.eu }); if (eu && ui.tab === "comentarios") render(); });
   const lerNotif = () => void supabase.rpc("alunos_com_notificacao").then((r) => { if (r.error) return; COM_NOTIF = new Set(((r.data ?? []) as string[]).map(String)); if (eu && (ui.tab === "inicio" || ui.tab === "central")) render(); });
   /** Etiquetas de cada aluno (0142). */
   let ETQ = new Map<string, string[]>();
@@ -6608,7 +6611,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     const respondendo = ui.respondendo === k.id;
     const kb = `<span class="est3 kb cm-kb"><button type="button" class="cm-pontos" data-a="estado-menu" data-v="kb-cm:${k.id}" aria-haspopup="menu" aria-expanded="${ui.estMenu === "kb-cm:" + k.id}" aria-label="Mais opções">${IC_COM.pontos}</button>${ui.estMenu === "kb-cm:" + k.id ? `<span class="est3-menu kb-menu" role="menu">
         <button type="button" role="menuitem" data-a="abrir-aula" data-id="${k.aula}">Abrir a aula</button>
-        ${k.autoraId && S.alunas.some((a) => a.id === k.autoraId) ? `<button type="button" role="menuitem" data-a="ficha" data-id="${k.autoraId}">Ver a ficha da aluna</button>` : ""}
+        ${k.autoraId && S.alunas.some((a) => a.id === k.autoraId) ? `<button type="button" role="menuitem" data-a="ficha" data-id="${k.autoraId}">Ver a ficha do aluno</button>` : ""}
       </span>` : ""}</span>`;
     return `
       <article class="cm-card ${cls}${ui.comAlvo === k.id ? " com-alvo" : ""}" id="com-${k.id}">
@@ -6623,6 +6626,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         ${k.resposta && !respondendo ? `<div class="cm-resp"><div class="cm-resp-cab"><b>Resposta da equipe</b>${k.respAutor ? `<span class="cm-resp-autor">${h(k.respAutor)}</span>` : ""}${k.respQuando ? `<span>${h(k.respQuando)}</span>` : ""}${k.respPendente ? `<span class="cm-est c-mod">Aparece quando o comentário for aprovado</span>` : ""}</div><p>${h(k.resposta)}</p></div>` : ""}
         ${k.estado === "removido" ? `<div class="cm-acoes"><button type="button" class="cm-bt" data-a="com-restaurar" data-id="${k.id}">${IC_COM.voltar}Restaurar…</button></div>` : `
         <div class="cm-acoes">
+          ${k.estado === "publicado" ? (() => { const c = CURT_COM.get(k.id) || { n: 0, eu: false }; return `<button type="button" class="cm-curtir${c.eu ? " on" : ""}" data-a="com-curtir" data-id="${k.id}" aria-pressed="${c.eu}" aria-label="${c.eu ? "Descurtir" : "Curtir"}" title="${c.eu ? "Descurtir" : "Curtir"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 10.6 19C5.4 14.4 2 11.3 2 7.6 2 4.6 4.4 2.3 7.3 2.3c1.7 0 3.3.8 4.7 2.1 1.4-1.3 3-2.1 4.7-2.1 2.9 0 5.3 2.3 5.3 5.3 0 3.7-3.4 6.8-8.6 11.4z"/></svg>${c.n ? `<span>${c.n}</span>` : ""}</button>`; })() : ""}
           ${k.estado !== "publicado" ? `<button type="button" class="cm-bt ouro" data-a="com-publicar" data-id="${k.id}">${IC_COM.ok}Aprovar</button>` : ""}
           <button type="button" class="cm-bt" data-a="com-responder" data-id="${k.id}">${IC_COM.balao}${k.resposta ? "Editar resposta" : "Responder"}</button>
           ${k.estado !== "oculto" ? `<button type="button" class="cm-bt" data-a="com-ocultar" data-id="${k.id}">${IC_COM.olhoX}Ocultar</button>` : ""}
@@ -6631,9 +6635,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         ${respondendo ? `
         <form data-f="com-resposta" data-id="${k.id}" class="cm-editor">
           <label class="cm-editor-cab" for="respostaCampo">Sua resposta</label>
-          <textarea id="respostaCampo" class="campo cm-resposta" name="resposta" rows="4" maxlength="600" placeholder="Digite sua resposta para a aluna..." required>${h(k.resposta)}</textarea>
+          <textarea id="respostaCampo" class="campo cm-resposta" name="resposta" rows="4" maxlength="600" placeholder="Digite sua resposta para o aluno..." required>${h(k.resposta)}</textarea>
           <div class="cm-editor-pe">
-            ${k.estado !== "publicado" ? `<label class="cm-aprovar"><input type="checkbox" name="aprovar" checked /><span>Aprovar o comentário e publicar a resposta<em>Desmarcado: a resposta fica guardada e só aparece para a aluna quando o comentário for aprovado.</em></span></label>` : `<span class="cm-aprovar-info">A resposta aparece para a aluna assim que for enviada.</span>`}
+            ${k.estado !== "publicado" ? `<label class="cm-aprovar"><input type="checkbox" name="aprovar" checked /><span>Aprovar o comentário e publicar a resposta<em>Desmarcado: a resposta fica guardada e só aparece para o aluno quando o comentário for aprovado.</em></span></label>` : `<span class="cm-aprovar-info">A resposta aparece para a aluna assim que for enviada.</span>`}
             <span class="cm-editor-bts"><button type="button" class="cm-bt" data-a="com-responder-cancelar">Cancelar</button><button class="cm-bt ouro">${IC_COM.enviar}Enviar resposta</button></span>
           </div>
         </form>` : ""}
@@ -6672,7 +6676,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     return `
     <section class="tela ativa cm">
       <div class="vgx-cab cm-topo">
-        <div><span class="vgx-sobre">Comunidade</span><h1>Comentários</h1><p>Acompanhe as conversas, responda às alunas e organize a moderação.</p></div>
+        <div><span class="vgx-sobre">Comunidade</span><h1>Comentários</h1><p>Acompanhe as conversas, responda aos alunos e organize a moderação.</p></div>
         <div class="vgx-dir">${pilha.length ? `<button class="cm-bt" data-a="desfazer-abrir" title="Voltar as últimas alterações">↶ Desfazer (${pilha.length})</button>` : ""}${ACAO_ABA.comentarios || ""}</div>
       </div>
       <div class="cm-abas" role="group" aria-label="Comentários">
@@ -9359,6 +9363,15 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         a2.click(); toast(p(l.length, "comentário exportado", "comentários exportados") + "."); return;
       }
       case "com-vista": ui.comVista = d.v === "lista" ? "lista" : "grade"; break;
+      case "com-curtir": {
+        const id = String(d.id); const c = CURT_COM.get(id) || { n: 0, eu: false };
+        const novo = { n: Math.max(0, c.n + (c.eu ? -1 : 1)), eu: !c.eu }; CURT_COM.set(id, novo); render();
+        void supabase.rpc("alternar_curtida_comentario", { p_comentario: id }).then((r) => {
+          if (r.error) { CURT_COM.set(id, c); toast("Não deu para curtir agora. Tente de novo."); render(); return; }
+          if (!!r.data !== novo.eu) { CURT_COM.set(id, { n: Math.max(0, novo.n + (r.data ? 1 : -1)), eu: !!r.data }); render(); }
+        });
+        return;
+      }
       case "com-publicar": case "com-ocultar": {
         const k = S.comentarios.find((x) => x.id === d.id)!;
         const novo = a === "com-publicar" ? "publicado" : "oculto";
@@ -11292,7 +11305,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       void supabase.rpc("perfis_comentario_equipe").then((r) => { if (r.error) return; setTimeout(avisoPerfilComent, 600); for (const x of (r.data ?? []) as { id: string; nome_comentario: string | null; foto_comentario: string | null }[]) PERFIL_COM.set(x.id, { nome: x.nome_comentario || "", foto: x.foto_comentario || "" }); });
       void supabase.from("profiles").select("cor_perfil").eq("id", eu.id).maybeSingle().then((r) => { if (eu && r.data?.cor_perfil) { eu.cor = r.data.cor_perfil; render(); } });
       ligarSinal();
-      seg.esquecerPrefs(); lerSegEq(); lerNotif(); lerEtq();
+      seg.esquecerPrefs(); lerSegEq(); lerNotif(); lerCurtCom(); lerEtq();
       void carregarFotos().then((ok) => { if (ok && eu) { S.fotos = fotosCache; render(); } });
       if (ui.primeiraVez) {
         ui.primeiraVez = false;
