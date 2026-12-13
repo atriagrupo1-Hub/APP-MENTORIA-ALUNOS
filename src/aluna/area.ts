@@ -967,10 +967,23 @@ export function montar(raiz: HTMLElement) {
   /* ---------- o player (vídeo de verdade, nos controles da maquete) ---------- */
   let VID = null; // o <video> da aula aberta; sobrevive aos redesenhos
   let VID_ID = null; // de qual aula ele é
+  // Aula com link do YouTube (decisão do dono, 14/11/2026): toca no player do próprio YouTube, por cima da capa.
+  let YT = null, YT_ID = null;
+  function tocarYoutube(aulaId, id) {
+    pararVideo();
+    YT = document.createElement("iframe"); YT_ID = aulaId;
+    YT.className = "aula-video aula-yt";
+    YT.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=1&playsinline=1&rel=0&modestbranding=1";
+    YT.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; YT.allowFullscreen = true;
+    YT.setAttribute("frameborder", "0");
+    YT.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:5";
+    encaixarVideo();
+  }
   let hlsAtual = null;
   let ultimaGravacao = 0;
   let renovou = false;
   function pararVideo() {
+    if (YT) { YT.remove(); YT = null; YT_ID = null; }
     if (VID) { try { gravarPosicao(true); VID.pause(); } catch { /* */ } }
     if (hlsAtual) { try { hlsAtual.destroy(); } catch { /* */ } hlsAtual = null; }
     VID = null; VID_ID = null; S.tocando = false;
@@ -1006,7 +1019,7 @@ export function montar(raiz: HTMLElement) {
       else S.videos[aulaId] = "pdf:" + md.arquivo;
       return S.videos[aulaId];
     }
-    try { const v = await api.videoDaAula(aulaId); S.videos[aulaId] = v && v.ref ? v.ref : ""; }
+    try { const v = await api.videoDaAula(aulaId); S.videos[aulaId] = v && v.ref ? (v.provider === "youtube" ? "yt:" + v.ref : v.ref) : ""; }
     catch { S.videos[aulaId] = null; }
     return S.videos[aulaId];
   }
@@ -1046,6 +1059,7 @@ export function montar(raiz: HTMLElement) {
     const ref = await pedirVideo(aulaId);
     if (!ref) { render(); if (ref === null) aviso("Não conseguimos carregar este vídeo agora. Tente de novo."); return; }
     if (String(ref).startsWith("pdf:")) { void lerPdfAula(aulaId); return; }
+    if (String(ref).startsWith("yt:")) { tocarYoutube(aulaId, String(ref).slice(3)); return; }
     criarVideo(aulaId, ref, true);
     S.tocando = true;
     render();
@@ -1053,7 +1067,7 @@ export function montar(raiz: HTMLElement) {
   }
   // Ao abrir a aula: o vídeo nasce parado, com o índice carregado.
   function prepararVideo(aulaId, ref) {
-    if (!ref || String(ref).startsWith("pdf:") || (VID && VID_ID === aulaId)) return;
+    if (!ref || String(ref).startsWith("pdf:") || String(ref).startsWith("yt:") || (VID && VID_ID === aulaId)) return;
     criarVideo(aulaId, ref, false);
     encaixarVideo();
   }
@@ -1105,6 +1119,7 @@ export function montar(raiz: HTMLElement) {
   let ultimaConclusao = Promise.resolve();
   const chaveAtual = () => (S.tela === "opcao" ? "o-" + (S.opcaoAberta && S.opcaoAberta.id) : S.tela === "presente" ? "p-" + S.presente : S.mod + "-" + S.aula);
   function encaixarVideo() {
+    if (YT) { const sl = app.querySelector(".player[data-aula]"); if (!sl || sl.dataset.aula !== YT_ID) { YT.remove(); YT = null; YT_ID = null; } else if (YT.parentNode !== sl) sl.appendChild(YT); return; }
     if (!VID) return;
     const slot = app.querySelector(".player[data-aula]");
     if (!slot || slot.dataset.aula !== VID_ID) { const vai = VID; pararVideo(); vai.remove(); return; }
