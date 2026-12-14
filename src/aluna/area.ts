@@ -1394,6 +1394,8 @@ export function montar(raiz: HTMLElement) {
 
   /* ---------- presentes ---------- */
   const DESC_CAT = { "Mestres espirituais": "Coleção de vídeos gravados e escondidos em VHS, que nunca foram ao ar na internet.", "Lançamentos": "As novidades da mentoria, assim que saem.", "Frequências": "Áudios para ouvir e meditar no seu tempo.", "Ebooks": "Leituras para aprofundar a sua jornada.", "Documentários": "Histórias e conteúdos para assistir com calma." };
+  // Nome da categoria pode mudar (ex.: "FREQUÊNCIAS, CANTOS E MENTALIZAÇÃO", 14/12/2026): a chave sai do começo do nome.
+  const chaveCat = (nome) => { const n = String(nome || ""); return /^frequ/i.test(n) ? "Frequências" : n; };
   const TIPO_CAT = { "Lançamentos": "Vídeo", "Frequências": "Áudio", "Ebooks": "Leitura", "Documentários": "Documentário", "Mestres espirituais": "Vídeo" };
   /**
    * Curso de verdade (Categoria → Curso → Módulos → Aulas). Os produtos antigos que fazem o papel de
@@ -1480,7 +1482,7 @@ export function montar(raiz: HTMLElement) {
     <div class="pagina">
       <div class="barra-aula"><button class="voltar voltar-btn" data-a="ir" data-v="presentes" aria-label="Voltar para Presentes">${ICONES.seta_esq}Voltar</button></div>
       <h1 class="todos-mod serif">${h(c.nome)}</h1>
-      <p class="apoio" style="margin-top:-6px">${h(DESC_CAT[c.nome] || "")}</p>
+      <p class="apoio" style="margin-top:-6px">${h(DESC_CAT[chaveCat(c.nome)] || "")}</p>
       ${c.cursos.length ? `<div class="grade-mod">${c.cursos.map((x, i) => (S.soCursos && !x.ehCurso ? "" : cartaoCurso(ci, i, x, c.nome))).join("")}</div>` : `<div class="vazio">Em breve, conteúdos nesta categoria.</div>`}
     </div>`;
   }
@@ -1488,8 +1490,8 @@ export function montar(raiz: HTMLElement) {
     const COR = CORES_CAT[ci % CORES_CAT.length];
     const key = ci + "-" + i;
     const ebook = ehEbook(curso);
-    const freq = cat === "Frequências";
-    const tipo = (TIPO_CAT[cat] || "conteúdo").toLowerCase();
+    const freq = chaveCat(cat) === "Frequências";
+    const tipo = (TIPO_CAT[chaveCat(cat)] || "conteúdo").toLowerCase();
     const plural = ebook ? "Leitura" : freq ? p(curso.itens.length, "frequência", "frequências") : curso.itens.length ? p(curso.itens.length, tipo, tipo + "s") : "Será adicionado em breve";
     const meta = `<p class="mc-meta"><span>${ebook ? ICONES.livro : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>`}${h(plural)}</span></p>`;
     if (!cursoLiberado(curso) && !(curso.ehCurso && PREVIA_PAINEL) && !VER_TUDO) {
@@ -1633,7 +1635,7 @@ export function montar(raiz: HTMLElement) {
     const c = CATS()[ci], curso = c && c.cursos[i];
     if (!curso) { S.tela = "presentes"; return telaPresentes(); }
     if (c.id) S.aba = c.id;
-    const cat = c.nome, COR = CORES_CAT[ci % CORES_CAT.length], freq = cat === "Frequências";
+    const cat = c.nome, COR = CORES_CAT[ci % CORES_CAT.length], freq = chaveCat(cat) === "Frequências";
     const soLeitura = curso.itens.length > 0 && curso.itens.every((t) => t.tipoMidia === "pdf");
     const nomeTipo = freq ? ["frequência", "frequências"] : soLeitura ? ["e-book", "e-books"] : ["vídeo", "vídeos"];
     if (!cursoLiberado(curso)) { S.tela = "categoria"; S.cat = ci; return telaCategoria(); }
@@ -1649,7 +1651,7 @@ export function montar(raiz: HTMLElement) {
           <p class="mv-rot">${h(cat)}<span aria-hidden="true"></span></p>
           <h1 class="serif mv-tit" id="h-cpt">${h(curso.nome)}</h1>
           <span class="mv-linha" aria-hidden="true"></span>
-          <p class="mv-desc">${h(curso.descricao || DESC_CAT[cat] || "")}</p>
+          <p class="mv-desc">${h(curso.descricao || DESC_CAT[chaveCat(cat)] || "")}</p>
         </div>
       </section>
       <div class="mv-ind">
