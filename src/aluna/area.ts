@@ -894,7 +894,7 @@ export function montar(raiz: HTMLElement) {
   /** Tela de um botão do Menu central com vários itens marcados. */
   function telaMcGrupo() {
     const MC = (D && D.inicio && D.inicio.menuCentral) || {};
-    const it = (MC.itens || []).find((x) => x.id === S.mcGrupo) || (MENU().botoes || []).find((x) => x.id === S.mcGrupo);
+    const it = (MC.itens || []).find((x) => x.id === S.mcGrupo) || (MENU().botoes || []).find((x) => x.id === S.mcGrupo) || (((D && D.inicio && D.inicio.perfil) || {}).botoes || []).find((x) => x.id === S.mcGrupo);
     const itens = it ? (it.alvos || []).map((x) => alvoMC(x)).filter(Boolean) : [];
     return `
     <div class="pagina">
@@ -2041,18 +2041,31 @@ export function montar(raiz: HTMLElement) {
     if (!ME.carregado && !ME.carregando) void carregarMeuEspaco();
     const foto = P.imagem === "foto" ? `<div class="pf-foto-al"><button class="pf-foto-circ" data-a="escolher-foto" aria-label="Trocar sua foto">${S.foto ? `<img src="${h(S.foto)}" alt="" />` : `<span>${h((S.nome || "?").trim()[0] || "?")}</span>`}<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></button></div>`
       : P.imagem === "icone" ? `<div class="pf-foto-al"><span class="pf-foto-circ pf-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></svg></span></div>` : "";
+    // Opção A (aprovada 22/12): lista agrupada no padrão dos Ajustes do iPhone — Meus estudos, Conta e o Sair separado no fim.
+    const linha = (b) => {
+      const ic = IC_PERFIL[b.id] || (b.alvos && b.alvos.length ? IC_PERFIL.meus_cursos : IC_PERFIL.link);
+      const cor = (b.cor ? "background:" + h(b.cor) + ";" : "") + (b.corTexto ? "color:" + h(b.corTexto) + ";" : ""), st = cor ? ` style="${cor}"` : "";
+      const seta = `<b class="pfa-seta" aria-hidden="true">›</b>`;
+      const txt = (t, sub) => `<span class="pfa-txt">${h(t)}${sub ? `<em>${sub}</em>` : ""}</span>`;
+      if (b.id === "notificacoes") return S.notifOn ? "" : `<div class="pfa-ln"${st}>${ic}${txt(b.rotulo, "Desativados")}<button class="pfa-ativar" data-a="notif-ativar">Ativar</button></div>`;
+      if (b.id === "meus_cursos") { const L = meusCursos(), nv = L.filter((x) => x.novo).length; return `<button class="pfa-ln" data-a="meu-espaco"${st}>${ic}${txt(b.rotulo, p(L.length, "conteúdo", "conteúdos"))}${nv ? `<i class="pfa-novo">${nv} ${nv > 1 ? "NOVOS" : "NOVO"}</i>` : ""}${seta}</button>`; }
+      if (b.alvos && b.alvos.length) { const um = b.alvos.length === 1 ? alvoMC(b.alvos[0]) : null, at = b.alvos.length === 1 ? (um ? um.attr : "") : `data-a="mc-grupo" data-v="${h(b.id)}"`; return at ? `<button class="pfa-ln" ${at}${st}>${ic}${txt(b.rotulo)}${seta}</button>` : ""; }
+      if (b.url) return `<a class="pfa-ln" href="${h(b.url)}" target="_blank" rel="noopener"${st}>${ic}${txt(b.rotulo)}${seta}</a>`;
+      return ACAO_PERFIL[b.id] ? `<button class="pfa-ln" data-a="${ACAO_PERFIL[b.id]}"${st}>${ic}${txt(b.rotulo)}${seta}</button>` : "";
+    };
+    const estudos = bts.filter((b) => b.id === "meus_cursos" || b.id === "onde_parei" || (b.alvos && b.alvos.length)).map(linha).join("");
+    const conta = bts.filter((b) => b.id !== "sair" && !(b.id === "meus_cursos" || b.id === "onde_parei" || (b.alvos && b.alvos.length))).map(linha).join("");
+    const sair = bts.find((b) => b.id === "sair");
+    const nCont = (() => { try { return meusCursos().length; } catch { return 0; } })();
+    const av = P.imagem === "foto" ? `<button class="pfa-av" data-a="escolher-foto" aria-label="Trocar sua foto">${S.foto ? `<img src="${h(S.foto)}" alt="" />` : `<span>${h((S.nome || "?").trim()[0] || "?")}</span>`}</button>`
+      : P.imagem === "icone" ? `<span class="pfa-av pfa-av-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></svg></span>` : "";
+    void foto;
     return `
-      <div class="pf-al pf-al-${h(P.layout || "padrao")}">
-        ${(P.titulo ?? "Seu perfil") || saud.trim() ? `<div class="ola">${(P.titulo ?? "Seu perfil") ? `<p>${h(P.titulo ?? "Seu perfil")}</p>` : ""}${saud.trim() ? `<h1 class="serif">${h(saud)}</h1>` : ""}</div>` : ""}
-        ${foto}
-        <div class="pf-al-bts">${bts.map((b) => {
-          const ic = IC_PERFIL[b.id] || IC_PERFIL.link;
-          const dentro = `${ic}<span>${h(b.rotulo)}</span><b aria-hidden="true">›</b>`;
-          const cor = (b.cor ? "background:" + h(b.cor) + ";" : "") + (b.corTexto ? "color:" + h(b.corTexto) + ";" : ""), st = cor ? ` style="${cor}"` : "";
-          if (b.id === "notificacoes") return S.notifOn ? "" : `<div class="np-card"${st}><span class="np-csino">${SINO}</span><span class="np-ctxt"><b>${h(b.rotulo)}</b><em>Desativados. Ative para saber quando liberar.</em></span><button class="np-cbt" data-a="notif-ativar">Ativar</button></div>`;
-          if (b.id === "meus_cursos") { const L = meusCursos(), nv = L.filter((x) => x.novo).length; return `<button class="pf-al-bt pf-meus" data-a="meu-espaco"${st}>${ic}<span>${h(b.rotulo)}<em>${p(L.length, "conteúdo", "conteúdos")}${nv ? " · " + p(nv, "novo", "novos") : ""}</em></span><b aria-hidden="true">›</b>${nv ? `<i class="pf-novo">${nv} ${nv > 1 ? "NOVOS" : "NOVO"}</i>` : ""}</button>`; }
-          return b.url ? `<a class="pf-al-bt" href="${h(b.url)}" target="_blank" rel="noopener"${st}>${dentro}</a>` : ACAO_PERFIL[b.id] ? `<button class="pf-al-bt${b.id === "sair" ? " sair" : ""}" data-a="${ACAO_PERFIL[b.id]}"${st}>${dentro}</button>` : "";
-        }).join("")}</div>
+      <div class="pf-al pfa pf-al-${h(P.layout || "padrao")}">
+        <div class="pfa-cab">${av}<div class="pfa-nome">${(P.titulo ?? "Seu perfil") ? `<small>${h(P.titulo ?? "Seu perfil")}</small>` : ""}${saud.trim() ? `<h1 class="serif">${h(saud)}</h1>` : ""}${nCont ? `<em>${p(nCont, "conteúdo", "conteúdos")}</em>` : ""}</div></div>
+        ${estudos ? `<p class="pfa-grp">Meus estudos</p><div class="pfa-lst">${estudos}</div>` : ""}
+        ${conta ? `<p class="pfa-grp">Conta</p><div class="pfa-lst">${conta}</div>` : ""}
+        ${sair ? `<button class="pfa-sair" data-a="sair">${h(sair.rotulo)}</button>` : ""}
         ${P.texto ? `<p class="pf-al-txt">${h(P.texto)}</p>` : ""}
       </div>`;
   }

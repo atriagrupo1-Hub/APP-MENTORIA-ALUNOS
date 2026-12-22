@@ -1725,3 +1725,30 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 .nav-base .nb-t { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; letter-spacing: 0; font-size: calc(min(1em, calc((100vw - 28px) / var(--nb-n, 4) / 6.6)) * var(--nb-k, 1)); }
 .nav-base button svg, .nav-base .nb-link svg { flex: 0 0 auto; }
 html:has(.ig) .nav-base { max-width: calc(100vw - 24px); }
+
+/* Perfil — Opção A (22/12): lista agrupada (padrão Ajustes do iPhone). Ícones dourados, linhas discretas, Sair separado. */
+.pfa { padding-bottom: 8px; }
+.pfa-cab { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; min-width: 0; }
+.pfa-av { flex: 0 0 auto; display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border-radius: 50%; overflow: hidden; border: 2px solid var(--ouro, #d6b36a); background: #1b1714; color: var(--ouro-claro, #e4c179); font: 500 22px/1 inherit; cursor: pointer; }
+.pfa-av img { width: 100%; height: 100%; object-fit: cover; }
+.pfa-av-ic svg { width: 30px; height: 30px; }
+.pfa-nome { min-width: 0; }
+.pfa-nome small { display: block; font-size: 13px; color: var(--texto-3, #a9a39a); }
+.pfa-nome h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.15; font-weight: 600; overflow-wrap: anywhere; }
+.pfa-nome em { display: block; margin-top: 3px; font-style: normal; font-size: 12.5px; color: var(--texto-3, #a9a39a); }
+.pfa-grp { margin: 18px 4px 7px; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #b8903f; }
+.pfa-lst { overflow: hidden; border: 1px solid #2a2a2e; border-radius: 14px; background: #141416; }
+.pfa-ln { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 10px 14px; border: 0; border-top: 1px solid #2a2a2e; background: none; color: var(--texto, #f3efe6); font: inherit; font-size: 15px; font-weight: 400; text-align: left; text-decoration: none; cursor: pointer; position: relative; }
+.pfa-lst > .pfa-ln:first-child { border-top: 0; }
+.pfa-ln > svg { flex: 0 0 auto; width: 20px; height: 20px; color: var(--ouro-claro, #e4c179); stroke: currentColor; }
+.pfa-txt { flex: 1; min-width: 0; }
+.pfa-txt em { display: block; margin-top: 1px; font-style: normal; font-size: 12px; color: var(--texto-3, #a9a39a); }
+.pfa-seta { flex: 0 0 auto; font-size: 20px; font-weight: 400; color: #5c5850; }
+.pfa-novo { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; font-style: normal; font-size: 10px; font-weight: 600; color: #1a140a; background: var(--ouro-claro, #e4c179); }
+.pfa-ativar { flex: 0 0 auto; padding: 7px 14px; border: 1px solid rgba(214,179,106,.4); border-radius: 999px; background: none; color: var(--ouro-claro, #e4c179); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.pfa-sair { display: block; width: 100%; margin-top: 20px; padding: 14px; border: 1px solid #3a2522; border-radius: 14px; background: #120c0b; color: #e07a6e; font: inherit; font-size: 15px; font-weight: 400; cursor: pointer; }
+html[data-tema="claro"] .pfa-lst { background: #fff; border-color: rgba(169,124,47,.25); }
+html[data-tema="claro"] .pfa-ln { color: #2a2218; border-top-color: rgba(169,124,47,.18); }
+html[data-tema="claro"] .pfa-ln > svg { color: #a97c2f; }
+html[data-tema="claro"] .pfa-sair { background: #fff5f3; border-color: #f0c9c2; color: #b5473a; }
+html[data-tema="claro"] .pfa-av { background: #f5ecd9; }
