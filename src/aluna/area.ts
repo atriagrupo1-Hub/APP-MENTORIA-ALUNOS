@@ -1673,6 +1673,13 @@ export function montar(raiz: HTMLElement) {
     const feitos = curso.itens.filter((t) => feitaId(t.id)).length;
     const pct = curso.itens.length ? Math.round((feitos / curso.itens.length) * 100) : 0;
     const totalC = c.cursos.length;
+    // Como chamar este item (pedido do dono, 22/12/2026): e-book, áudio ou curso; se o cadastro tem um nome curto
+    // em "Texto em cima do nome" (Combo, Acervo, Coleção…), usa ele. E-book não tem progresso.
+    const ebookC = soLeitura || ehEbook(curso), audioC = !ebookC && (freq || (curso.itens.length > 0 && curso.itens.every((t) => t.tipoMidia === "audio")));
+    const rotC = (curso.cardRotulo || "").trim(), mestres = cat === "Mestres espirituais";
+    const un = mestres ? "volume" : rotC && rotC.length <= 16 && !/[:–—]/.test(rotC) && rotC.split(/\s+/).length <= 2 ? (/^e-?books?$/i.test(rotC) ? "e-book" : rotC.toLowerCase()) : ebookC ? "e-book" : audioC ? "áudio" : "curso";
+    const fem = /(ção|ções|são|gem|dade|a|as)$/i.test(un), Un = un.charAt(0).toUpperCase() + un.slice(1);
+    const neste = (fem ? "nesta " : "neste ") + un, deste = (fem ? "desta " : "deste ") + un;
     return `
     ${cabMp(CATS()[ci]?.sub ? `data-a="categoria" data-v="${ci}"` : `data-a="ir" data-v="presentes"`, cat)}
     <div class="mp mv" style="--mc:${COR}">
@@ -1686,21 +1693,21 @@ export function montar(raiz: HTMLElement) {
         </div>
       </section>
       <div class="mv-ind">
-        <div>${soLeitura ? ICONES.livro : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/></svg>`}<span><b>${p(curso.itens.length, nomeTipo[0], nomeTipo[1])}</b><em>${cat === "Mestres espirituais" ? "neste volume" : "neste curso"}</em></span></div>
-        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span><b>Acesso liberado</b><em>${soLeitura ? "leia quando quiser" : "assista quando quiser"}</em></span></div>
+        <div>${soLeitura ? ICONES.livro : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/></svg>`}<span><b>${p(curso.itens.length, nomeTipo[0], nomeTipo[1])}</b>${ebookC ? "" : `<em>${h(neste)}</em>`}</span></div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span><b>Acesso liberado</b><em>${ebookC ? "leia quando quiser" : audioC ? "ouça quando quiser" : "assista quando quiser"}</em></span></div>
       </div>
-      <section class="mv-prog" aria-label="Progresso">
-        <div class="mv-prog-topo"><span>${cat === "Mestres espirituais" ? "Progresso do volume" : "Progresso do curso"}</span><b>${pct}%</b></div>
+      ${ebookC ? "" : `<section class="mv-prog" aria-label="Progresso">
+        <div class="mv-prog-topo"><span>Progresso ${fem ? "da" : "do"} ${h(un)}</span><b>${pct}%</b></div>
         <div class="barra"><i style="width:${pct}%"></i></div>
         <p>${feitos} de ${p(curso.itens.length, nomeTipo[0] + (freq ? " concluída" : " concluído"), nomeTipo[1] + (freq ? " concluídas" : " concluídos"))}</p>
-      </section>
+      </section>`}
       <section class="mv-aulas" aria-labelledby="h-cp">
-        <div class="mv-aulas-topo"><h2 id="h-cp">${freq ? "Frequências deste curso" : cat === "Mestres espirituais" ? "Vídeos deste volume" : "Conteúdos deste curso"}</h2><span>${p(curso.itens.length, nomeTipo[0], nomeTipo[1])}</span></div>
+        <div class="mv-aulas-topo"><h2 id="h-cp">${ebookC ? (curso.itens.length > 1 ? "E-books" : "E-book") : freq ? "Frequências " + h(deste) : mestres ? "Vídeos deste volume" : "Conteúdos " + h(deste)}</h2><span>${p(curso.itens.length, nomeTipo[0], nomeTipo[1])}</span></div>
         <div class="mv-lista">${curso.itens.map((t, j) => itemPresente(ci, i, j, curso, t, freq)).join("") || `<div class="vazio">Aula será adicionada em breve.</div>`}</div>
       </section>
       <div class="mv-entre">
-        <button data-a="curso-pres" data-v="${ci}-${i - 1}" ${i === 0 ? "disabled" : ""}>${ICONES.chev_esq}${cat === "Mestres espirituais" ? "Volume anterior" : "Curso anterior"}</button>
-        <button data-a="curso-pres" data-v="${ci}-${i + 1}" ${i + 1 >= totalC ? "disabled" : ""}>${cat === "Mestres espirituais" ? "Próximo volume" : "Próximo curso"}${ICONES.chev_dir}</button>
+        <button data-a="curso-pres" data-v="${ci}-${i - 1}" ${i === 0 ? "disabled" : ""}>${ICONES.chev_esq}${h(Un)} anterior</button>
+        <button data-a="curso-pres" data-v="${ci}-${i + 1}" ${i + 1 >= totalC ? "disabled" : ""}>${fem ? "Próxima" : "Próximo"} ${h(un)}${ICONES.chev_dir}</button>
       </div>
     </div>`;
   }
