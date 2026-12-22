@@ -4115,7 +4115,7 @@ export function montar(app: HTMLElement) {
       + grupo("Cursos", S.cursos.map((c) => op("curso:" + c.id, c.nome)).join(""))
       + grupo("Aulas", S.cursos.flatMap((c) => c.modulos.flatMap((m) => m.aulas.map((a) => op("aula:" + a.id, a.nome, c.nome + " · " + m.nome)))).join(""));
     return `<div class="mcn-fundo"><div class="mcn-jan" role="dialog" aria-modal="true" aria-labelledby="mcnT" data-mcn-jan="1">
-      <h3 id="mcnT">Novo botão</h3>
+      <h3 id="mcnT">Adicionar botão</h3>
       <label class="exm-g"><span class="exm-rot">Nome</span><input class="campo exm-in" data-mcn-nome value="${h(N.nome)}" maxlength="30" placeholder="Nome que aparece no app" /></label>
       <span class="exm-rot">Vincular a</span>
       <input class="campo exm-in" data-mcn-busca value="${h(N.busca || "")}" placeholder="Buscar categoria, curso ou aula" />
@@ -4147,23 +4147,24 @@ export function montar(app: HTMLElement) {
     const nomeDe = (x: ItemMC) => alvoMC(x.id);
     const sec = PASSOS_MC.some(([k]) => k === ui.mcSec) ? ui.mcSec : "botoes", iSec = PASSOS_MC.findIndex(([k]) => k === sec), pct = Math.round(((iSec + 1) / PASSOS_MC.length) * 100), ult = iSec === PASSOS_MC.length - 1;
     const IC_VIS2: Record<string, string> = { card: '<rect x="4" y="5" width="16" height="14" rx="2"/>', icone: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>' };
-    const corpoBotoes = `<div class="exm-cab"><h2 class="exm-tit">Botões</h2><p class="exm-desc">Quais botões aparecem, os nomes, os ícones, a ordem e a quantidade.</p></div>
+    const corpoBotoes = `<div class="exm-cab"><h2 class="exm-tit">Botões</h2><p class="exm-desc">Quais botões aparecem, o nome, o ícone e a ordem.</p></div>
           <div class="cfg-bloco">
-            <div class="mcx-linha"><span><b>Mostrar o menu central</b><em>Desligado, a fileira some do Início.</em></span><button type="button" class="mcx-tgl${M.exibir !== false ? " on" : ""}" role="switch" aria-checked="${M.exibir !== false}" data-a="mc-exibir" aria-label="Mostrar o menu central"><i></i></button></div>
-          </div>
-          <div class="cfg-bloco">
-            <div class="cfg-blcab"><div><h3>Botões ${dicaCampo("Cada botão abre uma categoria dos Presentes, todos os conteúdos (Tudo) ou um link. Arraste para mudar a ordem. As categorias novas entram sozinhas no fim da lista.", "cfg.mc-botoes")}</h3></div></div>
+            <div class="cfg-blcab"><div><h3>Botões do menu ${dicaCampo("Cada botão abre uma categoria, um curso, uma aula, todos os conteúdos (Tudo) ou um link. Arraste para mudar a ordem.", "cfg.mc-botoes")}</h3><p class="cfg-sub">Arraste para mudar a ordem dos botões.</p></div><button type="button" class="al-botao-ouro pequeno" data-a="mcn-abrir">${IC_EQ.mais}Adicionar botão</button></div>
             <div class="cfg-ordem">${M.itens.map((b, i) => { const lk = b.id.startsWith("link:"); return `
               <div class="cfg-orl mcx-l" draggable="true" data-arrasta="mc:${i}">
                 <span class="cfg-alca" title="Arraste para mudar a ordem">${IC_ABAC.alca}</span>
                 <span class="cfg-n">${i + 1}</span>
-                <span class="est3"><button type="button" class="cfg-icbt mcx-ic" data-a="estado-menu" data-v="mcic:${i}" title="Ícone" aria-label="Ícone do botão ${i + 1}">${IC_MC[b.icone] || (b.id === "tudo" ? IC_MC.tudo : IC_MC.estrela)}</button>${ui.estMenu === "mcic:" + i ? `<span class="est3-menu cfg-icmenu" role="menu">${b.id.startsWith("cat:") ? `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:">Ícone da categoria</button>` : ""}${Object.keys(IC_MC).map((k) => `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:${k}" title="${NOME_IC_MC[k] || k}">${IC_MC[k]}</button>`).join("")}</span>` : ""}</span>
                 <span class="mcx-txt"><input class="campo" value="${h(b.rotulo)}" maxlength="30" data-mc-rot="${i}" aria-label="Nome do botão ${i + 1}" />${lk ? `<input class="campo mcx-url" value="${h(b.id.slice(5))}" placeholder="https://…" data-mc-url="${i}" aria-label="Link do botão ${i + 1}" />` : `<small>${h(nomeDe(b))}</small>`}</span>
+                <span class="est3"><button type="button" class="cfg-icbt mcx-ic" data-a="estado-menu" data-v="mcic:${i}" title="Ícone" aria-label="Ícone do botão ${i + 1}">${IC_MC[b.icone] || (b.id === "tudo" ? IC_MC.tudo : IC_MC.estrela)}</button>${ui.estMenu === "mcic:" + i ? `<span class="est3-menu cfg-icmenu" role="menu">${b.id.startsWith("cat:") ? `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:">Ícone da categoria</button>` : ""}${Object.keys(IC_MC).map((k) => `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:${k}" title="${NOME_IC_MC[k] || k}">${IC_MC[k]}</button>`).join("")}</span>` : ""}</span>
                 <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mc-vis" data-v="${i}" aria-pressed="${b.visivel !== false}"><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
                 <button type="button" class="cfg-lixo" data-a="mc-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}" title="Excluir do menu">${IC_MOD.lixo}</button>
               </div>`; }).join("")}</div>
-            <button type="button" class="al-botao-ouro mcx-add" data-a="mcn-abrir">+ Novo botão</button>
             ${ui.mcNovo ? janelaNovoMC() : ""}
+          </div>
+`;
+    const corpoAparencia = `<div class="exm-cab"><h2 class="exm-tit">Aparência ${ajE("É assim que os botões do menu central aparecem no Início do app.")}</h2><p class="exm-desc">Cores, fontes, bordas e sombras dos botões.</p></div>
+          <div class="cfg-bloco">
+            <div class="mcx-linha"><span><b>Mostrar o menu central</b><em>Desligado, a fileira some do Início.</em></span><button type="button" class="mcx-tgl${M.exibir !== false ? " on" : ""}" role="switch" aria-checked="${M.exibir !== false}" data-a="mc-exibir" aria-label="Mostrar o menu central"><i></i></button></div>
           </div>
           <div class="cfg-bloco">
             <h3>Quantidade de cards ${dicaCampo("Quantos botões aparecem na fileira (os primeiros visíveis da lista). O resto fica escondido.", "cfg.mc-qtd")}</h3>
@@ -4171,8 +4172,6 @@ export function montar(app: HTMLElement) {
             <h3 style="margin-top:18px">Tamanho dos cards</h3>
             <div class="cfg-tams">${[["pequeno", "Pequeno"], ["medio", "Médio"], ["grande", "Grande"]].map(([k, t]) => `<label class="cfg-tam"><input type="radio" name="mcTam" value="${k}" ${M.tamanho === k ? "checked" : ""} /><span>${t}</span></label>`).join("")}</div>
           </div>
-`;
-    const corpoAparencia = `<div class="exm-cab"><h2 class="exm-tit">Aparência ${ajE("É assim que os botões do menu central aparecem no Início do app.")}</h2><p class="exm-desc">Cores, fontes, bordas e sombras dos botões.</p></div>
             <span class="exm-sec">Informações</span>
             ${Object.entries(MC_EST_BASE).map(([k, b]) => `<div class="exm-item"><span class="exm-itx"><small>${h(b.nome)}</small><b>${h(M.itens.filter((x) => x.visivel !== false).slice(0, 3).map((x) => x.rotulo).join(" · "))}</b></span><button type="button" class="exm-aa" data-a="ent-est" data-v="${k}" ${ui.exmPn === "txt:" + k ? 'data-exm-on="1" aria-expanded="true"' : 'aria-expanded="false"'}><b>Aa</b> Estilo</button></div>`).join("")}
             <span class="exm-sec">Visual</span>
