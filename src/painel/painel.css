@@ -7378,17 +7378,35 @@ select.cxv-in option { color: #111; }
 @keyframes cmCurtir { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .cm-curtir.on svg { animation: none; } }
 
-/* Celular ao lado (botão do topo): o app do aluno ao vivo numa gaveta à direita. */
-.cl2-gaveta { position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; gap: 12px; padding: 14px 18px 18px; background: #16161a; border-left: 1px solid #34343a; }
+/* Celular ao lado (botão do topo): o app do aluno ao vivo, clicável, num iPhone em tamanho real. */
+.cl2-gaveta { position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; background: #16161a; border-left: 1px solid #34343a; }
 .cl2-gaveta[hidden] { display: none; }
-.cl2-cab { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #d9d2c4; }
-.cl2-cab span { flex: 1; }
+.cl2-cab { display: flex; align-items: center; gap: 6px; }
+.cl2-esp { flex: 1; }
+.cl2-ver { display: inline-flex; padding: 3px; background: #222227; border: 1px solid #34343a; border-radius: 8px; }
+.cl2-ver button { height: 28px; padding: 0 12px; font: 500 12px/1 inherit; color: #a5adb8; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.cl2-ver button[aria-pressed="true"] { color: #101113; background: #d6b36a; }
 .cl2-bt { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: #d9d2c4; background: none; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
 .cl2-bt:hover { background: #2a2a30; }
 .cl2-bt svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.cl2-fone { flex: 1; min-height: 0; display: flex; justify-content: center; }
-.cl2-tela { position: relative; height: 100%; max-height: 844px; aspect-ratio: 390 / 844; overflow: hidden; background: #000; border: 8px solid #2a2a30; border-radius: 36px; }
-.cl2-tela iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #000; }
+.cl2-area { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.cl2-caixa { position: relative; flex: none; }
+.cl2-ap { position: absolute; top: 0; left: 0; width: 430px; height: 884px; transform-origin: 0 0; }
+/* Corpo do aparelho: 20px de moldura em volta da tela de 390×844. */
+.cl2-ap::before { content: ""; position: absolute; inset: 0; border-radius: 68px; background: linear-gradient(145deg, #4a4a50, #1c1c20 40%, #3a3a40); box-shadow: 0 30px 60px rgba(0,0,0,.55), inset 0 0 0 2px #5a5a62; }
+.cl2-btn { position: absolute; width: 4px; background: #3a3a40; border-radius: 2px; }
+.cl2-b1 { left: -3px; top: 150px; height: 32px; } .cl2-b2 { left: -3px; top: 215px; height: 62px; } .cl2-b3 { left: -3px; top: 290px; height: 62px; } .cl2-b4 { right: -3px; top: 240px; height: 96px; }
+.cl2-vidro { position: absolute; top: 20px; left: 20px; width: 390px; height: 844px; display: flex; flex-direction: column; overflow: hidden; background: #000; border-radius: 50px; }
+.cl2-status { position: relative; flex: none; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 42px; color: #fff; background: #000; font: 600 16px/1 -apple-system, "SF Pro Text", Inter, sans-serif; }
+.cl2-ilha { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; box-shadow: 0 0 0 1px #111; }
+.cl2-ics { display: inline-flex; align-items: center; gap: 6px; }
+.cl2-ics svg { height: 12px; width: auto; fill: #fff; }
+.cl2-bat { position: relative; width: 25px; height: 12px; padding: 1.5px; border: 1px solid rgba(255,255,255,.45); border-radius: 4px; }
+.cl2-bat::after { content: ""; position: absolute; right: -4px; top: 3.5px; width: 2px; height: 4px; background: rgba(255,255,255,.45); border-radius: 0 1px 1px 0; }
+.cl2-bat i { display: block; width: 80%; height: 100%; background: #fff; border-radius: 2px; }
+.cl2-vidro iframe { flex: 1; width: 390px; border: 0; background: #000; }
+.cl2-home { flex: none; height: 26px; display: grid; place-items: center; background: #000; }
+.cl2-home i { width: 134px; height: 5px; background: #fff; border-radius: 3px; }
 .tp-cel[aria-pressed="true"] { color: #d6b36a; background: rgba(214, 179, 106, .1); }
-body.cl2-aberto { padding-right: 400px; }
+body.cl2-aberto { padding-right: 470px; }
 @media (max-width: 900px) { body.cl2-aberto { padding-right: 0; } .cl2-gaveta { width: 100%; } }

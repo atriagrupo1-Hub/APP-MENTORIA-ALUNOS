@@ -1033,29 +1033,43 @@ export function montar(app: HTMLElement) {
    * Fica fora do desenho do painel, para não recarregar a cada render; recarrega
    * sozinho depois de cada alteração salva, e no botão ↻.
    */
-  let celLadoAberto = false, celLado: HTMLDivElement | null = null;
+  let celLadoAberto = false, celLado: HTMLDivElement | null = null, celVersao = "geral", celRelogio: ReturnType<typeof setInterval> | undefined;
+  const srcCelLado = () => "/?previa=1&interativo=1" + (celVersao === "geral" ? "&versao=geral" : "");
+  /** O celular fica no tamanho real (390×844) e só encolhe se a tela do computador não couber. */
   function ajustarCelLado() {
     if (!celLado) return;
-    const tela = celLado.querySelector<HTMLDivElement>(".cl2-tela"), fr = celLado.querySelector<HTMLIFrameElement>("iframe");
-    if (!tela || !fr) return;
-    const k = tela.clientWidth / 390;
-    Object.assign(fr.style, { width: "390px", height: tela.clientHeight / k + "px", transform: `scale(${k})` });
+    const area = celLado.querySelector<HTMLDivElement>(".cl2-area"), ap = celLado.querySelector<HTMLDivElement>(".cl2-ap");
+    if (!area || !ap) return;
+    const k = Math.min(1, area.clientHeight / 884, area.clientWidth / 430);
+    ap.style.transform = `scale(${k})`;
+    Object.assign((ap.parentElement as HTMLElement).style, { width: 430 * k + "px", height: 884 * k + "px" });
   }
+  function horaCel() { const el = celLado?.querySelector(".cl2-hora"); if (el) el.textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
   function alternarCelLado() {
     celLadoAberto = !celLadoAberto;
     document.body.classList.toggle("cl2-aberto", celLadoAberto);
-    if (!celLadoAberto) { if (celLado) celLado.hidden = true; return; }
+    if (!celLadoAberto) { if (celLado) celLado.hidden = true; clearInterval(celRelogio); return; }
     if (!celLado) {
       celLado = document.createElement("div"); celLado.className = "cl2-gaveta"; celLado.setAttribute("role", "complementary"); celLado.setAttribute("aria-label", "App no celular");
-      celLado.innerHTML = `<div class="cl2-cab"><span>App do aluno · ao vivo</span><button type="button" class="cl2-bt" data-cl2="recarregar" aria-label="Recarregar o app" title="Recarregar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg></button><button type="button" class="cl2-bt" data-cl2="fechar" aria-label="Fechar o celular" title="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="cl2-fone"><div class="cl2-tela"><iframe title="App do aluno no celular" src="/?previa=1"></iframe></div></div>`;
+      const sv = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+      celLado.innerHTML = `<div class="cl2-cab"><span class="cl2-ver" role="group" aria-label="Versão do app"><button type="button" data-cl2="geral" aria-pressed="true">Geral</button><button type="button" data-cl2="mentoria" aria-pressed="false">Mentoria</button></span><span class="cl2-esp"></span><button type="button" class="cl2-bt" data-cl2="recarregar" aria-label="Recarregar o app" title="Recarregar">${sv('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>')}</button><button type="button" class="cl2-bt" data-cl2="fechar" aria-label="Fechar o celular" title="Fechar">${sv('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+        <div class="cl2-area"><div class="cl2-caixa"><div class="cl2-ap"><i class="cl2-btn cl2-b1"></i><i class="cl2-btn cl2-b2"></i><i class="cl2-btn cl2-b3"></i><i class="cl2-btn cl2-b4"></i>
+          <div class="cl2-vidro"><div class="cl2-status"><b class="cl2-hora"></b><span class="cl2-ilha"></span><span class="cl2-ics"><svg viewBox="0 0 18 12" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx=".7"/><rect x="5" y="5.5" width="3" height="6.5" rx=".7"/><rect x="10" y="3" width="3" height="9" rx=".7"/><rect x="15" y="0" width="3" height="12" rx=".7"/></svg><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M8 11.5l2.3-2.6a3.2 3.2 0 0 0-4.6 0zM3.6 6.9a6.2 6.2 0 0 1 8.8 0l1.5-1.6a8.4 8.4 0 0 0-11.8 0zM.4 3.5a10.9 10.9 0 0 1 15.2 0L16 3A11.6 11.6 0 0 0 0 3z"/></svg><span class="cl2-bat"><i></i></span></span></div>
+          <iframe title="App do aluno no celular" src="${srcCelLado()}"></iframe><div class="cl2-home"><i></i></div></div></div></div></div>`;
       celLado.addEventListener("click", (e) => {
         const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-cl2]"); if (!b) return;
-        if (b.dataset.cl2 === "fechar") { alternarCelLado(); render(); } else recarregarCelLado();
+        const v = b.dataset.cl2!;
+        if (v === "fechar") { alternarCelLado(); render(); return; }
+        if (v === "geral" || v === "mentoria") {
+          celVersao = v; celLado!.querySelectorAll<HTMLButtonElement>(".cl2-ver button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.cl2 === v)));
+          const fr = celLado!.querySelector("iframe"); if (fr) fr.src = srcCelLado(); return;
+        }
+        recarregarCelLado();
       });
       document.body.append(celLado);
       new ResizeObserver(ajustarCelLado).observe(celLado);
     }
-    celLado.hidden = false; ajustarCelLado();
+    celLado.hidden = false; ajustarCelLado(); horaCel(); celRelogio = setInterval(horaCel, 15000);
   }
   function recarregarCelLado() { if (celLadoAberto) celLado?.querySelector("iframe")?.contentWindow?.location.reload(); }
   async function executar(fn: () => Promise<Resultado>, comTela = false) {

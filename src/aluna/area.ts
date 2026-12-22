@@ -25,7 +25,8 @@ export function montar(raiz: HTMLElement) {
   /** Cadastro de demonstração (profiles.ver_tudo, 0132): tudo aberto, sem cadeado e sem ordem. */
   let VER_TUDO = false;
   if (PREVIA) {
-    document.documentElement.classList.add("modo-previa");
+    // ?interativo: o celular ao lado do painel — mesmo app da prévia, mas clicável.
+    if (!new URLSearchParams(location.search).has("interativo")) document.documentElement.classList.add("modo-previa");
     // Um erro na prévia nunca pode deixar o app de dentro travado: redesenha e segue.
     window.addEventListener("message", (ev) => { try { tratarPrevia(ev); } catch (e) { console.error("prévia", e); try { render(); } catch { /* */ } } });
     const tratarPrevia = (ev) => {
