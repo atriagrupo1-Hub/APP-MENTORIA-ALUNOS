@@ -72,6 +72,8 @@ type Opcao = {
 };
 type Modulo = { id: string; nome: string; num: number; semNum?: boolean; rot: string; ativo: boolean; pub: boolean; libera: string; aulas: Aula[]; criado: string; intro: string; capaH: string; capa: string; cor: string; botao: string; rascunho: boolean; publicadoEm: string; liberaModo: string; liberaDias: number | null; estilo: Estilo | null; vivo: { data: string } | null };
 type Curso = {
+  /** Capa em pé (0156: aparece no editor do produto). */
+  capaV?: string;
   id: string; nome: string; cat: string; catAba: string; visivel: boolean; inicio: number;
   /** Bloqueado: aparece para a aluna, sem acesso (0069). */
   bloq: boolean;
@@ -470,7 +472,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
   const equipeP = euP.then((e) => (e && e.papel !== "Suporte" ? supabase.rpc("equipe_do_painel") : null));
   const ondaA = Promise.all([
     supabase.from("categorias").select("*").order("ordem"),
-    supabase.from("produtos").select("id, titulo, categoria_id, categoria_aba_id, publicado, bloqueado_geral, libera_em, inicio, descricao, fundacao, aviso_material, ordem, criado_em, capa_path, rotulo_inicio, nome_curto, estilo, card_rotulo, card_botao, rascunho, publicado_em, libera_modo, libera_dias, tipo_conteudo").order("ordem"),
+    supabase.from("produtos").select("id, titulo, categoria_id, categoria_aba_id, publicado, bloqueado_geral, libera_em, inicio, descricao, fundacao, aviso_material, ordem, criado_em, capa_path, capa_vertical_path, rotulo_inicio, nome_curto, estilo, card_rotulo, card_botao, rascunho, publicado_em, libera_modo, libera_dias, tipo_conteudo").order("ordem"),
     supabase.from("modulos").select("id, produto_id, numero, sem_numero, titulo, ordem, bloqueado_geral, publicado, libera_em, criado_em, intro, capa_horizontal_path, capa_path, cor_destaque, estilo, rotulo, botao_texto, rascunho, publicado_em, libera_modo, libera_dias").not("produto_id", "is", null).order("ordem"),
     supabase.from("aulas").select("*").order("ordem").order("numero"),
     supabase.from("aula_midia").select("aula_id, video_ref"),
@@ -552,7 +554,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
     id: c.id, nome: c.titulo, cat: c.categoria_id ?? "", catAba: c.categoria_aba_id ?? "", visivel: !!c.publicado, bloq: !!c.bloqueado_geral, libera: c.libera_em ?? "", rascunho: !!c.rascunho, publicadoEm: c.publicado_em ?? "", liberaModo: c.libera_modo ?? "", liberaDias: c.libera_dias ?? null,
     inicio: c.inicio ?? 1, descricao: c.descricao ?? "", fundacao: c.fundacao ?? "",
     aviso: c.aviso_material ?? "", modulos: modsDo.get(c.id) ?? [],
-    criado: c.criado_em ?? "", capa: c.capa_path ?? "",
+    criado: c.criado_em ?? "", capa: c.capa_path ?? "", capaV: c.capa_vertical_path ?? "",
     rotuloInicio: c.rotulo_inicio ?? "", nomeCurto: c.nome_curto ?? "", estilo: limparEstilo(c.estilo), cardRotulo: c.card_rotulo ?? "", cardBotao: c.card_botao ?? "", tipo: c.tipo_conteudo ?? "",
   }));
 
@@ -4519,7 +4521,7 @@ export function montar(app: HTMLElement) {
       mods[c.nome] = c.modulos.map((m) => ({ id: m.id, rot: m.rot, num: String(m.num), nome: m.nome, desc: m.intro, bt: m.botao || "Ver aulas", capa: capaSite(m.capaH || m.capa) || null, capaOrig: null, criado: m.criado ? br(diaDe(m.criado)) : "", st: stAula(m.rascunho, m.pub, !m.ativo, m.libera), lib: m.libera ? br(diaDe(m.libera)) : (m.publicadoEm ? br(diaDe(m.publicadoEm)) : ""), libCfg: npCfg(m.liberaModo, m.liberaDias, m.libera),
         aulas: m.aulas.map((a) => ({ id: a.id, t: a.tipo === "pdf" ? "ebook" : a.tipo, nome: a.nome, desc: a.texto || "", mats: a.extras.map((x) => ({ t: x.tipo, nome: x.nome || x.tipo })), url: "", link: a.video || "", prog: 0, dim: "", libCfg: a.acesso === "bloqueada" ? { tipo: "tranc" } : npCfg(a.liberaModo, a.liberaDias, a.libera), st: stAula(a.rascunho, a.pub, a.acesso === "bloqueada", a.libera), dur: Math.round((a.duracao || 0) / 60), lib: a.libera ? br(diaDe(a.libera)) : (a.liberadaEm ? br(diaDe(a.liberadaEm)) : ""), capa: capaSite(a.capa) || "" })) }));
       return { id: c.id, tipo: npTipo(c.tipo), nome: c.nome, cat: catsDe(c)[0]?.nome || "", mod: c.modulos.length, aul: aulas.length, alu: al.length, cri: c.criado ? br(diaDe(c.criado)) : "—", lib: c.publicadoEm ? br(diaDe(c.publicadoEm)) : "—", st: c.rascunho ? "Não publicado" : !c.visivel ? "Oculto" : c.bloq ? "Bloqueado" : "Publicado", preco: 0,
-        pub: c.rascunho ? "Não publicado" : "Publicado", libSt: libSt(c.visivel, c.bloq, c.libera), capaUrl: capaSite(c.capa) || "", hrs: String(Math.floor(seg / 3600)).padStart(2, "0") + "h " + String(Math.round((seg % 3600) / 60)).padStart(2, "0") + "min", libQ: lib,
+        pub: c.rascunho ? "Não publicado" : "Publicado", libSt: libSt(c.visivel, c.bloq, c.libera), capaUrl: capaSite(c.capa) || "", capaVUrl: capaSite(c.capaV || "") || "", rot: c.cardRotulo, bt: c.cardBotao, hrs: String(Math.floor(seg / 3600)).padStart(2, "0") + "h " + String(Math.round((seg % 3600) / 60)).padStart(2, "0") + "min", libQ: lib,
         ult: u ? (u.mod != null ? "Módulo " + u.mod + " – " : "") + (u.num != null ? "Aula " + u.num : u.titulo) : "", eng: al.length ? Math.round(al.reduce((t, x) => t + x.pct, 0) / al.length) : 0, desc: c.descricao || "" };
     });
     const cats = S.catsAba.map((x) => {
@@ -4597,7 +4599,7 @@ export function montar(app: HTMLElement) {
     await registrar(null, "Criou a categoria " + n, ["catx", r.data!.id]);
     return { id: r.data!.id, aba, nome: n } as CatAba;
   }
-  type NpCurso = { tipo: string; cat: string; rotulo: string; nome: string; desc: string; botao: string; capaH: string | null; capaV: string | null };
+  type NpCurso = { capaHOff?: boolean; capaVOff?: boolean; tipo: string; cat: string; rotulo: string; nome: string; desc: string; botao: string; capaH: string | null; capaV: string | null };
   type NpLibCfg = { tipo: string; dias?: number; data?: string; hora?: string } | null;
   type NpAula = { id: string; dup?: string; t: string; nome: string; desc: string; link: string; file: File | null; capa: string | null; lib: NpLibCfg; mats: { t: string; titulo: string; texto: string; file: File | null }[] };
   type NpMod = { rot: string; num: string; nome: string; desc: string; bt: string; capa: string | null; lib: NpLibCfg; aulas?: NpAula[] };
@@ -4720,6 +4722,8 @@ export function montar(app: HTMLElement) {
         const campos: Record<string, unknown> = { titulo: dd.nome, card_rotulo: dd.rotulo, descricao: dd.desc || null, card_botao: dd.botao || null, tipo_conteudo: dd.tipo };
         if (ebook ? emPe : deitada) campos.capa_path = ebook ? emPe : deitada;
         if (!ebook && emPe) campos.capa_vertical_path = emPe;
+        // Editando: capa removida no editor sai também do banco.
+        if (m.tipo === "curso-editar") { if (ebook ? dd.capaVOff : dd.capaHOff) campos.capa_path = null; if (!ebook && dd.capaVOff) campos.capa_vertical_path = null; }
         if (xa) { campos.categoria_id = xa.aba; campos.categoria_aba_id = xa.id; }
         if (m.tipo === "curso-editar" && idC) {
           falhou(await supabase.from("produtos").update(campos).eq("id", idC).select("id").single());

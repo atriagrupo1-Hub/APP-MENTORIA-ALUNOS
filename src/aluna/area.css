@@ -1655,3 +1655,7 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 .ig-card.ig-card-h .ig-card-in { flex: 1; height: auto; min-height: 0; justify-content: flex-start; padding-top: 10px; }
 .ig-card.ig-card-h .ig-card-pe { margin-top: auto; }
 .ig-card.ig-card-h .ig-card-tit { font-size: 15px; }
+/* Versão geral: os cursos no mesmo card da mentoria (capa, rótulo, nome, descrição e botão). */
+.ig-cursos { max-width: 760px; margin: 0 auto; padding: 22px 16px 0; }
+.ig-cursos { display: flex; flex-direction: column; gap: 18px; }
+.ig-cursos .mh-card { margin: 0; }

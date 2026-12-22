@@ -775,23 +775,44 @@ export function montar(raiz: HTMLElement) {
         ${filas.map((x) => `<button ${ehEbook(x.curso) ? `data-a="ebook"` : `data-a="curso-pres"`} data-v="${x.ci}-${x.i}"><i>${icPresente(x.c, x.curso) || IG.tudo}</i><span>${h(x.curso.nome)}</span></button>`).join("")}
       </div>` : ""}
       ${versNo("topo")}${versNo("mensagem")}
-      ${filas.map((x) => { const abre = ehEbook(x.curso) ? `data-a="ebook" data-v="${x.ci}-${x.i}"` : `data-a="curso-pres" data-v="${x.ci}-${x.i}"`; return `
-      <section class="ig-fila" aria-label="${h(x.curso.nome)}">
-        <div class="ig-fila-cab"><div><h2>${h(x.curso.nome)}</h2>${x.curso.descricao ? `<p>${h(x.curso.descricao)}</p>` : ""}</div>
-          <button class="ig-ver" ${abre}>Ver todos${IG.seta}</button></div>
-        <div class="ig-cards">${x.curso.itens.length ? x.curso.itens.map((t, j) => itemIg(x, t, j)).join("") : cardIg(x)}</div>
-      </section>`; }).join("")}
+      ${cursosGeral().length ? `<section class="ig-cursos" aria-label="Cursos">${cursosGeral().map(cardCursoGeral).join("")}</section>` : ""}
       ${versNo("depois")}
       ${!filas.length ? `<div class="vazio" style="margin:22px 16px">Em breve, conteúdos para você.</div>` : ""}
     </div>`;
+  }
+  /** Os cursos de verdade da versão geral (os de dentro das categorias), liberados primeiro. */
+  function cursosGeral() {
+    const L = [];
+    for (const x of PRESENTES()) {
+      if (x.curso.sub != null && CATS()[x.curso.sub]) CATS()[x.curso.sub].cursos.forEach((curso, i) => { if (curso.sub == null) L.push({ c: CATS()[x.curso.sub], ci: x.curso.sub, i, curso }); });
+      else if (x.curso.ehCurso || x.curso.itens.length) L.push(x);
+    }
+    return L.filter((x) => cursoLiberado(x.curso)).concat(L.filter((x) => !cursoLiberado(x.curso)));
+  }
+  /** Card do curso na versão geral: o mesmo do "Comece por aqui" da mentoria (capa, rótulo, nome, descrição e botão). */
+  function cardCursoGeral(x) {
+    const { c, ci, i, curso } = x, key = ci + "-" + i, livre = cursoLiberado(curso);
+    if (!livre) return cartaoCurso(ci, i, curso, c.nome);
+    const abre = ehEbook(curso) ? `data-a="ebook" data-v="${key}"` : `data-a="curso-pres" data-v="${key}"`;
+    const rot = (curso.cardRotulo || c.nome || "").trim(), bt = (curso.cardBotao || "").trim() || (ehEbook(curso) ? "Ler agora" : "Ver aulas");
+    return `
+          <section class="ex-card ex-banner mh-card" aria-label="${h(curso.nome)}">
+            <button class="ex-img ex-img-banner" ${abre} aria-label="Abrir ${h(curso.nome)}">${img(curso.capa, curso.nome)}</button>
+            <div class="ex-info">
+              ${rot ? `<p class="ex-rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>${h(rot)}</p>` : ""}
+              <h2 class="serif">${h(curso.nome)}</h2>
+              ${curso.descricao ? `<p class="ex-desc">${h(curso.descricao)}</p>` : ""}
+              <button class="ex-botao" ${abre}>${h(bt)}</button>
+            </div>
+          </section>`;
   }
   /** Cabeçalho das telas da versão geral (Meus Cursos, Novos). */
   const cabIg = (tit, sub) => `<div class="ig-topo ig-topo-tela"><div class="ig-ola"><b class="ig-tela-tit">${h(tit)}</b>${sub ? `<span>${h(sub)}</span>` : ""}</div></div>`;
   /** Meus Cursos (versão geral): só o que está liberado para ela. */
   function telaMeus() {
-    const meus = PRESENTES().filter((x) => cursoLiberado(x.curso));
+    const meus = cursosGeral().filter((x) => cursoLiberado(x.curso));
     return `<div class="ig">${cabIg("Meus Cursos", meus.length ? p(meus.length, "conteúdo liberado", "conteúdos liberados") : "")}
-      ${meus.length ? `<div class="ig-grade">${meus.map(cardIg).join("")}</div>` : `<div class="vazio" style="margin:22px 16px">Nenhum conteúdo liberado ainda. Assim que liberar, ele aparece aqui.</div>`}</div>`;
+      ${meus.length ? `<section class="ig-cursos">${meus.map(cardCursoGeral).join("")}</section>` : `<div class="vazio" style="margin:22px 16px">Nenhum conteúdo liberado ainda. Assim que liberar, ele aparece aqui.</div>`}</div>`;
   }
   /** Novos (versão geral): os conteúdos que entraram por último, os mais novos primeiro. */
   function telaNovos() {
