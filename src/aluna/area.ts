@@ -14,7 +14,7 @@ import { supabase } from "../data/supabase";
 import * as api from "../data/api";
 import { aplicarAparencia, carregarFonte, carregarFontes } from "../data/aparencia";
 import { popNotif, SINO } from "../data/notif";
-import { cssEntrada, fontesEntrada, txtEntrada } from "../data/entrada";
+import { cssEntrada, cssMenuCentral, fontesEntrada, txtEntrada } from "../data/entrada";
 import { cssDaAula, cssDaNotif, cssDaTela, cssDoInicio, cssDoPerfil, cssVisual, limparEstilo, partesMenu } from "../data/estilo";
 
 export function montar(raiz: HTMLElement) {
@@ -863,7 +863,8 @@ export function montar(raiz: HTMLElement) {
     if (!bts.length) return "";
     const c = MC.cores || {}, ok = (v) => (/^#[0-9a-f]{6}$/i.test(v || "") ? v : "");
     const vars = [["--mca-fundo", ok(c.fundo)], ["--mca-borda", ok(c.borda)], ["--mca-icone", ok(c.icone)], ["--mca-texto", ok(c.texto)]].filter(([, v]) => v).map(([k, v]) => k + ":" + v).join(";");
-    return `<nav class="mca mca-${h(MC.tamanho || "medio")}" aria-label="Atalhos"${vars ? ` style="${vars}"` : ""}>${bts.join("")}</nav>`;
+    const css = cssMenuCentral(MC); try { carregarFontes(fontesEntrada({ est: MC.est })); } catch { /* */ }
+    return `${css ? `<style>${css}</style>` : ""}<nav class="mca mca-${h(MC.tamanho || "medio")}" aria-label="Atalhos"${vars ? ` style="${vars}"` : ""}>${bts.join("")}</nav>`;
   }
   function telaInicio() {
     if (GERAL) return telaInicioGeral();

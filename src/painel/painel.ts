@@ -16,7 +16,7 @@ import * as seg from "./seguranca";
 import { vigiarVersao, fimDaCarga } from "./versao";
 import { criarColaboradores, AREAS_GRUPOS, FUNCOES, TIPOS as TIPOS_ACESSO, type Colab as ColabInfo } from "./colaboradores";
 import { supabase } from "@/data/supabase";
-import { ENTRADA_PADRAO, EST_BASE, VIS_BASE, TEXTOS_ENTRADA, txtEntrada, type Entrada, type EstTexto, type VisParte } from "@/data/entrada";
+import { ENTRADA_PADRAO, EST_BASE, VIS_BASE, MC_EST_BASE, MC_VIS_BASE, TEXTOS_ENTRADA, txtEntrada, type Entrada, type EstTexto, type VisParte } from "@/data/entrada";
 import { corrigirTexto } from "./corrigirTexto";
 import { enderecoDaMentoria } from "@/enderecos";
 import * as api from "@/data/api";
@@ -73,7 +73,7 @@ type Opcao = {
 type Modulo = { id: string; nome: string; num: number; semNum?: boolean; rot: string; ativo: boolean; pub: boolean; libera: string; aulas: Aula[]; criado: string; intro: string; capaH: string; capa: string; cor: string; botao: string; rascunho: boolean; publicadoEm: string; liberaModo: string; liberaDias: number | null; estilo: Estilo | null; vivo: { data: string } | null };
 /** Menu central do Início (0158). */
 type ItemMC = { id: string; rotulo: string; icone: string; visivel?: boolean };
-type MenuCentral = { fora?: string[]; exibir?: boolean; max?: number; tamanho?: string; itens?: ItemMC[]; cores?: Record<string, string> | null };
+type MenuCentral = { est?: Entrada["est"]; vis?: Entrada["vis"]; fora?: string[]; exibir?: boolean; max?: number; tamanho?: string; itens?: ItemMC[]; cores?: Record<string, string> | null };
 type Curso = {
   /** Capa em pé (0156: aparece no editor do produto). */
   capaV?: string;
@@ -783,7 +783,7 @@ export function montar(app: HTMLElement) {
     rp: null as null | { rodando: boolean; etapa: string; erro: string; res: null | { url: string; nome: string; antes: number; depois: number; paginas: number } },
     cn: null as null | { tipo: string; cat: string; rotulo: string; nome: string; desc: string; doc: null | DocIA; capa: null | CapaCn; capaPe: null | CapaCn; ia: null | { slot: SlotCn; texto: string; refs: { nome: string; url: string }[]; doc: null | { nome: string; texto: string }; gerando: boolean; pronta: string; lendo: boolean }; capaTexto: string; ebook: null | DocIA; passo: number; extr: null | { lendo: boolean; etapa: string; achou: null | ExtraidoEb; aba?: string; modo?: string; ver?: string }; itens: ItemEb[]; mods: { nome: string; aulas: { nome: string }[] }[]; partes: { nome: string }[]; hist: string[]; gerando: boolean; reduzindo: boolean; etapa: string; novaCat: boolean; novaCatNome: string; erro: string },
     tab: "inicio", curso: null as string | null, aula: null as string | null, busca: "",
-    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", mcCfg: null as null | (Required<Pick<MenuCentral, "itens">> & MenuCentral), entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
+    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", mcSec: "botoes", mcCfg: null as null | (Required<Pick<MenuCentral, "itens">> & MenuCentral), entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
     linkEdit: null as string | null,
     cfgAntes: "",
     acSel: "android" as "android" | "iphone",
@@ -3928,8 +3928,12 @@ export function montar(app: HTMLElement) {
   const DEG_PRONTOS: [string, string, string][] = [["#3a2c12", "#000000", "Ouro noturno"], ["#f3d995", "#a47a3c", "Dourado"], ["#2a2214", "#0b0a0d", "Âmbar escuro"], ["#141e30", "#243b55", "Azul profundo"], ["#0f2027", "#2c5364", "Noite azul"], ["#41295a", "#2f0743", "Roxo místico"], ["#3a1c1c", "#000000", "Vinho"], ["#ffffff", "#f1e6cc", "Luz"]];
   const FONTES_ENT = ["Lato", "Inter", "Manrope", "Montserrat", "Poppins", "Cormorant Garamond", "Cinzel", "Playfair Display"];
   const CORES_REC_ENT = ["#FFFFFF", "#D4B35A", "#F1E6CC", "#9A9DA3", "#000000"];
-  const estAtual = (k: string): EstTexto => ({ ...EST_BASE[k], ...(entRascunho().est?.[k] || {}) } as EstTexto);
-  const visAtual = (k: string): VisParte => ({ ...VIS_BASE[k], ...(entRascunho().vis?.[k] || {}) } as VisParte);
+  /** O painel Aa Estilo / Editar serve ao Menu inicial e ao Menu central: cada aba com o seu rascunho e o seu padrão. */
+  const exmCtx = () => ui.cfgAba === "mcentral"
+    ? { store: mcRascunho() as { est?: Entrada["est"]; vis?: Entrada["vis"] }, EB: MC_EST_BASE as typeof EST_BASE, VB: MC_VIS_BASE as typeof VIS_BASE, f: "cfg-mcentral" }
+    : { store: entRascunho() as { est?: Entrada["est"]; vis?: Entrada["vis"] }, EB: EST_BASE, VB: VIS_BASE, f: "cfg-entrada" };
+  const estAtual = (k: string): EstTexto => { const C = exmCtx(); return { ...C.EB[k], ...(C.store.est?.[k] || {}) } as EstTexto; };
+  const visAtual = (k: string): VisParte => { const C = exmCtx(); return { ...C.VB[k], ...(C.store.vis?.[k] || {}) } as VisParte; };
   const svE = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const ajE = (t: string) => `<span class="exm-aj"><button type="button" class="exm-ajb" aria-label="Ajuda">?</button><span class="exm-ajt" role="tooltip">${t}</span></span>`;
   function painelEntrada(): string {
@@ -3940,7 +3944,7 @@ export function montar(app: HTMLElement) {
     const faixa = (rot: string, campo: string, v: number, min: number, max: number, un: string, base: number, off = false) => `<div class="exm-fx${off ? " off" : ""}"><span class="exm-t">${rot}</span><span class="exm-tam"><input type="range" data-exm="${campo}" min="${min}" max="${max}" value="${v}" aria-label="${rot}"${off ? " disabled" : ""} /><span class="exm-n" data-exm-n="${campo}">${v} ${un}</span><button type="button" class="exm-icb" data-a="exm-set" data-v="${campo}:${base}" aria-label="Voltar ${rot} ao padrão"${off ? " disabled" : ""}>${svE('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>')}</button></span></div>`;
     const tgl = (on: boolean, v: string, rot: string) => `<button type="button" class="exm-tgl${on ? " on" : ""}" role="switch" aria-checked="${on}" data-a="exm-set" data-v="${v}" aria-label="${rot}"><i></i></button>`;
     if (tipo === "txt") {
-      const e = estAtual(k), B = EST_BASE[k];
+      const e = estAtual(k), B = exmCtx().EB[k];
       const AL: [string, string, string][] = [["left", "Esquerda", '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'], ["center", "Centro", '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'], ["right", "Direita", '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>'], ["justify", "Justificado", '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>']];
       return `<div class="exm-pn" role="dialog" aria-label="Estilo · ${h(B.nome)}">${topo("Estilo · " + h(B.nome))}
         <div class="exm-b"><span class="exm-t">Fonte</span><select class="campo exm-sel" data-exm="f" aria-label="Fonte">${FONTES_ENT.map((f) => `<option value="${f}" ${e.f === f ? "selected" : ""} style="font-family:'${f}'">${f}${B.f === f ? " (padrão)" : ""}</option>`).join("")}</select></div>
@@ -3952,7 +3956,8 @@ export function montar(app: HTMLElement) {
           ${corL("Cor da sombra", "shc", e.shc, !e.sh)}${faixa("Desfoque", "shb", e.shb, 0, 20, "px", B.shb, !e.sh)}${faixa("Opacidade", "sho", e.sho, 0, 100, "%", B.sho, !e.sh)}</div>
         <div class="exm-acoes"><button type="button" class="exm-bt ouro" data-a="exm-aplicar">Aplicar</button><button type="button" class="exm-bt" data-a="exm-cancelar">Cancelar</button></div></div>`;
     }
-    const v = visAtual(k), B = VIS_BASE[k];
+    const v = visAtual(k), B = exmCtx().VB[k];
+    if ((B as { soCor?: boolean }).soCor) return `<div class="exm-pn" role="dialog" aria-label="Visual · ${h(B.nome)}">${topo("Visual · " + h(B.nome))}<div class="exm-b"><span class="exm-t exm-tb">Cor</span>${corL("Cor", "fundo", v.fundo)}</div><div class="exm-acoes"><button type="button" class="exm-bt ouro" data-a="exm-aplicar">Aplicar</button><button type="button" class="exm-bt" data-a="exm-cancelar">Cancelar</button></div></div>`;
     return `<div class="exm-pn" role="dialog" aria-label="Visual · ${h(B.nome)}">${topo("Visual · " + h(B.nome))}
       <div class="exm-b"><span class="exm-t exm-tb">Cores</span>
         <span class="exm-ch exm-ch2"><button type="button" data-a="exm-set" data-v="tipo:solido" class="${v.tipo !== "degrade" && v.tipo !== "imagem" ? "on" : ""}">Cor sólida</button><button type="button" data-a="exm-set" data-v="tipo:degrade" class="${v.tipo === "degrade" ? "on" : ""}">Degradê</button>${k === "tela" ? `<button type="button" data-a="exm-set" data-v="tipo:imagem" class="${v.tipo === "imagem" ? "on" : ""}">Imagem</button>` : ""}</span>
@@ -4044,7 +4049,7 @@ export function montar(app: HTMLElement) {
   });
   // Digitando no Menu inicial: guarda no rascunho e atualiza a prévia na hora.
   document.addEventListener("input", (e) => {
-    const el = e.target as HTMLInputElement; if (!el.closest?.("#cfgEntrada")) return;
+    const el = e.target as HTMLInputElement; if (!el.closest?.("#cfgEntrada, #cfgMC")) return;
     const E = entRascunho();
     if (el.dataset.ent) {
       const k = el.dataset.ent as keyof typeof ENTRADA_PADRAO;
@@ -4061,11 +4066,11 @@ export function montar(app: HTMLElement) {
   });
   /** Muda um valor do painel aberto (Aa Estilo ou Editar) e atualiza a prévia. */
   function exmSet(c: string, val: string | number | boolean) {
-    const [tipo, k] = ui.exmPn.split(":"), E = entRascunho();
+    const [tipo, k] = ui.exmPn.split(":"), C = exmCtx(), E = C.store;
     const sem = <T extends object>(o: T) => { const r = { ...o } as Record<string, unknown>; delete r.nome; delete r.sel; delete r.sub; return r; };
     if (tipo === "txt") { E.est = E.est || {}; E.est[k] = { ...sem(estAtual(k)), [c]: val }; }
     else { E.vis = E.vis || {}; E.vis[k] = { ...sem(visAtual(k)), [c]: val }; }
-    ui.sujo = { f: "cfg-entrada", id: "" }; mandarPreviaCfg();
+    ui.sujo = { f: C.f, id: "" }; mandarPreviaCfg();
   }
   /** Imagem de fundo da tela de entrada: leve (até 500 KB), ajustada em 1080 × 1920. */
   async function fundoEditado(fonte: File | string) {
@@ -4102,18 +4107,16 @@ export function montar(app: HTMLElement) {
     const padrao: ItemMC[] = [{ id: "tudo", rotulo: "Tudo", icone: "tudo", visivel: true }].concat(catsOk.filter((k) => !fora.has("cat:" + k.id)).map((k) => ({ id: "cat:" + k.id, rotulo: k.nome, icone: "", visivel: true })));
     const itens = (Array.isArray(sv.itens) && sv.itens.length ? sv.itens : padrao).filter((x) => (x.id === "tudo" || x.id.startsWith("link:") || catsOk.some((k) => "cat:" + k.id === x.id)) && !fora.has(x.id)).map((x) => ({ ...x }));
     for (const x of padrao) if (!itens.some((y) => y.id === x.id)) itens.push(x);
-    ui.mcCfg = { exibir: sv.exibir !== false, max: Number(sv.max) || 0, tamanho: sv.tamanho || "medio", itens, cores: { ...(sv.cores || {}) }, fora: [...fora] };
+    ui.mcCfg = { exibir: sv.exibir !== false, max: Number(sv.max) || 0, tamanho: sv.tamanho || "medio", itens, cores: { ...(sv.cores || {}) }, fora: [...fora], est: { ...(sv.est || {}) }, vis: { ...(sv.vis || {}) } };
     return ui.mcCfg;
   }
-  const MC_CORES: [string, string, string][] = [["fundo", "Fundo dos cards", "#0b0b0e"], ["borda", "Borda", "#26262b"], ["icone", "Ícones", "#e8be63"], ["texto", "Texto", "#e8ecf3"]];
+  const PASSOS_MC: [string, string][] = [["botoes", "Botões"], ["aparencia", "Aparência"]];
   function cfgMenuCentral() {
     const M = mcRascunho();
     const nomeDe = (x: ItemMC) => x.id === "tudo" ? "Tudo (abre todos os conteúdos)" : x.id.startsWith("link:") ? "Link" : (S.catsAba.find((k) => "cat:" + k.id === x.id)?.nome || "");
-    return `
-      <div class="cfg-grade">
-        <form data-f="cfg-mcentral" class="cfg-painel cfg-form" id="cfgMC">
-          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.mcentral}</span><div><h2>Menu central</h2><p>Os atalhos do Início do app, entre o versículo e "Sua mentoria".</p></div></div>
-          <div class="cfg-info">${IC_EQ.info}<span>Mude o nome, o ícone, a ordem (arrastando), esconda ou apague botões, escolha quantos aparecem e as cores. Vai para o app quando você clica em Salvar alterações.</span></div>
+    const sec = PASSOS_MC.some(([k]) => k === ui.mcSec) ? ui.mcSec : "botoes", iSec = PASSOS_MC.findIndex(([k]) => k === sec), pct = Math.round(((iSec + 1) / PASSOS_MC.length) * 100), ult = iSec === PASSOS_MC.length - 1;
+    const IC_VIS2: Record<string, string> = { card: '<rect x="4" y="5" width="16" height="14" rx="2"/>', icone: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>' };
+    const corpoBotoes = `<div class="exm-cab"><h2 class="exm-tit">Botões</h2><p class="exm-desc">Quais botões aparecem, os nomes, os ícones, a ordem e a quantidade.</p></div>
           <div class="cfg-bloco">
             <div class="mcx-linha"><span><b>Mostrar o menu central</b><em>Desligado, a fileira some do Início.</em></span><button type="button" class="mcx-tgl${M.exibir !== false ? " on" : ""}" role="switch" aria-checked="${M.exibir !== false}" data-a="mc-exibir" aria-label="Mostrar o menu central"><i></i></button></div>
           </div>
@@ -4136,10 +4139,21 @@ export function montar(app: HTMLElement) {
             <h3 style="margin-top:18px">Tamanho dos cards</h3>
             <div class="cfg-tams">${[["pequeno", "Pequeno"], ["medio", "Médio"], ["grande", "Grande"]].map(([k, t]) => `<label class="cfg-tam"><input type="radio" name="mcTam" value="${k}" ${M.tamanho === k ? "checked" : ""} /><span>${t}</span></label>`).join("")}</div>
           </div>
-          <div class="cfg-bloco">
-            <div class="cfg-blcab"><div><h3>Cores</h3></div>${Object.keys(M.cores || {}).length ? `<button type="button" class="link" data-a="mc-cores-padrao">Voltar às cores padrão</button>` : ""}</div>
-            <div class="mcx-cores">${MC_CORES.map(([k, t, pd]) => { const v = (M.cores || {})[k] || ""; return `<label class="mcx-cor"><span>${t}</span><span class="mcx-cor-c"><input type="color" data-mc-cor="${k}" value="${/^#[0-9a-f]{6}$/i.test(v) ? v : pd}" aria-label="${t}" /><input class="campo" data-mc-cor="${k}" data-mc-hex="1" value="${h(v)}" maxlength="7" placeholder="Padrão" aria-label="Código da cor: ${t}" /></span></label>`; }).join("")}</div>
-          </div>
+`;
+    const corpoAparencia = `<div class="exm-cab"><h2 class="exm-tit">Aparência ${ajE("É assim que os botões do menu central aparecem no Início do app.")}</h2><p class="exm-desc">Cores, fontes, bordas e sombras dos botões.</p></div>
+            <span class="exm-sec">Informações</span>
+            ${Object.entries(MC_EST_BASE).map(([k, b]) => `<div class="exm-item"><span class="exm-itx"><small>${h(b.nome)}</small><b>${h(M.itens.filter((x) => x.visivel !== false).slice(0, 3).map((x) => x.rotulo).join(" · "))}</b></span><button type="button" class="exm-aa" data-a="ent-est" data-v="${k}" ${ui.exmPn === "txt:" + k ? 'data-exm-on="1" aria-expanded="true"' : 'aria-expanded="false"'}><b>Aa</b> Estilo</button></div>`).join("")}
+            <span class="exm-sec">Visual</span>
+            ${Object.entries(MC_VIS_BASE).map(([k, b]) => `<div class="exm-vit"><span class="exm-vic">${svE(IC_VIS2[k] || "")}</span><span class="exm-itx"><b>${h(b.nome)}</b><small>${h(b.sub)}</small></span><button type="button" class="exm-ed" data-a="ent-vis" data-v="${k}" ${ui.exmPn === "vis:" + k ? 'data-exm-on="1" aria-expanded="true"' : 'aria-expanded="false"'}>Editar</button></div>`).join("")}`;
+    return `
+      <div class="cfg-grade">
+        <form data-f="cfg-mcentral" class="cfg-painel cfg-form exm" id="cfgMC">
+          <div class="exm-topo1"><span class="exm-tt1">Menu central ${ajE("Os atalhos do Início do app, entre o versículo e \"Sua mentoria\". Vai para o app quando você clica em Salvar.")}</span><span class="exm-pg">${iSec + 1} DE ${PASSOS_MC.length} · ${pct}%</span></div>
+          <span class="exm-barra"><i style="width:${pct}%"></i></span>
+          <span class="exm-chips" role="tablist">${PASSOS_MC.map(([k, t], i) => `<button type="button" role="tab" class="exm-chip${k === sec ? " on" : ""}${i < iSec ? " feito" : ""}" data-a="mc-sec" data-v="${k}" aria-selected="${k === sec}">${i < iSec ? "✓ " : ""}${t}</button>`).join("")}</span>
+          <div class="exm-corpo">${sec === "aparencia" ? corpoAparencia : corpoBotoes}</div>
+          <div class="exm-rodape"><button type="button" class="exm-bt" data-a="mc-cancelar">Cancelar</button><span class="exm-esp"></span>${iSec > 0 ? `<button type="button" class="exm-bt" data-a="mc-sec" data-v="${PASSOS_MC[iSec - 1][0]}">Voltar</button>` : ""}${ult ? `<button type="submit" class="exm-bt ouro">Salvar</button>` : `<button type="button" class="exm-bt ouro" data-a="mc-sec" data-v="${PASSOS_MC[iSec + 1][0]}">Próximo</button>`}</div>
+          ${sec === "aparencia" ? painelEntrada() : ""}
         </form>
         ${previaCfgBox("")}
       </div>`;
@@ -10023,6 +10037,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "ent-fundo-trocar": void escolherImagem().then(async (f) => { if (!f) return; const r = await reduzirSeGrande(f, 1500); if (r) void fundoEditado(r); }); return;
       case "ent-fundo-ajustar": { const im = visAtual("tela").img; if (im) void fundoEditado(im); return; }
       case "ent-fundo-remover": void confirmarRemoverLogo("A tela de entrada volta para a cor de fundo.", "Remover a imagem?").then((ok) => { if (!ok) return; ui.exmPn = "vis:tela"; exmSet("img", ""); exmSet("imgInfo", ""); exmSet("tipo", "solido"); render(); }); return;
+      case "mc-sec": ui.mcSec = d.v; ui.exmPn = ""; break;
+      case "mc-cancelar": ui.mcCfg = null; ui.exmPn = ""; ui.sujo = null; toast("Alterações descartadas."); break;
       case "mc-exibir": { const M = mcRascunho(); M.exibir = M.exibir === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-vis": { const M = mcRascunho(), b = M.itens[Number(d.v)]; if (b) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-remover": { const M = mcRascunho(), [x] = M.itens.splice(Number(d.v), 1); if (x && !x.id.startsWith("link:")) M.fora = [...new Set([...(M.fora || []), x.id])]; ui.sujo = { f: "cfg-mcentral", id: "" }; toast("Excluído do menu. Clique em Salvar alterações."); break; }
@@ -10034,9 +10050,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "ent-cancelar": ui.entCfg = null; ui.exmPn = ""; ui.sujo = null; toast("Alterações descartadas."); break;
       case "ent-selos": { const E = entRascunho(); E.selos = E.selos === "nao" ? "sim" : "nao"; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
       case "ent-corrigir": { const E = entRascunho() as Record<string, string>, k = d.v, o = (E[k] ?? "").trim(); if (!o) { toast("Escreva o texto primeiro."); return; } let n = corrigirTexto(o); if (!/[.!?…]$/.test(o)) n = n.replace(/[.]$/, ""); if (o === o.toUpperCase()) n = n.toUpperCase(); E[k] = n; ui.sujo = { f: "cfg-entrada", id: "" }; toast(n === o ? "O texto já está certo." : "Texto corrigido."); break; }
-      case "ent-est": case "ent-vis": { const id = (a === "ent-est" ? "txt:" : "vis:") + d.v; if (ui.exmPn === id) { ui.exmPn = ""; break; } const E = entRascunho(); ui.exmPn = id; ui.exmAntes = JSON.stringify(a === "ent-est" ? E.est?.[d.v] ?? null : E.vis?.[d.v] ?? null); break; }
+      case "ent-est": case "ent-vis": { const id = (a === "ent-est" ? "txt:" : "vis:") + d.v; if (ui.exmPn === id) { ui.exmPn = ""; break; } const E = exmCtx().store; ui.exmPn = id; ui.exmAntes = JSON.stringify(a === "ent-est" ? E.est?.[d.v] ?? null : E.vis?.[d.v] ?? null); break; }
       case "exm-aplicar": ui.exmPn = ""; break;
-      case "exm-cancelar": case "exm-reset": { const [tipo, k] = ui.exmPn.split(":"), E = entRascunho(), alvo = tipo === "txt" ? (E.est = E.est || {}) : (E.vis = E.vis || {}); const antes = a === "exm-cancelar" ? JSON.parse(ui.exmAntes || "null") : null; if (antes) (alvo as Record<string, unknown>)[k] = antes; else delete (alvo as Record<string, unknown>)[k]; if (a === "exm-cancelar") ui.exmPn = ""; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
+      case "exm-cancelar": case "exm-reset": { const [tipo, k] = ui.exmPn.split(":"), C = exmCtx(), E = C.store, alvo = tipo === "txt" ? (E.est = E.est || {}) : (E.vis = E.vis || {}); const antes = a === "exm-cancelar" ? JSON.parse(ui.exmAntes || "null") : null; if (antes) (alvo as Record<string, unknown>)[k] = antes; else delete (alvo as Record<string, unknown>)[k]; if (a === "exm-cancelar") ui.exmPn = ""; ui.sujo = { f: C.f, id: "" }; break; }
       case "exm-set": { const [c, v] = d.v.split(/:(.*)/s); const [tipo, k] = ui.exmPn.split(":");
         if (c === "estilo") { exmSet("n", v === "n" ? !estAtual(k).n : false); exmSet("i", v === "i" ? !estAtual(k).i : false); }
         else if (c === "sh" || c === "icone") exmSet(c, tipo === "txt" ? !estAtual(k)[c as "sh"] : c === "icone" ? visAtual(k).icone === false : !visAtual(k).sh);
@@ -10526,7 +10542,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "cfg-mcentral": {
         const M = mcRascunho();
         const itens = M.itens.filter((x) => !x.id.startsWith("link:") || /^https?:\/\/\S+$/.test(x.id.slice(5))).map((x) => ({ id: x.id, rotulo: x.rotulo.trim(), icone: x.icone || "", visivel: x.visivel !== false }));
-        const salvar = { fora: M.fora || [], exibir: M.exibir !== false, max: M.max || 0, tamanho: M.tamanho || "medio", itens, cores: M.cores && Object.keys(M.cores).length ? M.cores : null };
+        const salvar = { est: M.est && Object.keys(M.est).length ? M.est : undefined, vis: M.vis && Object.keys(M.vis).length ? M.vis : undefined, fora: M.fora || [], exibir: M.exibir !== false, max: M.max || 0, tamanho: M.tamanho || "medio", itens, cores: M.cores && Object.keys(M.cores).length ? M.cores : null };
         void executar(async () => { falhou(await cfgUpdate({ menu_central: salvar })); await registrar(null, "Mudou o menu central do Início do app"); ui.mcCfg = null; ui.sujo = null; return "Menu central salvo."; });
         return;
       }
@@ -10994,7 +11010,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- alterações não salvas ---------- */
   const NAO_RASTREIA = new Set(["entrar", "confirmar", "lote"]);
   const CANCELA = new Set(["pm-cancelar", "fechar", "cancelar-edicao", "curso-cancelar", "aula-add-cancelar", "com-responder-cancelar", "voltar-sem-salvar"]);
-  const LIVRE = new Set(["mc-exibir", "mc-vis", "mc-remover", "mc-add", "mc-ic", "mc-cores-padrao", "ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
+  const LIVRE = new Set(["mc-sec", "mc-cancelar", "mc-exibir", "mc-vis", "mc-remover", "mc-add", "mc-ic", "mc-cores-padrao", "ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
   function marcarSujo(t: HTMLElement) {
     const fm = t.closest?.<HTMLFormElement>("form[data-f]");
     if (fm && !NAO_RASTREIA.has(fm.dataset.f!)) ui.sujo = { f: fm.dataset.f!, id: fm.dataset.id || "" };

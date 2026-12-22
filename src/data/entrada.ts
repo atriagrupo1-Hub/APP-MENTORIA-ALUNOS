@@ -55,14 +55,27 @@ const fonteOk = (f?: string) => (f && /^[A-Za-z0-9 ]{2,40}$/.test(f) ? f : "");
 /** As fontes usadas (para o app carregar). */
 export const fontesEntrada = (e: Entrada) => Object.values(e.est || {}).map((x) => fonteOk(x?.f)).filter(Boolean);
 
+/** Menu central do Início (0158): o texto dos botões, o card e o ícone, no mesmo padrão da tela de entrada. */
+export const MC_EST_BASE: Record<string, EstTexto & { nome: string; sel: string }> = {
+  texto: { nome: "Texto dos botões", sel: ".mca > button > span, .mca > a > span", f: "Lato", t: 11, n: false, i: false, a: "center", c: "#e8ecf3", sh: false, shc: "#000000", shb: 6, sho: 40 },
+};
+export const MC_VIS_BASE: Record<string, VisParte & { nome: string; sub: string; sel: string; soCor?: boolean }> = {
+  card: { nome: "Card do botão", sub: "Fundo (cor, degradê), borda, cantos e sombra", sel: ".mca > button, .mca > a", fundo: "#0b0b0e", borda: "#26262b", esp: 1, raio: 14, sh: false, shc: "#000000", shx: 0, shy: 6, shb: 16, sho: 40 },
+  icone: { nome: "Ícones", sub: "Cor dos ícones", sel: ".mca i", soCor: true, fundo: "#e8be63", borda: "#e8be63", esp: 0, raio: 0, sh: false, shc: "#000000", shx: 0, shy: 0, shb: 0, sho: 0 },
+};
+/** CSS do Menu central (só o que foi mudado). */
+export function cssMenuCentral(mc: { est?: Entrada["est"]; vis?: Entrada["vis"] }): string { return cssPartes(mc.est, mc.vis, MC_EST_BASE, MC_VIS_BASE); }
+
 /** Só o que foi mudado vira CSS; o resto continua o visual do app. */
 export function cssEntrada(e: Entrada): string {
+  const lt = num(e.logoTam, 40, 260);
+  return (lt ? `html .ent-logo{height:${lt}px!important;width:auto!important;aspect-ratio:1.36/1}` : "") + cssPartes(e.est, e.vis, EST_BASE, VIS_BASE);
+}
+function cssPartes(est: Entrada["est"], vis: Entrada["vis"], EB: Record<string, EstTexto & { sel: string }>, VB: Record<string, VisParte & { sel: string; soCor?: boolean }>): string {
   const r: string[] = [];
   const add = (sel: string, decl: string) => { if (decl) r.push(sel.split(",").map((x) => "html " + x.trim()).join(",") + "{" + decl + "}"); };
-  const lt = num(e.logoTam, 40, 260);
-  if (lt) add(".ent-logo", `height:${lt}px!important;width:auto!important;aspect-ratio:1.36/1`);
-  for (const [k, x] of Object.entries(e.est || {})) {
-    const B = EST_BASE[k]; if (!B || !x) continue; const d: string[] = [];
+  for (const [k, x] of Object.entries(est || {})) {
+    const B = EB[k]; if (!B || !x) continue; const d: string[] = [];
     const f = fonteOk(x.f); if (f) d.push(`font-family:"${f}",sans-serif!important`);
     const t = num(x.t, 8, 60); if (t) d.push(`font-size:${t}px!important`);
     if (x.n !== undefined) d.push(`font-weight:${x.n ? 700 : 400}!important`);
@@ -75,8 +88,9 @@ export function cssEntrada(e: Entrada): string {
     if (k === "selos" && cor(x.c)) add(".ent-selos i", `color:${cor(x.c)}!important;border-color:${cor(x.c)}!important`);
     if (k === "botao" && x.a && x.a !== "center") add(".ent-entrar", `justify-content:${x.a === "left" ? "flex-start" : x.a === "right" ? "flex-end" : "center"}!important`);
   }
-  for (const [k, x] of Object.entries(e.vis || {})) {
-    const B = VIS_BASE[k]; if (!B || !x) continue; const d: string[] = [];
+  for (const [k, x] of Object.entries(vis || {})) {
+    const B = VB[k]; if (!B || !x) continue; const d: string[] = [];
+    if (B.soCor) { if (cor(x.fundo)) add(B.sel, `color:${cor(x.fundo)}!important`); continue; }
     const img = typeof x.img === "string" && /^https:\/\/[^"'()\s]+$/.test(x.img) ? x.img : "";
     if (x.tipo === "imagem" && img) {
       const esc = (num(x.esc, 0, 95) ?? 40) / 100;
@@ -85,7 +99,7 @@ export function cssEntrada(e: Entrada): string {
       const ang = num(x.ang, -1, 360) ?? 180;
       d.push(`background:${ang < 0 ? `radial-gradient(circle at 50% 25%,${cor(x.fundo)},${cor(x.fundo2)} 75%)` : `linear-gradient(${ang}deg,${cor(x.fundo)},${cor(x.fundo2)})`}!important`);
     } else if (cor(x.fundo)) d.push(`background:${cor(x.fundo)}!important`);
-    if (k !== "tela") {
+    if (B !== VIS_BASE.tela) {
       const esp = num(x.esp, 0, 10); if (esp !== null) d.push(`border-width:${esp}px!important;border-style:solid!important`);
       if (cor(x.borda)) d.push(`border-color:${cor(x.borda)}!important`);
       const raio = num(x.raio, 0, 60); if (raio !== null) d.push(`border-radius:${raio}px!important`);
