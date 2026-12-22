@@ -14,6 +14,7 @@ import { supabase } from "../data/supabase";
 import * as api from "../data/api";
 import { aplicarAparencia, carregarFonte } from "../data/aparencia";
 import { popNotif, SINO } from "../data/notif";
+import { cssEntrada, txtEntrada } from "../data/entrada";
 import { cssDaAula, cssDaNotif, cssDaTela, cssDoInicio, cssDoPerfil, cssVisual, limparEstilo, partesMenu } from "../data/estilo";
 
 export function montar(raiz: HTMLElement) {
@@ -24,6 +25,10 @@ export function montar(raiz: HTMLElement) {
   const PREVIA_PAINEL = PREVIA && window.parent !== window;
   /** Cadastro de demonstração (profiles.ver_tudo, 0132): tudo aberto, sem cadeado e sem ordem. */
   let VER_TUDO = false;
+  // Tela de entrada configurada no painel (0156): lida sem sessão; vazio = o visual de sempre.
+  let ENT = {};
+  const aplicarEntrada = () => { let el = document.getElementById("entCfgCss"); if (!el) { el = document.createElement("style"); el.id = "entCfgCss"; document.head.append(el); } el.textContent = cssEntrada(ENT) + (ENT.logo ? "html .ent-logo img{background:transparent}" : ""); };
+  void supabase.rpc("entrada_publica").then((r) => { if (r.data && typeof r.data === "object") { ENT = r.data; aplicarEntrada(); if (!S.entrou || S.previaEntrada) render(); } }, () => undefined);
   if (PREVIA) {
     // ?interativo: o celular ao lado do painel — mesmo app da prévia, mas clicável.
     if (!new URLSearchParams(location.search).has("interativo")) document.documentElement.classList.add("modo-previa");
@@ -35,6 +40,9 @@ export function montar(raiz: HTMLElement) {
       // As outras abas de Configurações: o que está sendo editado entra por cima do salvo, e a tela vai para onde se mexe.
       if (m.tipo === "previa-cfg") {
         const I = D.inicio;
+        // Menu inicial: a prévia mostra a tela de entrada com o que está sendo editado.
+        S.previaEntrada = m.ir === "entrada";
+        if (m.entrada && typeof m.entrada === "object") { ENT = m.entrada; aplicarEntrada(); }
         PREV_EST = m.estilos && typeof m.estilos === "object" ? m.estilos : { cat: {}, mod: {} };
         // Mexendo nos cards das aulas de um módulo: a lista dele fica aberta na prévia.
         for (const [id, e] of Object.entries(PREV_EST.mod || {})) { const k = MODS().findIndex((x) => x.id === id); if (k >= 0 && e && e.aulas) S.verAulas = { ...(S.verAulas || {}), [k]: true }; }
@@ -440,7 +448,7 @@ export function montar(raiz: HTMLElement) {
     document.documentElement.setAttribute("data-tema", S.tema === "claro" ? "claro" : "escuro");
     if (S.carregando) { document.body.classList.add("sem-nav"); app.innerHTML = `<div class="entrada"><div class="ent-col"><p class="apoio" style="text-align:center">Carregando…</p></div></div>`; return; }
     if (!S.entrou && S.saiu) { document.body.classList.add("sem-nav"); app.innerHTML = telaSaiu(); return; }
-    if (!S.entrou) { document.body.classList.add("sem-nav"); app.innerHTML = telaEntrada(); return; }
+    if (!S.entrou || (PREVIA && S.previaEntrada)) { document.body.classList.add("sem-nav"); app.innerHTML = telaEntrada(); return; }
     document.body.classList.remove("sem-nav");
     const telas = { meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor };
     if (!telas[S.tela]) S.tela = "inicio";
@@ -456,12 +464,12 @@ export function montar(raiz: HTMLElement) {
     <div class="entrada"><div class="ent-col">
       <div class="ent-marca">
         <span class="ent-logo">
-          <img src="/marca-aion.png" alt="AIŌN" onerror="this.remove()" />
+          <img src="${h(ENT.logo || "/marca-aion.png")}" alt="AIŌN" onerror="this.remove()" />
           <span class="ent-logo-txt serif" aria-hidden="true">AIŌN</span>
         </span>
-        <p class="ent-sobre">Mentoria</p>
-        <p class="ent-nome serif">CAMINHO DO DESBLOQUEIO</p>
-        <p class="ent-nome serif">PARA BÊNÇÃOS ILIMITADAS</p>
+        <p class="ent-sobre">${h(txtEntrada(ENT, "sobre"))}</p>
+        <p class="ent-nome serif">${h(txtEntrada(ENT, "frase1"))}</p>
+        ${(ENT.frase2 ?? null) === "-" ? "" : `<p class="ent-nome serif">${h(txtEntrada(ENT, "frase2"))}</p>`}
       </div>
       ${S.bloqueado ? `
       <div class="ent-cartao ent-bloq" role="alert">
@@ -472,26 +480,26 @@ export function montar(raiz: HTMLElement) {
         <button class="ent-entrar" data-a="suporte-whats">Falar com o suporte no WhatsApp<span aria-hidden="true">→</span></button>
       </div>` : `
       <form class="ent-cartao" data-f="entrar" novalidate>
-        <h1>Bem-vindo(a)</h1>
-        <label class="ent-rot" for="nome">Seu nome</label>
+        <h1>${h(txtEntrada(ENT, "titulo"))}</h1>
+        <label class="ent-rot" for="nome">${h(txtEntrada(ENT, "rotNome"))}</label>
         <div class="ent-campo${S.erroCampo === "nome" ? " ent-erro" : ""}">
           <span class="ent-ic" aria-hidden="true"><span class="cab"></span><span class="corpo"></span></span>
-          <input id="nome" name="nome" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Digite seu nome" value="${h(S.nomeDigitado || "")}"${S.erroCampo === "nome" ? ' aria-invalid="true" aria-describedby="erro-entrada"' : ""} />
+          <input id="nome" name="nome" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${h(txtEntrada(ENT, "phNome"))}" value="${h(S.nomeDigitado || "")}"${S.erroCampo === "nome" ? ' aria-invalid="true" aria-describedby="erro-entrada"' : ""} />
         </div>
         ${S.erroEntrada && S.erroCampo === "nome" ? `<p class="erro ent-erro-txt" id="erro-entrada" role="alert">${h(S.erroEntrada)}</p>` : ""}
-        <label class="ent-rot" for="codigo">Seu código</label>
+        <label class="ent-rot" for="codigo">${h(txtEntrada(ENT, "rotCodigo"))}</label>
         <div class="ent-campo${S.erroCampo === "codigo" ? " ent-erro" : ""}">
-          <input id="codigo" name="codigo" class="ent-cod ent-cod-aberto" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Digite seu código" value="${h(S.codigoDigitado || "")}"${S.erroCampo === "codigo" ? ' aria-invalid="true" aria-describedby="erro-entrada"' : ""} />
+          <input id="codigo" name="codigo" class="ent-cod ent-cod-aberto" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${h(txtEntrada(ENT, "phCodigo"))}" value="${h(S.codigoDigitado || "")}"${S.erroCampo === "codigo" ? ' aria-invalid="true" aria-describedby="erro-entrada"' : ""} />
         </div>
         ${S.erroEntrada && S.erroCampo !== "nome" ? `<p class="erro ent-erro-txt" id="erro-entrada" role="alert">${h(S.erroEntrada)}</p>` : ""}
-        <button class="ent-entrar" ${S.entrando ? "disabled" : ""}>${S.entrando ? "Entrando…" : "Entrar na mentoria"}<span aria-hidden="true">→</span></button>
-        <p class="ent-nota" style="margin-top:20px">Acesso reservado às alunas da mentoria.</p>
+        <button class="ent-entrar" ${S.entrando ? "disabled" : ""}>${S.entrando ? "Entrando…" : h(txtEntrada(ENT, "botaoTexto"))}<span aria-hidden="true">→</span></button>
+        <p class="ent-nota" style="margin-top:20px">${h(txtEntrada(ENT, "nota"))}</p>
       </form>`}
-      <div class="ent-selos">
-        <span><i>✓</i>Acesso protegido</span>
-        <span><i>⌘</i>Dados privados</span>
-        <span><i>♦</i>Turma verificada</span>
-      </div>
+      ${ENT.selos === "nao" ? "" : `<div class="ent-selos">
+        <span><i>✓</i>${h(txtEntrada(ENT, "selo1"))}</span>
+        <span><i>⌘</i>${h(txtEntrada(ENT, "selo2"))}</span>
+        <span><i>♦</i>${h(txtEntrada(ENT, "selo3"))}</span>
+      </div>`}
     </div></div>`;
   }
 

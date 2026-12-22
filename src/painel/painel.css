@@ -7410,3 +7410,24 @@ select.cxv-in option { color: #111; }
 .tp-cel[aria-pressed="true"] { color: #d6b36a; background: rgba(214, 179, 106, .1); }
 body.cl2-aberto { padding-right: 470px; }
 @media (max-width: 900px) { body.cl2-aberto { padding-right: 0; } .cl2-gaveta { width: 100%; } }
+
+/* Configurações → Menu inicial (tela de entrada do app, 0156). */
+.ent-logo-l { display: flex; align-items: center; gap: 16px; margin: 10px 0 14px; }
+.ent-logo-pv { display: grid; place-items: center; width: 120px; height: 88px; padding: 8px; background: #000; border: 1px solid #34343a; border-radius: 10px; }
+.ent-logo-pv img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ent-logo-bts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ent-up { cursor: pointer; }
+.ent-tam { display: block; margin: 12px 0 4px; }
+.ent-tam > span { display: flex; justify-content: space-between; font-size: 13px; color: var(--texto-2, #b9b2a5); }
+.ent-tam b { font-weight: 500; color: #d6b36a; }
+.ent-tam input[type="range"] { width: 100%; accent-color: #d6b36a; }
+.ent-2, .ent-3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.ent-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ent-cores { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 14px; margin-top: 14px; }
+.ent-cor { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--texto-2, #b9b2a5); }
+.ent-cor-c { display: flex; align-items: center; gap: 6px; }
+.ent-cor-c input[type="color"] { flex: none; width: 38px; height: 38px; padding: 2px; background: #16161a; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
+.ent-cor-c .campo { min-width: 0; height: 38px; font-family: ui-monospace, monospace; font-size: 13px; text-transform: uppercase; }
+.ent-cor-x { flex: none; width: 30px; height: 30px; padding: 0; font-size: 18px; line-height: 1; color: #a5adb8; background: none; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
+.ent-chk { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; font-size: 14px; }
+@media (max-width: 700px) { .ent-2, .ent-3 { grid-template-columns: 1fr; } }
