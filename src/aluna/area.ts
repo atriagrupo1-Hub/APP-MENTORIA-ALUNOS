@@ -978,13 +978,16 @@ export function montar(raiz: HTMLElement) {
       const q = norm(inp.value.trim()); if (q.length < 2) { res.innerHTML = ""; return; }
       const out = [];
       MODS().forEach((md, mi) => md.aulas.forEach((au, ai) => { if (norm(au.titulo).includes(q)) out.push(`<button data-a="aula" data-m="${mi}" data-i="${ai}"><b>${h(au.titulo)}</b><em>${h(md.rot)} ${md.num}</em></button>`); }));
-      for (const x of PRESENTES()) {
+      const todos = CATS().flatMap((c, ci) => c.cursos.map((curso, i) => ({ c, ci, i, curso }))).filter((x) => !x.curso.vazia);
+      for (const x of todos) {
         if (norm(x.curso.nome).includes(q)) out.push(`<button ${ehEbook(x.curso) ? 'data-a="ebook"' : 'data-a="curso-pres"'} data-v="${x.ci}-${x.i}"><b>${h(x.curso.nome)}</b><em>${h(x.c.nome)}</em></button>`);
         x.curso.itens.forEach((t, j) => { if (norm(t.titulo).includes(q)) out.push(`<button data-a="presente" data-v="${x.ci}-${x.i}-${j}"><b>${h(t.titulo)}</b><em>${h(x.curso.nome)}</em></button>`); });
       }
       res.innerHTML = out.slice(0, 30).join("") || `<p class="apoio">Nada encontrado.</p>`;
     };
     inp.addEventListener("input", achar); inp.focus();
+    // Tocou num resultado: a busca fecha (se a ação não abriu outra janela no lugar).
+    res.addEventListener("click", (e) => { if (e.target.closest("[data-a]")) setTimeout(() => { if (camada.querySelector(".ig-busca-in")) camada.innerHTML = ""; }, 0); });
   }
   /** Carrossel do Início geral: os pontinhos e o "01 / 05" seguem o deslize; passa sozinho a cada 6 s. */
   let igTimer = 0;
