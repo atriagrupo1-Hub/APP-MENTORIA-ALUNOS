@@ -173,7 +173,8 @@ export function montar(raiz: HTMLElement) {
     // Tudo de uma vez: a pergunta dos presentes sai assim que o catálogo chega,
     // sem esperar o resto.
     // Versão do app (0103): na prévia do painel vem do painel; para a aluna, o banco decide pelos acessos dela.
-    const pVersao = PREVIA_PAINEL ? Promise.resolve(new URLSearchParams(location.search).get("versao") === "geral" ? "geral" : "mentoria") : api.minhaVersao().catch(() => "mentoria");
+    // Uma versão só (decisão do dono, 22/12/2026): todos veem a versão mentoria. A versão geral ficou guardada, sem uso.
+    const pVersao = Promise.resolve("mentoria");
     const pCat = api.carregarCatalogo();
     const pProd = pCat.then((c) => api.produtosLiberados(c.produtos.filter((x) => x.id !== c.produtoJornada && !x.modulos.length).map((x) => x.id))).catch(() => new Set());
     const [perfil, cat, libs, abert, prodLib, inicio] = await Promise.all([api.meuPerfil(), pCat, api.minhasAulas(), api.minhasAberturas().catch(() => new Map()), pProd, pVersao.then((v) => api.dadosDoInicio(v === "geral")).catch(() => null)]);
