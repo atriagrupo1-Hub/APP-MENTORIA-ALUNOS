@@ -1659,3 +1659,4 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 .ig-cursos { max-width: 760px; margin: 0 auto; padding: 22px 16px 0; }
 .ig-cursos { display: flex; flex-direction: column; gap: 18px; }
 .ig-cursos .mh-card { margin: 0; }
+.ig-vers { max-width: 760px; margin: 0 auto; padding: 6px 16px 4px; }

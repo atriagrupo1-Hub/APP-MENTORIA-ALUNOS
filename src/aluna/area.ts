@@ -758,25 +758,12 @@ export function montar(raiz: HTMLElement) {
     const dois = (k) => String(k).padStart(2, "0");
     return `
     <div class="ig">
-      ${slides.length ? `
-      <section class="ig-hero" aria-label="Destaques">
-        <div class="ig-trilho" data-ig-trilho>${slides.map((sd, k) => `
-          <button class="ig-slide" ${sd.alvo} aria-label="${h(sd.tit)}">
-            ${sd.img ? `<span class="ig-slide-img">${img(sd.img, "")}</span>` : ""}<span class="ig-slide-veu" aria-hidden="true"></span>
-            <span class="ig-slide-in"><span class="ig-rot">${h(sd.rot)}</span><span class="ig-tit">${h(sd.tit)}</span><span class="ig-linha" aria-hidden="true"></span>
-              ${sd.desc ? `<span class="ig-desc">${h(sd.desc)}</span>` : ""}<span style="flex:1"></span>
-              <span class="ig-cta"><span>${h(sd.bt)}</span>${IG.seta}</span></span>
-            <span class="ig-cont"><b>${dois(k + 1)}</b> / ${dois(slides.length)}</span>
-          </button>`).join("")}</div>
-        ${slides.length > 1 ? `<div class="ig-pontos">${slides.map((_, k) => `<button data-a="ig-slide" data-v="${k}" aria-label="Destaque ${k + 1}"${k === 0 ? ' class="on"' : ""}></button>`).join("")}</div>` : ""}
-      </section>` : ""}
+      ${versiculoHoje() ? `<div class="ig-vers">${versiculoHoje()}</div>` : ""}
       ${filas.length > 1 ? `<div class="ig-atalhos">
         <button data-a="ir" data-v="presentes"><i>${IG.tudo}</i><span>Tudo</span></button>
         ${filas.map((x) => `<button ${ehEbook(x.curso) ? `data-a="ebook"` : `data-a="curso-pres"`} data-v="${x.ci}-${x.i}"><i>${icPresente(x.c, x.curso) || IG.tudo}</i><span>${h(x.curso.nome)}</span></button>`).join("")}
       </div>` : ""}
-      ${versNo("topo")}${versNo("mensagem")}
       ${cursosGeral().length ? `<section class="ig-cursos" aria-label="Cursos">${cursosGeral().map(cardCursoGeral).join("")}</section>` : ""}
-      ${versNo("depois")}
       ${!filas.length ? `<div class="vazio" style="margin:22px 16px">Em breve, conteúdos para você.</div>` : ""}
     </div>`;
   }
