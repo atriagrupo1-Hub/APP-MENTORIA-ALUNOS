@@ -3743,7 +3743,7 @@ export function montar(app: HTMLElement) {
     return `
       <div class="cfg-grade">
         <form data-f="cfg-aparencia" class="cfg-painel cfg-form" id="cfgApar">
-          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.aparencia}</span><div><h2>Aparência</h2><p>Personalize as cores, fontes, imagens e estilo visual do aplicativo da aluna.</p></div></div>
+          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.aparencia}</span><div><h2>Aparência</h2><p>Personalize as cores, fontes, imagens e estilo visual do aplicativo do aluno.</p></div></div>
           <div class="cfg-bloco">
             <h3>Tema geral ${dicaCampo(`A combinação de cores do app inteiro. O tema vale para a aluna que ainda não escolheu Claro ou Escuro no Perfil dela.`, "cfg.tema-geral")}</h3><p class="cfg-sub">Escolha o tema de cores principal do aplicativo.</p>
             <div class="cfg-temas">${Object.entries(TEMAS).map(([k, [nm, p0]]) => `<label class="cfg-tema"><input type="radio" name="aTema" value="${k}" ${A.tema === k ? "checked" : ""} /><span class="cfg-tema-cx" style="background:${p0.fundo}"><span class="cfg-tema-cel" style="border-color:${p0.primaria};background:${p0.cards}">${capa0 ? `<img src="${h(capa0)}" alt="" />` : ""}<i style="background:${p0.primaria}"></i></span></span><em>${nm}</em></label>`).join("")}</div>

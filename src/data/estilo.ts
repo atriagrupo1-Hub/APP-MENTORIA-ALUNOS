@@ -178,11 +178,11 @@ export const PARTES_INICIO: ParteTela[] = [
   { k: "modtitulo", nome: "Título do módulo", desc: "", tipo: "texto", sel: "html .grade-mod.gm-modulos .mc-tit" },
   { k: "moddesc", nome: "Texto do módulo", desc: "A descrição e o número de aulas.", tipo: "texto", sel: "html .grade-mod.gm-modulos .mc-desc, html .grade-mod.gm-modulos .mc-meta" },
   { k: "modtit", nome: "Título da tela Módulos", desc: "O nome no alto da tela Módulos (ex.: Todos os módulos).", tipo: "texto", sel: ".todos-mod" },
-  { k: "mbaberto", nome: "Botão aberto do menu", desc: "Fundo, linha e cantos do botão da tela em que a aluna está.", tipo: "card", sel: ".nav-base button[aria-current=\"page\"]", extra: ".nav-base button[aria-current=\"page\"]::before{display:none !important}" },
+  { k: "mbaberto", nome: "Botão aberto do menu", desc: "Fundo, linha e cantos do botão da tela em que o aluno está.", tipo: "card", sel: ".nav-base button[aria-current=\"page\"]", extra: ".nav-base button[aria-current=\"page\"]::before{display:none !important}" },
   { k: "mbtodos", nome: "Texto de todos os botões do menu", desc: "Os nomes dos botões do menu de baixo (todos de uma vez).", tipo: "texto", sel: ".nav-base button, .nav-base .nb-link" },
   { k: "menutexto", nome: "Nomes do menu", desc: "Início, Módulos… (os que não estão abertos).", tipo: "texto", sel: ".nav-base button:not([aria-current]), .nav-base .nb-link" },
   { k: "menuicone", nome: "Ícones do menu", desc: "Os ícones dos botões que não estão abertos.", tipo: "texto", sel: ".nav-base button:not([aria-current]) svg, .nav-base .nb-link svg", svg: true },
-  { k: "menuativo", nome: "Botão aberto do menu", desc: "Nome e ícone da tela em que a aluna está.", tipo: "texto", sel: ".nav-base button[aria-current=\"page\"], .nav-base button[aria-current=\"page\"] svg", svg: true },
+  { k: "menuativo", nome: "Botão aberto do menu", desc: "Nome e ícone da tela em que o aluno está.", tipo: "texto", sel: ".nav-base button[aria-current=\"page\"], .nav-base button[aria-current=\"page\"] svg", svg: true },
 ];
 
 /** As partes da tela Perfil (Configurações → Perfil, 0101). */
