@@ -857,6 +857,15 @@ export function montar(raiz: HTMLElement) {
       const nome = (it.rotulo || "").trim();
       if (it.id === "tudo") { bts.push(`<button data-a="ir" data-v="presentes"><i>${ICS[it.icone] || IG.tudo}</i><span>${h(nome || "Tudo")}</span></button>`); continue; }
       if (String(it.id).startsWith("link:")) { const u = String(it.id).slice(5); if (/^https?:\/\//.test(u)) bts.push(`<a href="${h(u)}" target="_blank" rel="noopener"><i>${ICS[it.icone] || ICS.estrela}</i><span>${h(nome || "Link")}</span></a>`); continue; }
+      const idS = String(it.id), ic2 = (pd) => ICS[it.icone] || ICS[pd];
+      if (idS.startsWith("curso:")) { const pid = idS.slice(6); let alvo = "";
+        CATS().forEach((c, ci) => c.cursos.forEach((cu, i) => { if (!alvo && cu.id === pid) alvo = ehEbook(cu) ? `data-a="ebook" data-v="${ci}-${i}"` : `data-a="curso-pres" data-v="${ci}-${i}"`; }));
+        if (!alvo && MODS().length) alvo = `data-a="ir" data-v="modulos"`;
+        if (alvo) bts.push(`<button ${alvo}><i>${ic2("video")}</i><span>${h(nome || "Curso")}</span></button>`); continue; }
+      if (idS.startsWith("aula:")) { const aid = idS.slice(5); let alvo = "";
+        CATS().forEach((c, ci) => c.cursos.forEach((cu, i) => cu.itens.forEach((t, j) => { if (!alvo && t.id === aid) alvo = `data-a="presente" data-v="${ci}-${i}-${j}"`; })));
+        MODS().forEach((md, m) => md.aulas.forEach((x, i) => { if (!alvo && x.id === aid) alvo = `data-a="aula" data-m="${m}" data-i="${i}"`; }));
+        if (alvo) bts.push(`<button ${alvo}><i>${ic2("video")}</i><span>${h(nome || "Aula")}</span></button>`); continue; }
       const x = cats.find((y) => "cat:" + y.curso.catAbaId === it.id); if (!x) continue;
       bts.push(`<button ${ehEbook(x.curso) ? `data-a="ebook"` : `data-a="curso-pres"`} data-v="${x.ci}-${x.i}"><i>${ICS[it.icone] || icPresente(x.c, x.curso) || IG.tudo}</i><span>${h(nome || x.curso.nome)}</span></button>`);
     }

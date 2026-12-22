@@ -7632,3 +7632,16 @@ body.cl2-aberto { padding-right: 470px; }
 .mcx-cor-c .campo { min-width: 0; height: 36px; font: 500 12px ui-monospace, monospace; text-transform: uppercase; }
 .cfg-icmenu svg { width: 18px; height: 18px; }
 .mcx-novo { position: relative; display: inline-block; margin-top: 12px; } .mcx-novo .mcx-add { margin-top: 0; } .mcx-novo-m { left: 0; right: auto; min-width: 260px; max-height: 320px; overflow: auto; }
+/* Menu central → "+ Novo botão": nome e vínculo (categoria, curso, aula, tudo ou link). */
+.mcn-fundo { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; padding: 20px; background: rgba(5, 6, 8, .75); }
+.mcn-jan { width: min(520px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 10px; padding: 20px; overflow: hidden; background: #222227; border: 1px solid #34343a; border-radius: 12px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
+.mcn-jan h3 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+.mcn-jan .exm-g { margin-bottom: 4px; }
+.mcn-lista { flex: 1; min-height: 160px; max-height: 340px; overflow-y: auto; padding: 4px; background: #16161a; border: 1px solid #34343a; border-radius: 8px; }
+.mcn-g { display: block; margin: 8px 6px 4px; font: 400 10.5px ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: #8a8378; }
+.mcn-op { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 10px; text-align: left; color: #e8e6e1; background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; font: inherit; }
+.mcn-op:hover { background: #222227; }
+.mcn-op.on { border-color: rgba(214, 179, 106, .5); background: rgba(214, 179, 106, .08); }
+.mcn-op b { font-size: 13.5px; font-weight: 500; }
+.mcn-op small { font-size: 11.5px; color: #8a8378; }
+.mcn-pe { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
