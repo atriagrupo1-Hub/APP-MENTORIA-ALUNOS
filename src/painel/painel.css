@@ -7593,3 +7593,7 @@ body.cl2-aberto { padding-right: 470px; }
 .el-cf-l b { color: #e8e6e1; }
 .el-cf-in { width: 100%; height: 40px; }
 .el-bt:disabled { opacity: .4; cursor: default; }
+.exm-deg { display: block; height: 44px; border: 1px solid #3d4048; border-radius: 8px; }
+.exm-dir button { width: 38px; font-size: 15px; }
+.exm-pres { flex-wrap: wrap; }
+.exm-prb { width: 30px; height: 30px; border-radius: 8px; }

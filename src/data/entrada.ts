@@ -6,7 +6,7 @@
  * "Aparência do card" dos produtos.
  */
 export interface EstTexto { f: string; t: number; n: boolean; i: boolean; a: string; c: string; sh: boolean; shc: string; shb: number; sho: number }
-export interface VisParte { fundo: string; borda: string; esp: number; raio: number; sh: boolean; shc: string; shx: number; shy: number; shb: number; sho: number; largura?: string; icone?: boolean }
+export interface VisParte { tipo?: string; fundo2?: string; ang?: number; fundo: string; borda: string; esp: number; raio: number; sh: boolean; shc: string; shx: number; shy: number; shb: number; sho: number; largura?: string; icone?: boolean }
 export type Entrada = Partial<Record<keyof typeof ENTRADA_PADRAO, string>> & { est?: Record<string, Partial<EstTexto>>; vis?: Record<string, Partial<VisParte>> };
 
 /** Os textos de sempre (o que aparece quando o campo fica vazio). */
@@ -77,7 +77,10 @@ export function cssEntrada(e: Entrada): string {
   }
   for (const [k, x] of Object.entries(e.vis || {})) {
     const B = VIS_BASE[k]; if (!B || !x) continue; const d: string[] = [];
-    if (cor(x.fundo)) d.push(`background:${cor(x.fundo)}!important`);
+    if (x.tipo === "degrade" && cor(x.fundo) && cor(x.fundo2)) {
+      const ang = num(x.ang, -1, 360) ?? 180;
+      d.push(`background:${ang < 0 ? `radial-gradient(circle at 50% 25%,${cor(x.fundo)},${cor(x.fundo2)} 75%)` : `linear-gradient(${ang}deg,${cor(x.fundo)},${cor(x.fundo2)})`}!important`);
+    } else if (cor(x.fundo)) d.push(`background:${cor(x.fundo)}!important`);
     if (k !== "tela") {
       const esp = num(x.esp, 0, 10); if (esp !== null) d.push(`border-width:${esp}px!important;border-style:solid!important`);
       if (cor(x.borda)) d.push(`border-color:${cor(x.borda)}!important`);

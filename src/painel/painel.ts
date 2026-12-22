@@ -3917,6 +3917,8 @@ export function montar(app: HTMLElement) {
   /* Menu inicial no padrão do produto (pedido do dono, 22/12/2026): etapas com ✓, campos com "?",
    * Corrigir texto e, na Aparência, "Aa Estilo" para cada texto e "Editar" para cada parte. */
   const PASSOS_ENT: [string, string][] = [["logo", "Logo"], ["textos", "Textos do topo"], ["card", "Texto do card"], ["selos", "Selos"], ["aparencia", "Aparência"]];
+  /** Degradês prontos (inspirados em uiGradients / cssgradient.io, no tom do app). */
+  const DEG_PRONTOS: [string, string, string][] = [["#3a2c12", "#000000", "Ouro noturno"], ["#f3d995", "#a47a3c", "Dourado"], ["#2a2214", "#0b0a0d", "Âmbar escuro"], ["#141e30", "#243b55", "Azul profundo"], ["#0f2027", "#2c5364", "Noite azul"], ["#41295a", "#2f0743", "Roxo místico"], ["#3a1c1c", "#000000", "Vinho"], ["#ffffff", "#f1e6cc", "Luz"]];
   const FONTES_ENT = ["Lato", "Inter", "Manrope", "Montserrat", "Poppins", "Cormorant Garamond", "Cinzel", "Playfair Display"];
   const CORES_REC_ENT = ["#FFFFFF", "#D4B35A", "#F1E6CC", "#9A9DA3", "#000000"];
   const estAtual = (k: string): EstTexto => ({ ...EST_BASE[k], ...(entRascunho().est?.[k] || {}) } as EstTexto);
@@ -3945,7 +3947,13 @@ export function montar(app: HTMLElement) {
     }
     const v = visAtual(k), B = VIS_BASE[k];
     return `<div class="exm-pn" role="dialog" aria-label="Visual · ${h(B.nome)}">${topo("Visual · " + h(B.nome))}
-      <div class="exm-b"><span class="exm-t exm-tb">Cores</span>${corL("Fundo", "fundo", v.fundo)}${k === "tela" ? "" : corL("Borda", "borda", v.borda)}</div>
+      <div class="exm-b"><span class="exm-t exm-tb">Cores</span>
+        <span class="exm-ch exm-ch2"><button type="button" data-a="exm-set" data-v="tipo:solido" class="${v.tipo !== "degrade" ? "on" : ""}">Cor sólida</button><button type="button" data-a="exm-set" data-v="tipo:degrade" class="${v.tipo === "degrade" ? "on" : ""}">Degradê</button></span>
+        ${v.tipo === "degrade" ? `<span class="exm-deg" style="background:${(v.ang ?? 180) < 0 ? `radial-gradient(circle at 50% 25%,${v.fundo},${v.fundo2 || "#000000"} 75%)` : `linear-gradient(${v.ang ?? 180}deg,${v.fundo},${v.fundo2 || "#000000"})`}"></span>
+        ${corL("Cor 1", "fundo", v.fundo)}${corL("Cor 2", "fundo2", v.fundo2 || "#000000")}
+        <span class="exm-t">Direção</span><span class="exm-seg exm-dir" role="group" aria-label="Direção do degradê">${[[180, "↓", "De cima para baixo"], [0, "↑", "De baixo para cima"], [90, "→", "Da esquerda para a direita"], [135, "↘", "Diagonal"], [45, "↗", "Diagonal para cima"], [-1, "◎", "Do centro para fora"]].map(([a, t, r]) => `<button type="button" data-a="exm-set" data-v="ang:${a}" class="${(v.ang ?? 180) === a ? "on" : ""}" aria-label="${r}" title="${r}">${t}</button>`).join("")}</span>
+        <span class="exm-t">Prontos</span><span class="exm-rec exm-pres">${DEG_PRONTOS.map(([c1, c2, n], i) => `<button type="button" class="exm-rb exm-prb" style="background:linear-gradient(180deg,${c1},${c2})" data-a="exm-set" data-v="preset:${i}" aria-label="${n}" title="${n}"></button>`).join("")}</span>` : corL("Fundo", "fundo", v.fundo)}
+        ${k === "tela" ? "" : corL("Borda", "borda", v.borda)}</div>
       ${k === "tela" ? "" : `${faixa("Espessura da borda", "esp", v.esp, 0, 6, "px", B.esp)}${faixa("Cantos arredondados", "raio", v.raio, 0, 40, "px", B.raio)}
       <div class="exm-b exm-sb"><div class="exm-shcab"><span class="exm-t exm-tb">Sombra</span>${tgl(v.sh, "sh:alternar", "Sombra")}</div>
         ${corL("Cor da sombra", "shc", v.shc, !v.sh)}${faixa("Posição horizontal", "shx", v.shx, -30, 30, "px", B.shx, !v.sh)}${faixa("Posição vertical", "shy", v.shy, -30, 30, "px", B.shy, !v.sh)}${faixa("Desfoque", "shb", v.shb, 0, 80, "px", B.shb, !v.sh)}${faixa("Opacidade", "sho", v.sho, 0, 100, "%", B.sho, !v.sh)}</div>`}
@@ -9926,6 +9934,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "exm-set": { const [c, v] = d.v.split(/:(.*)/s); const [tipo, k] = ui.exmPn.split(":");
         if (c === "estilo") { exmSet("n", v === "n" ? !estAtual(k).n : false); exmSet("i", v === "i" ? !estAtual(k).i : false); }
         else if (c === "sh" || c === "icone") exmSet(c, tipo === "txt" ? !estAtual(k)[c as "sh"] : c === "icone" ? visAtual(k).icone === false : !visAtual(k).sh);
+        else if (c === "preset") { const pr = DEG_PRONTOS[Number(v)]; if (pr) { exmSet("tipo", "degrade"); exmSet("fundo", pr[0]); exmSet("fundo2", pr[1]); } }
+        else if (c === "tipo" && v === "degrade" && !visAtual(k).fundo2) { exmSet("tipo", v); exmSet("fundo2", "#000000"); exmSet("ang", 180); }
         else exmSet(c, /^-?\d+$/.test(v) ? Number(v) : v);
         break; }
       case "ent-limpar": { const E = entRascunho(); delete (E as Record<string, string>)[d.v]; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
