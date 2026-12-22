@@ -4007,7 +4007,7 @@ export function montar(app: HTMLElement) {
           <span class="exm-barra"><i style="width:${pct}%"></i></span>
           <span class="exm-chips" role="tablist">${PASSOS_ENT.map(([k, t], i) => `<button type="button" role="tab" class="exm-chip${k === sec ? " on" : ""}${i < iSec ? " feito" : ""}" data-a="ent-sec" data-v="${k}" aria-selected="${k === sec}">${i < iSec ? "✓ " : ""}${t}</button>`).join("")}</span>
           <div class="exm-corpo">${corpo[sec]}</div>
-          <div class="exm-rodape"><button type="button" class="exm-bt" data-a="ent-cancelar">Cancelar</button><button type="button" class="ent-link" data-a="ent-padrao">Voltar tudo ao padrão</button><span class="exm-esp"></span>${iSec > 0 ? `<button type="button" class="exm-bt" data-a="ent-volta">Voltar</button>` : ""}${ult ? `<button type="submit" class="exm-bt ouro">Salvar</button>` : `<button type="button" class="exm-bt ouro" data-a="ent-prox">Próximo</button>`}</div>
+          <div class="exm-rodape"><button type="button" class="exm-bt" data-a="ent-cancelar">Cancelar</button><span class="exm-esp"></span>${iSec > 0 ? `<button type="button" class="exm-bt" data-a="ent-volta">Voltar</button>` : ""}${ult ? `<button type="submit" class="exm-bt ouro">Salvar</button>` : `<button type="button" class="exm-bt ouro" data-a="ent-prox">Próximo</button>`}</div>
           ${painelEntrada()}
         </form>
         ${previaCfgBox("")}
