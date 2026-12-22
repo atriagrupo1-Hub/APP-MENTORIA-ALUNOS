@@ -7588,3 +7588,4 @@ body.cl2-aberto { padding-right: 470px; }
 .exm .ent-slot.cheio img { padding: 12px; }
 .exm .ent-slot-nota { margin-bottom: 16px; }
 .exm-tit .exm-ajb { font-size: 11px; }
+.ent-lgb:disabled { opacity: .4; cursor: default; }
