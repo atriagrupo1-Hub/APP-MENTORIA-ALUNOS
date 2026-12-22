@@ -7377,3 +7377,18 @@ select.cxv-in option { color: #111; }
 .cm-curtir:focus-visible { outline: 1px solid rgba(214, 179, 106, .4); outline-offset: 2px; }
 @keyframes cmCurtir { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .cm-curtir.on svg { animation: none; } }
+
+/* Celular ao lado (botão do topo): o app do aluno ao vivo numa gaveta à direita. */
+.cl2-gaveta { position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; gap: 12px; padding: 14px 18px 18px; background: #16161a; border-left: 1px solid #34343a; }
+.cl2-gaveta[hidden] { display: none; }
+.cl2-cab { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #d9d2c4; }
+.cl2-cab span { flex: 1; }
+.cl2-bt { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: #d9d2c4; background: none; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
+.cl2-bt:hover { background: #2a2a30; }
+.cl2-bt svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cl2-fone { flex: 1; min-height: 0; display: flex; justify-content: center; }
+.cl2-tela { position: relative; height: 100%; max-height: 844px; aspect-ratio: 390 / 844; overflow: hidden; background: #000; border: 8px solid #2a2a30; border-radius: 36px; }
+.cl2-tela iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #000; }
+.tp-cel[aria-pressed="true"] { color: #d6b36a; background: rgba(214, 179, 106, .1); }
+body.cl2-aberto { padding-right: 400px; }
+@media (max-width: 900px) { body.cl2-aberto { padding-right: 0; } .cl2-gaveta { width: 100%; } }

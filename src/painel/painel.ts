@@ -1028,6 +1028,36 @@ export function montar(app: HTMLElement) {
     }
     if (fase === "ok") { el.classList.add("pronto"); el.querySelector(".sv-txt")!.textContent = "Salvo com sucesso!"; setTimeout(() => telaSalvando("fim"), 1400); }
   }
+  /*
+   * Celular ao lado: o app do aluno de verdade (/?previa=1) numa gaveta fixa à direita.
+   * Fica fora do desenho do painel, para não recarregar a cada render; recarrega
+   * sozinho depois de cada alteração salva, e no botão ↻.
+   */
+  let celLadoAberto = false, celLado: HTMLDivElement | null = null;
+  function ajustarCelLado() {
+    if (!celLado) return;
+    const tela = celLado.querySelector<HTMLDivElement>(".cl2-tela"), fr = celLado.querySelector<HTMLIFrameElement>("iframe");
+    if (!tela || !fr) return;
+    const k = tela.clientWidth / 390;
+    Object.assign(fr.style, { width: "390px", height: tela.clientHeight / k + "px", transform: `scale(${k})` });
+  }
+  function alternarCelLado() {
+    celLadoAberto = !celLadoAberto;
+    document.body.classList.toggle("cl2-aberto", celLadoAberto);
+    if (!celLadoAberto) { if (celLado) celLado.hidden = true; return; }
+    if (!celLado) {
+      celLado = document.createElement("div"); celLado.className = "cl2-gaveta"; celLado.setAttribute("role", "complementary"); celLado.setAttribute("aria-label", "App no celular");
+      celLado.innerHTML = `<div class="cl2-cab"><span>App do aluno · ao vivo</span><button type="button" class="cl2-bt" data-cl2="recarregar" aria-label="Recarregar o app" title="Recarregar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg></button><button type="button" class="cl2-bt" data-cl2="fechar" aria-label="Fechar o celular" title="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="cl2-fone"><div class="cl2-tela"><iframe title="App do aluno no celular" src="/?previa=1"></iframe></div></div>`;
+      celLado.addEventListener("click", (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-cl2]"); if (!b) return;
+        if (b.dataset.cl2 === "fechar") { alternarCelLado(); render(); } else recarregarCelLado();
+      });
+      document.body.append(celLado);
+      new ResizeObserver(ajustarCelLado).observe(celLado);
+    }
+    celLado.hidden = false; ajustarCelLado();
+  }
+  function recarregarCelLado() { if (celLadoAberto) celLado?.querySelector("iframe")?.contentWindow?.location.reload(); }
   async function executar(fn: () => Promise<Resultado>, comTela = false) {
     if (ocupado) return;
     ocupado = true;
@@ -1047,6 +1077,7 @@ export function montar(app: HTMLElement) {
     }
     try { if (eu) S = await lerTudo(eu); } catch (e) { toast(motivo(e)); }
     ocupado = false;
+    if (deuCerto) recarregarCelLado();
     render();
     if (comTela) telaSalvando(deuCerto ? "ok" : "fim");
     // Salvou algo com o celular da prévia à vista: ele recarrega com o que ficou gravado.
@@ -1353,6 +1384,7 @@ export function montar(app: HTMLElement) {
             <kbd class="tp-tecla" aria-hidden="true">↵</kbd>
             <div id="buscaResultados">${resultadosBusca()}</div>
           </div>
+          <button type="button" class="tp-bt tp-cel" data-a="celular" aria-pressed="${celLadoAberto}" aria-label="Ver o app no celular" title="Ver o app no celular"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></button>
           <button type="button" class="tp-bt tp-tema" data-a="tema" aria-label="Trocar para tema ${tema === "claro" ? "escuro" : "claro"}" title="Tema ${tema === "claro" ? "escuro" : "claro"}">${tema === "claro" ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>` : `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>`}</button>
           <span class="est3 tp-sino-w"><button type="button" class="tp-bt" data-a="estado-menu" data-v="sino" aria-haspopup="menu" aria-expanded="${ui.estMenu === "sino"}" aria-label="Notificações">${IC_SINO}${tarefasInicio() ? `<i class="tp-ponto">${tarefasInicio() > 99 ? "99+" : tarefasInicio()}</i>` : ""}</button>${ui.estMenu === "sino" ? `<span class="pf-pop tp-sino-pop" role="menu">
             <span class="tp-pop-tit">Para fazer agora</span>
@@ -8073,6 +8105,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         if (d.v === "lixeira") carregarLixeira();
         window.scrollTo(0, 0);
         break;
+      case "celular": alternarCelLado(); render(); return;
       case "tema": {
         tema = tema === "claro" ? "escuro" : "claro"; try { localStorage.setItem(KT, tema); } catch { /* sem armazenamento */ }
         // A tela inteira passa de um tema para o outro de uma vez, num esmaecer suave.
