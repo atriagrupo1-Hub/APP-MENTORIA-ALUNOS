@@ -1717,3 +1717,11 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 .me-capa img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .me-cont { width: 100%; margin-top: 12px; }
 .me-aulas { display: grid; gap: 10px; margin-top: 14px; }
+
+/* Menu de baixo no padrão de app de celular (22/12): cada botão do mesmo tamanho, nome numa linha só,
+   letra que diminui conforme a quantidade de botões e a largura da tela; nada sai da tela. */
+.nav-base { box-sizing: border-box; max-width: 100vw; overflow: hidden; }
+.nav-base button, .nav-base .nb-link { min-width: 0; padding-left: 2px; padding-right: 2px; }
+.nav-base .nb-t { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; letter-spacing: 0; font-size: calc(min(1em, calc((100vw - 28px) / var(--nb-n, 4) / 6.6)) * var(--nb-k, 1)); }
+.nav-base button svg, .nav-base .nb-link svg { flex: 0 0 auto; }
+html:has(.ig) .nav-base { max-width: calc(100vw - 24px); }

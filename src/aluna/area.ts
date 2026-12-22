@@ -417,14 +417,14 @@ export function montar(raiz: HTMLElement) {
   function navBase(n) {
     const M = MENU(), l = NAVL(), c = M.cores || {};
     const vars = [["--nb-fundo", c.fundo], ["--nb-inativo", c.inativo], ["--nb-ativo", c.ativo], ["--nb-texto", c.texto]].filter(([, v]) => v && /^#[0-9a-f]{6}$/i.test(v)).map(([k, v]) => k + ":" + v).join(";");
-    return `<nav class="nav-base nb-${h(M.estilo || "padrao")} nb-${h(M.tamanho || "medio")}${M.cores ? " nb-cores" : ""}" aria-label="Principal" style="grid-template-columns:repeat(${l.length},1fr);${vars}">${l.map(([id, t, ic, cor]) => {
+    return `<nav class="nav-base nb-${h(M.estilo || "padrao")} nb-${h(M.tamanho || "medio")}${M.cores ? " nb-cores" : ""}" aria-label="Principal" style="grid-template-columns:repeat(${l.length},minmax(0,1fr));--nb-n:${l.length};${vars}">${l.map(([id, t, ic, cor]) => {
       const estilo = cor && /^#[0-9a-f]{6}$/i.test(cor) ? ` style="--nb-ativo:${cor}"` : "";
       if (id.startsWith("mc:")) {
         const b = (MENU().botoes || []).find((y) => y.id === id.slice(3)), al = (b && b.alvos) || [];
         const um = al.length === 1 ? alvoMC(al[0]) : null, at = al.length === 1 ? (um ? um.attr : "") : `data-a="mc-grupo" data-v="${h(b ? b.id : "")}"`;
-        return at ? `<button ${at} ${S.tela === "mcGrupo" && b && S.mcGrupo === b.id ? 'aria-current="page"' : ""}${estilo}>${icNav(id, ic)}${h(t)}</button>` : "";
+        return at ? `<button ${at} ${S.tela === "mcGrupo" && b && S.mcGrupo === b.id ? 'aria-current="page"' : ""}${estilo}>${icNav(id, ic)}<span class="nb-t">${h(t)}</span></button>` : "";
       }
-      return id.startsWith("link:") ? `<a class="nb-link" href="${h(id.slice(5))}" target="_blank" rel="noopener"${estilo}>${icNav(id, ic)}${h(t)}</a>` : `<button data-a="ir" data-v="${id}" ${n === id ? 'aria-current="page"' : ""}${estilo}>${icNav(id, ic)}${h(t)}</button>`;
+      return id.startsWith("link:") ? `<a class="nb-link" href="${h(id.slice(5))}" target="_blank" rel="noopener"${estilo}>${icNav(id, ic)}<span class="nb-t">${h(t)}</span></a>` : `<button data-a="ir" data-v="${id}" ${n === id ? 'aria-current="page"' : ""}${estilo}>${icNav(id, ic)}<span class="nb-t">${h(t)}</span></button>`;
     }).join("")}</nav>`;
   }
   const meusNav = () => (NAVL().some((y) => y[0] === "meus-cursos") ? "meus-cursos" : "perfil");
@@ -453,8 +453,22 @@ export function montar(raiz: HTMLElement) {
       const cfg = app.querySelector(".config");
       if (cfg && cfgTopo !== null) { cfg.classList.add("sem-anim"); const c = cfg.querySelector(".config-corpo"); if (c) c.scrollTop = cfgTopo; window.scrollTo(0, pagTopo); }
       encaixarVideo();
+      ajustarNav(); requestAnimationFrame(() => ajustarNav());
     }
   }
+  /** Menu de baixo: diminui a letra até todos os nomes caberem numa linha (mínimo 9 px), como nos apps de celular. */
+  function ajustarNav() {
+    const n = document.querySelector(".nav-base"); if (!n) return;
+    n.style.setProperty("--nb-k", "1");
+    const ts = [...n.querySelectorAll(".nb-t")]; if (!ts.length) return;
+    let k = 1;
+    for (const t of ts) if (t.scrollWidth > t.clientWidth) k = Math.min(k, (t.clientWidth - 2) / t.scrollWidth);
+    const px = parseFloat(getComputedStyle(ts[0]).fontSize) || 12;
+    if (k < 1) n.style.setProperty("--nb-k", String(Math.max(k, 9 / px).toFixed(3)));
+  }
+  addEventListener("resize", () => ajustarNav());
+  // A fonte do menu chega depois: mede de novo quando ela carrega.
+  try { if (document.fonts) { document.fonts.ready.then(() => ajustarNav()); document.fonts.addEventListener("loadingdone", () => ajustarNav()); } } catch { /* */ }
   function renderReal() {
     if (!Number.isInteger(S.letra) || S.letra < 0 || S.letra >= TAM.length) S.letra = 0;
     document.documentElement.style.fontSize = TAM[S.letra] + "px";
