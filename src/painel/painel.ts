@@ -16,7 +16,7 @@ import * as seg from "./seguranca";
 import { vigiarVersao, fimDaCarga } from "./versao";
 import { criarColaboradores, AREAS_GRUPOS, FUNCOES, TIPOS as TIPOS_ACESSO, type Colab as ColabInfo } from "./colaboradores";
 import { supabase } from "@/data/supabase";
-import { ENTRADA_PADRAO, EST_BASE, VIS_BASE, txtEntrada, type Entrada, type EstTexto, type VisParte } from "@/data/entrada";
+import { ENTRADA_PADRAO, EST_BASE, VIS_BASE, TEXTOS_ENTRADA, txtEntrada, type Entrada, type EstTexto, type VisParte } from "@/data/entrada";
 import { corrigirTexto } from "./corrigirTexto";
 import { enderecoDaMentoria } from "@/enderecos";
 import * as api from "@/data/api";
@@ -3906,7 +3906,8 @@ export function montar(app: HTMLElement) {
    */
   let entSalvo: Entrada | null = null, entCarregando = false;
   function entRascunho(): Entrada {
-    if (!ui.entCfg) ui.entCfg = { ...(entSalvo || {}) };
+    // Os campos já vêm preenchidos com o texto em uso; apagar um deixa ele fora do app.
+    if (!ui.entCfg) { const E: Entrada = { ...(entSalvo || {}) }; for (const k of TEXTOS_ENTRADA) E[k] = txtEntrada(E, k); ui.entCfg = E; }
     return ui.entCfg;
   }
   function carregarEntrada() {
@@ -3964,10 +3965,10 @@ export function montar(app: HTMLElement) {
   }
   function cfgEntrada() {
     if (!entSalvo) { carregarEntrada(); return `<div class="cfg-painel"><p class="cfg-sub">Carregando…</p></div>`; }
-    const E = entRascunho(), P = ENTRADA_PADRAO as Record<string, string>;
+    const E = entRascunho();
     const sec = PASSOS_ENT.some(([k]) => k === ui.entSec) ? ui.entSec : "logo", iSec = PASSOS_ENT.findIndex(([k]) => k === sec);
     const pct = Math.round(((iSec + 1) / PASSOS_ENT.length) * 100);
-    const campo = (k: keyof typeof ENTRADA_PADRAO, rot: string, ajuda: string, max = 60, corrigir = false) => { const val = (E[k] ?? "") as string; return `<div class="exm-g"><label class="exm-rot" for="ent_${k}">${rot} ${ajE(ajuda)}</label><input class="campo exm-in" id="ent_${k}" data-ent="${k}" value="${h(val)}" maxlength="${max}" placeholder="${h(P[k])}" autocomplete="off" />${corrigir ? `<span class="exm-pe"><button type="button" class="exm-ia" data-a="ent-corrigir" data-v="${k}">${svE('<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M5 17l.8 2.2L8 20l-2.2.8L5 23l-.8-2.2L2 20l2.2-.8z"/>')}Corrigir texto</button><span class="exm-cont">${val.length}/${max}</span></span>` : ""}</div>`; };
+    const campo = (k: keyof typeof ENTRADA_PADRAO, rot: string, ajuda: string, max = 60, corrigir = false) => { const val = (E[k] ?? "") as string; return `<div class="exm-g"><label class="exm-rot" for="ent_${k}">${rot} ${ajE(ajuda)}</label><input class="campo exm-in" id="ent_${k}" data-ent="${k}" value="${h(val)}" maxlength="${max}" placeholder="Em branco: não aparece no app" autocomplete="off" />${corrigir ? `<span class="exm-pe"><button type="button" class="exm-ia" data-a="ent-corrigir" data-v="${k}">${svE('<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M5 17l.8 2.2L8 20l-2.2.8L5 23l-.8-2.2L2 20l2.2-.8z"/>')}Corrigir texto</button><span class="exm-cont">${val.length}/${max}</span></span>` : ""}</div>`; };
     const IC_VIS: Record<string, string> = { tela: '<rect x="4" y="3" width="16" height="18" rx="2"/>', card: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16"/>', campos: '<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 12h6"/>', botao: '<rect x="3" y="8" width="18" height="8" rx="4"/>' };
     const valTxt: Record<string, string> = { sobre: txtEntrada(E, "sobre"), frase: txtEntrada(E, "frase1"), titulo: txtEntrada(E, "titulo"), rotulos: txtEntrada(E, "rotNome") + " · " + txtEntrada(E, "rotCodigo"), campos: txtEntrada(E, "phNome"), botao: txtEntrada(E, "botaoTexto"), nota: txtEntrada(E, "nota"), selos: [txtEntrada(E, "selo1"), txtEntrada(E, "selo2"), txtEntrada(E, "selo3")].join(" · ") };
     const corpo: Record<string, string> = {
@@ -3975,10 +3976,10 @@ export function montar(app: HTMLElement) {
             <div class="ent-slot-cab"><b>Logo</b><span>OPCIONAL · 600 × 440 PX</span></div>
             ${E.logo === "-" ? `<button type="button" class="ent-slot vazio" data-a="ent-logo-trocar" data-ent-solta="1">${svE('<path d="M4 16v3h16v-3M12 4v11M7.5 8.5L12 4l4.5 4.5"/>')}<b>Enviar imagem</b><span>ou arraste aqui</span></button>` : `<div class="ent-slot cheio" data-ent-solta="1"><img src="${h(E.logo || "/marca-aion.png")}" alt="Logo atual" /></div>`}
             <div class="ent-slot-bts"><button type="button" class="ent-lgb" data-a="ent-logo-trocar">Trocar</button><button type="button" class="ent-lgb" data-a="ent-logo-editar">Ajustar</button><button type="button" class="ent-lgb perigo" data-a="ent-logo-remover" ${E.logo === "-" ? 'disabled title="A tela já está sem logo"' : ""}>Remover</button></div>`,
-      textos: `<div class="exm-cab"><h2 class="exm-tit">Textos do topo</h2><p class="exm-desc">O que aparece embaixo da logo. Campo vazio usa o texto padrão.</p></div>
+      textos: `<div class="exm-cab"><h2 class="exm-tit">Textos do topo</h2><p class="exm-desc">O que aparece embaixo da logo. Campo em branco não aparece no app.</p></div>
             ${campo("sobre", "Nome da mentoria", "A linha pequena logo embaixo da logo (ex.: MENTORIA).", 40, true)}
             ${campo("frase1", "Frase — primeira linha", "A frase grande embaixo do nome.", 60, true)}
-            ${campo("frase2", "Frase — segunda linha", "A continuação da frase. Escreva só um traço (-) para esconder esta linha.", 60, true)}`,
+            ${campo("frase2", "Frase — segunda linha", "A continuação da frase. Deixe em branco para não aparecer.", 60, true)}`,
       card: `<div class="exm-cab"><h2 class="exm-tit">Texto do card</h2><p class="exm-desc">Os textos do card de boas-vindas, onde o aluno entra com nome e código.</p></div>
             ${campo("titulo", "Título do card", "O título no alto do card (ex.: Bem-vindo(a)).", 40, true)}
             <div class="exm-duas">${campo("rotNome", "Rótulo do nome", "O texto em cima do campo do nome.", 30)}${campo("phNome", "Texto dentro do campo", "O texto de exemplo dentro do campo do nome, antes de digitar.", 40)}</div>
@@ -10408,7 +10409,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       }
       case "cfg-entrada": {
         const E = entRascunho(), limpo: Entrada = {};
-        for (const [k, val] of Object.entries(E)) { const t = String(val ?? "").trim(); if (t && k in ENTRADA_PADRAO) (limpo as Record<string, string>)[k] = t.slice(0, 300); }
+        for (const [k, val] of Object.entries(E)) { if (!(k in ENTRADA_PADRAO) || typeof val !== "string") continue; const t = val.trim(); if (t || (TEXTOS_ENTRADA as readonly string[]).includes(k)) (limpo as Record<string, string>)[k] = t.slice(0, 300); }
         // Estilos dos textos e visual das partes: só os que existem no padrão.
         const so = <T,>(o: Record<string, T> | undefined, base: Record<string, unknown>) => { const r: Record<string, T> = {}; for (const [k, v] of Object.entries(o || {})) if (k in base && v && typeof v === "object") r[k] = v; return Object.keys(r).length ? r : undefined; };
         const est = so(E.est, EST_BASE), vis = so(E.vis, VIS_BASE); if (est) limpo.est = est; if (vis) limpo.vis = vis;

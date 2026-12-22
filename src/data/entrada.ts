@@ -37,11 +37,15 @@ export const VIS_BASE: Record<string, VisParte & { nome: string; sub: string; se
   botao: { nome: "Botão", sub: "Cor, borda, cantos, sombra e ícone", sel: ".ent-entrar", fundo: "#d6b36a", borda: "#d6b36a", esp: 0, raio: 14, sh: false, shc: "#000000", shx: 0, shy: 8, shb: 20, sho: 40, largura: "cheia", icone: true },
 };
 
-/** Texto de um campo (vazio = o padrão). */
+/** Texto de um campo: sem valor salvo = o padrão; em branco = não aparece. */
 export const txtEntrada = (e: Entrada, k: keyof typeof ENTRADA_PADRAO) => {
-  const v = (e[k] ?? "").toString().trim();
-  return v || ENTRADA_PADRAO[k];
+  const v = e[k];
+  if (v === undefined || v === null) return ENTRADA_PADRAO[k];
+  const t = String(v).trim();
+  return k === "frase2" && t === "-" ? "" : t;
 };
+/** Os campos de texto (vazio = não aparece no app). */
+export const TEXTOS_ENTRADA = ["sobre", "frase1", "frase2", "titulo", "rotNome", "rotCodigo", "phNome", "phCodigo", "botaoTexto", "nota", "selo1", "selo2", "selo3"] as const;
 
 const cor = (v?: string) => (/^#[0-9a-f]{6}$/i.test(v || "") ? v! : "");
 const num = (v: unknown, min: number, max: number) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : null; };

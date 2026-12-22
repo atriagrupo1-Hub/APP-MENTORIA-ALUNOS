@@ -467,9 +467,9 @@ export function montar(raiz: HTMLElement) {
           <img src="${h(ENT.logo || "/marca-aion.png")}" alt="AIŌN" onerror="this.remove()" />
           <span class="ent-logo-txt serif" aria-hidden="true">AIŌN</span>
         </span>`}
-        <p class="ent-sobre">${h(txtEntrada(ENT, "sobre"))}</p>
-        <p class="ent-nome serif">${h(txtEntrada(ENT, "frase1"))}</p>
-        ${(ENT.frase2 ?? null) === "-" ? "" : `<p class="ent-nome serif">${h(txtEntrada(ENT, "frase2"))}</p>`}
+        ${txtEntrada(ENT, "sobre") ? `<p class="ent-sobre">${h(txtEntrada(ENT, "sobre"))}</p>` : ""}
+        ${txtEntrada(ENT, "frase1") ? `<p class="ent-nome serif">${h(txtEntrada(ENT, "frase1"))}</p>` : ""}
+        ${txtEntrada(ENT, "frase2") ? `<p class="ent-nome serif">${h(txtEntrada(ENT, "frase2"))}</p>` : ""}
       </div>
       ${S.bloqueado ? `
       <div class="ent-cartao ent-bloq" role="alert">
@@ -480,25 +480,25 @@ export function montar(raiz: HTMLElement) {
         <button class="ent-entrar" data-a="suporte-whats">Falar com o suporte no WhatsApp<span aria-hidden="true">→</span></button>
       </div>` : `
       <form class="ent-cartao" data-f="entrar" novalidate>
-        <h1>${h(txtEntrada(ENT, "titulo"))}</h1>
-        <label class="ent-rot" for="nome">${h(txtEntrada(ENT, "rotNome"))}</label>
+        ${txtEntrada(ENT, "titulo") ? `<h1>${h(txtEntrada(ENT, "titulo"))}</h1>` : ""}
+        ${txtEntrada(ENT, "rotNome") ? `<label class="ent-rot" for="nome">${h(txtEntrada(ENT, "rotNome"))}</label>` : ""}
         <div class="ent-campo${S.erroCampo === "nome" ? " ent-erro" : ""}">
           <span class="ent-ic" aria-hidden="true"><span class="cab"></span><span class="corpo"></span></span>
           <input id="nome" name="nome" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${h(txtEntrada(ENT, "phNome"))}" value="${h(S.nomeDigitado || "")}"${S.erroCampo === "nome" ? ' aria-invalid="true" aria-describedby="erro-entrada"' : ""} />
         </div>
         ${S.erroEntrada && S.erroCampo === "nome" ? `<p class="erro ent-erro-txt" id="erro-entrada" role="alert">${h(S.erroEntrada)}</p>` : ""}
-        <label class="ent-rot" for="codigo">${h(txtEntrada(ENT, "rotCodigo"))}</label>
+        ${txtEntrada(ENT, "rotCodigo") ? `<label class="ent-rot" for="codigo">${h(txtEntrada(ENT, "rotCodigo"))}</label>` : ""}
         <div class="ent-campo${S.erroCampo === "codigo" ? " ent-erro" : ""}">
           <input id="codigo" name="codigo" class="ent-cod ent-cod-aberto" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${h(txtEntrada(ENT, "phCodigo"))}" value="${h(S.codigoDigitado || "")}"${S.erroCampo === "codigo" ? ' aria-invalid="true" aria-describedby="erro-entrada"' : ""} />
         </div>
         ${S.erroEntrada && S.erroCampo !== "nome" ? `<p class="erro ent-erro-txt" id="erro-entrada" role="alert">${h(S.erroEntrada)}</p>` : ""}
         <button class="ent-entrar" ${S.entrando ? "disabled" : ""}>${S.entrando ? "Entrando…" : h(txtEntrada(ENT, "botaoTexto"))}<span aria-hidden="true">→</span></button>
-        <p class="ent-nota" style="margin-top:20px">${h(txtEntrada(ENT, "nota"))}</p>
+        ${txtEntrada(ENT, "nota") ? `<p class="ent-nota" style="margin-top:20px">${h(txtEntrada(ENT, "nota"))}</p>` : ""}
       </form>`}
       ${ENT.selos === "nao" ? "" : `<div class="ent-selos">
-        <span><i>✓</i>${h(txtEntrada(ENT, "selo1"))}</span>
-        <span><i>⌘</i>${h(txtEntrada(ENT, "selo2"))}</span>
-        <span><i>♦</i>${h(txtEntrada(ENT, "selo3"))}</span>
+        ${txtEntrada(ENT, "selo1") ? `<span><i>✓</i>${h(txtEntrada(ENT, "selo1"))}</span>` : ""}
+        ${txtEntrada(ENT, "selo2") ? `<span><i>⌘</i>${h(txtEntrada(ENT, "selo2"))}</span>` : ""}
+        ${txtEntrada(ENT, "selo3") ? `<span><i>♦</i>${h(txtEntrada(ENT, "selo3"))}</span>` : ""}
       </div>`}
     </div></div>`;
   }
