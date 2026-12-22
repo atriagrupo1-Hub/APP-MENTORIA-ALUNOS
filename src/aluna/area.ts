@@ -781,7 +781,7 @@ export function montar(raiz: HTMLElement) {
     const { c, ci, i, curso } = x, key = ci + "-" + i, livre = cursoLiberado(curso);
     if (!livre) return cartaoCurso(ci, i, curso, c.nome);
     const abre = ehEbook(curso) ? `data-a="ebook" data-v="${key}"` : `data-a="curso-pres" data-v="${key}"`;
-    const rot = (curso.cardRotulo || c.nome || "").trim(), bt = (curso.cardBotao || "").trim() || (ehEbook(curso) ? "Ler agora" : "Ver aulas");
+    const rot = (curso.cardRotulo || c.nome || "").trim(), audio = chaveCat(c.nome) === "Frequências" || (curso.itens.length > 0 && curso.itens.every((t) => t.tipoMidia === "audio")), bt = (curso.cardBotao || "").trim() || (ehEbook(curso) ? "Ler agora" : audio ? "Ver frequências" : "Ver aulas");
     return `
           <section class="ex-card ex-banner mh-card" aria-label="${h(curso.nome)}">
             <button class="ex-img ex-img-banner" ${abre} aria-label="Abrir ${h(curso.nome)}">${img(curso.capa, curso.nome)}</button>
