@@ -211,8 +211,8 @@ export function montar(raiz: HTMLElement) {
         id: c.id, nome: c.titulo, bloqueada: c.bloqueadaGeral,
         cursos: [
           ...c.produtos.filter((x) => x.id !== jornada && x.publicado !== false).map((x) => ({ _o: [x.catOrdem ?? 1e6, 1, x.ordem], x })),
-          // Categoria sem o produto antigo com o nome dela: entra assim mesmo, como cartão da própria categoria (vazia até ter conteúdo).
-          ...(cat.categoriasAba || []).filter((k) => k.abaId === c.id && !c.produtos.some((x) => x.catAbaId === k.id && !ehCursoDeVerdade(x))).map((k) => ({ _o: [k.ordem, 0, 0], k })),
+          // Categoria sem o produto antigo com o nome dela: entra como cartão da própria categoria, só se tiver curso publicado (sem curso no painel = não aparece).
+          ...(cat.categoriasAba || []).filter((k) => k.abaId === c.id && !c.produtos.some((x) => x.catAbaId === k.id && !ehCursoDeVerdade(x)) && c.produtos.some((x) => x.catAbaId === k.id && x.id !== jornada && x.publicado !== false)).map((k) => ({ _o: [k.ordem, 0, 0], k })),
         ].sort((a, b) => a._o[0] - b._o[0] || a._o[1] - b._o[1] || a._o[2] - b._o[2]).map(({ x, k }) => k ? ({
           id: k.id, nome: k.titulo, icone: k.icone || "", cor: k.cor || "", catAbaId: k.id, estilo: limparEstilo(k.estilo), descricao: k.descricao || "", ehCurso: false, cardEstilo: null, cardRotulo: "", cardBotao: "", capa: fotoOuSite(k.capaPath || ""), conteudos: [],
           liberadoDireto: !k.bloqueadaGeral, bloq: k.bloqueadaGeral, itens: [],
@@ -627,8 +627,18 @@ export function montar(raiz: HTMLElement) {
     som: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0"/></svg>',
   };
   const fotoOuSite = (c) => (c ? (c.startsWith("/") ? c : capaUrl(c)) : "");
-  function cartoesDestaque() {
+  /** Destaques do Início que levam a algum lugar: categoria sem curso (não está no app) não aparece. */
+  function destaquesVivos() {
     const ds = (D && D.inicio && D.inicio.destaques) || [];
+    return ds.filter((d) => {
+      if (d.destino !== "categoria") return true;
+      if (d.categoriaId && CATS().some((c) => c.id === d.categoriaId)) return true;
+      const n = String(d.categoriaNome || d.rotulo || "").toLowerCase();
+      return PRESENTES().some((x) => x.curso.nome.toLowerCase() === n) || CATS().some((c) => String(c.nome || "").toLowerCase() === n);
+    });
+  }
+  function cartoesDestaque() {
+    const ds = destaquesVivos();
     return ds.map((d, i) => {
       const ci = d.destino === "categoria" && d.categoriaId ? CATS().findIndex((c) => c.id === d.categoriaId) : -1;
       const alvo = d.destino === "presentes" ? `data-a="ir" data-v="presentes"`
@@ -735,7 +745,7 @@ export function montar(raiz: HTMLElement) {
   }
   /** Os slides do carrossel: os destaques do Início (painel); sem destaques, os cursos liberados. */
   function slidesIg() {
-    const ds = (D && D.inicio && D.inicio.destaques) || [];
+    const ds = destaquesVivos();
     if (ds.length) return ds.slice(0, 8).map((d) => {
       const ci = d.destino === "categoria" && d.categoriaId ? CATS().findIndex((c) => c.id === d.categoriaId) : -1;
       const alvo = d.destino === "presentes" ? `data-a="ir" data-v="presentes"` : ci >= 0 ? `data-a="categoria" data-v="${ci}"` : `data-a="ir-cat" data-v="${h(d.categoriaNome || d.rotulo)}"`;
