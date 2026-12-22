@@ -7645,3 +7645,4 @@ body.cl2-aberto { padding-right: 470px; }
 .mcn-op b { font-size: 13.5px; font-weight: 500; }
 .mcn-op small { font-size: 11.5px; color: #8a8378; }
 .mcn-pe { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.exm-pn-larga { width: 460px; } .mbx-in .cfg-estilos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mbx-in .cfg-cores4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mbx-in h3 { font-size: 14px; }
