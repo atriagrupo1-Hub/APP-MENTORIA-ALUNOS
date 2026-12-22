@@ -846,8 +846,8 @@ export function montar(raiz: HTMLElement) {
     if (MC.exibir === false) return "";
     const cats = PRESENTES().filter((x) => x.curso.catAbaId);
     const padrao = [{ id: "tudo", rotulo: "Tudo", icone: "tudo" }].concat(cats.map((x) => ({ id: "cat:" + x.curso.catAbaId, rotulo: x.curso.nome, icone: "" })));
-    const lista = Array.isArray(MC.itens) && MC.itens.length ? MC.itens.slice() : padrao;
     const fora = new Set(Array.isArray(MC.fora) ? MC.fora : []);
+    const lista = Array.isArray(MC.itens) ? MC.itens.slice() : padrao.filter((x) => !fora.has(x.id));
     for (const x of padrao) if (!fora.has(x.id) && !lista.some((y) => y.id === x.id)) lista.push(x);
     const max = Number(MC.max) > 0 ? Number(MC.max) : 99;
     const ICS = { ...ICONE_DESTAQUE, tudo: IG.tudo };
@@ -905,7 +905,6 @@ export function montar(raiz: HTMLElement) {
           ${versNo("mensagem")}
         </section>
         ${bannerInicio()}
-      ${menuCentral()}
         ${menuCentral()}
         <section class="mt-bloco" aria-labelledby="h-comece">
           ${cabMentoria}
@@ -934,6 +933,7 @@ export function montar(raiz: HTMLElement) {
         ${versNo("mensagem")}
       </section>
       ${bannerInicio()}
+      ${menuCentral()}
       <section class="mt-bloco" aria-labelledby="h-cont-rot">
         ${cabMentoria}
         <p class="pa-rot mt-passo" id="h-cont-rot">Continue de onde parou</p>

@@ -4096,16 +4096,19 @@ export function montar(app: HTMLElement) {
   const IC_MC: Record<string, string> = {"tudo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6.6C10.4 5.4 7.9 4.8 4 4.8v13c3.9 0 6.4.6 8 1.8 1.6-1.2 4.1-1.8 8-1.8v-13c-3.9 0-6.4.6-8 1.8z\"/><path d=\"M12 6.6v13\"/></svg>", "lupa": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"M15.5 15.5L20.5 20.5\"/></svg>", "estrela": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1\"/><circle cx=\"12\" cy=\"12\" r=\"3.2\"/></svg>", "presente": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"5\" rx=\"1\"/><path d=\"M5 13v8h14v-8M12 8v13\"/><path d=\"M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z\"/></svg>", "filme": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"1.5\"/><path d=\"M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4\"/></svg>", "video": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M10 9.5v5l4.5-2.5z\" fill=\"currentColor\"/></svg>", "livro": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z\"/><path d=\"M12 6v13.5\"/></svg>", "som": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0\"/></svg>"};
   const NOME_IC_MC: Record<string, string> = {"tudo": "Tudo", "lupa": "Lupa", "estrela": "Estrela", "presente": "Presente", "filme": "Filme", "video": "Vídeo", "livro": "Livro", "som": "Som"};
   /** Rascunho do Menu central: o salvo (ou o padrão) + as categorias que ainda não estão na lista. */
+  function catsMC() {
+    const qt = new Map<string, number>(); S.catsAba.forEach((k) => qt.set(k.aba, (qt.get(k.aba) || 0) + 1));
+    const abaP = [...qt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+    return S.catsAba.filter((k) => k.aba === abaP && !k.rascunho && k.pub);
+  }
   function mcRascunho(): Required<Pick<MenuCentral, "itens">> & MenuCentral {
     if (ui.mcCfg) return ui.mcCfg;
     const sv = S.config.menuCentral || {};
     // Só as categorias que o app mostra: as dos Presentes (a aba com mais categorias), publicadas e fora de rascunho.
-    const qt = new Map<string, number>(); S.catsAba.forEach((k) => qt.set(k.aba, (qt.get(k.aba) || 0) + 1));
-    const abaP = [...qt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
-    const catsOk = S.catsAba.filter((k) => k.aba === abaP && !k.rascunho && k.pub);
+    const catsOk = catsMC();
     const fora = new Set(Array.isArray(sv.fora) ? sv.fora : []);
     const padrao: ItemMC[] = [{ id: "tudo", rotulo: "Tudo", icone: "tudo", visivel: true }].concat(catsOk.filter((k) => !fora.has("cat:" + k.id)).map((k) => ({ id: "cat:" + k.id, rotulo: k.nome, icone: "", visivel: true })));
-    const itens = (Array.isArray(sv.itens) && sv.itens.length ? sv.itens : padrao).filter((x) => (x.id === "tudo" || x.id.startsWith("link:") || catsOk.some((k) => "cat:" + k.id === x.id)) && !fora.has(x.id)).map((x) => ({ ...x }));
+    const itens = (Array.isArray(sv.itens) ? sv.itens : padrao).filter((x) => (x.id === "tudo" || x.id.startsWith("link:") || catsOk.some((k) => "cat:" + k.id === x.id)) && !fora.has(x.id)).map((x) => ({ ...x }));
     for (const x of padrao) if (!itens.some((y) => y.id === x.id)) itens.push(x);
     ui.mcCfg = { exibir: sv.exibir !== false, max: Number(sv.max) || 0, tamanho: sv.tamanho || "medio", itens, cores: { ...(sv.cores || {}) }, fora: [...fora], est: { ...(sv.est || {}) }, vis: { ...(sv.vis || {}) } };
     return ui.mcCfg;
@@ -4131,7 +4134,7 @@ export function montar(app: HTMLElement) {
                 <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mc-vis" data-v="${i}" aria-pressed="${b.visivel !== false}"><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
                 <button type="button" class="cfg-lixo" data-a="mc-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}" title="Excluir do menu">${IC_MOD.lixo}</button>
               </div>`; }).join("")}</div>
-            <button type="button" class="al-botao mcx-add" data-a="mc-add">+ Adicionar botão com link</button>
+            <span class="est3 mcx-novo"><button type="button" class="al-botao-ouro mcx-add" data-a="estado-menu" data-v="mcnovo" aria-haspopup="menu" aria-expanded="${ui.estMenu === "mcnovo"}">+ Novo botão</button>${ui.estMenu === "mcnovo" ? `<span class="est3-menu kb-menu mcx-novo-m" role="menu">${(M.itens.some((x) => x.id === "tudo") ? [] : [["tudo", "Tudo (todos os conteúdos)"]]).concat(catsMC().filter((k) => !M.itens.some((x) => x.id === "cat:" + k.id)).map((k) => ["cat:" + k.id, k.nome])).map(([id, t]) => `<button type="button" role="menuitem" data-a="mc-novo" data-v="${h(id)}">${h(t)}</button>`).join("")}<span class="kb-sep"></span><button type="button" role="menuitem" data-a="mc-add">Botão com link</button></span>` : ""}</span>
           </div>
           <div class="cfg-bloco">
             <h3>Quantidade de cards ${dicaCampo("Quantos botões aparecem na fileira (os primeiros visíveis da lista). O resto fica escondido.", "cfg.mc-qtd")}</h3>
@@ -10042,7 +10045,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "mc-exibir": { const M = mcRascunho(); M.exibir = M.exibir === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-vis": { const M = mcRascunho(), b = M.itens[Number(d.v)]; if (b) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-remover": { const M = mcRascunho(), [x] = M.itens.splice(Number(d.v), 1); if (x && !x.id.startsWith("link:")) M.fora = [...new Set([...(M.fora || []), x.id])]; ui.sujo = { f: "cfg-mcentral", id: "" }; toast("Excluído do menu. Clique em Salvar alterações."); break; }
-      case "mc-add": { const M = mcRascunho(); M.itens.push({ id: "link:https://", rotulo: "Novo link", icone: "estrela", visivel: true }); ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-novo": { const M = mcRascunho(), id = d.v; if (!M.itens.some((x) => x.id === id)) M.itens.push({ id, rotulo: id === "tudo" ? "Tudo" : S.catsAba.find((k) => "cat:" + k.id === id)?.nome || "Botão", icone: id === "tudo" ? "tudo" : "", visivel: true }); M.fora = (M.fora || []).filter((x) => x !== id); ui.estMenu = ""; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-add": { ui.estMenu = ""; const M = mcRascunho(); M.itens.push({ id: "link:https://", rotulo: "Novo link", icone: "estrela", visivel: true }); ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-ic": { const [i, k] = d.v.split(":"); const M = mcRascunho(), b = M.itens[Number(i)]; if (b) b.icone = k || ""; ui.estMenu = ""; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-cores-padrao": { mcRascunho().cores = {}; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "ent-sec": ui.entSec = d.v; ui.exmPn = ""; break;
@@ -11010,7 +11014,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- alterações não salvas ---------- */
   const NAO_RASTREIA = new Set(["entrar", "confirmar", "lote"]);
   const CANCELA = new Set(["pm-cancelar", "fechar", "cancelar-edicao", "curso-cancelar", "aula-add-cancelar", "com-responder-cancelar", "voltar-sem-salvar"]);
-  const LIVRE = new Set(["mc-sec", "mc-cancelar", "mc-exibir", "mc-vis", "mc-remover", "mc-add", "mc-ic", "mc-cores-padrao", "ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
+  const LIVRE = new Set(["mc-novo", "mc-sec", "mc-cancelar", "mc-exibir", "mc-vis", "mc-remover", "mc-add", "mc-ic", "mc-cores-padrao", "ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
   function marcarSujo(t: HTMLElement) {
     const fm = t.closest?.<HTMLFormElement>("form[data-f]");
     if (fm && !NAO_RASTREIA.has(fm.dataset.f!)) ui.sujo = { f: fm.dataset.f!, id: fm.dataset.id || "" };

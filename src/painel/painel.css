@@ -7631,3 +7631,4 @@ body.cl2-aberto { padding-right: 470px; }
 .mcx-cor-c input[type="color"] { flex: none; width: 36px; height: 36px; padding: 2px; background: #16161a; border: 1px solid #34343a; border-radius: 6px; cursor: pointer; }
 .mcx-cor-c .campo { min-width: 0; height: 36px; font: 500 12px ui-monospace, monospace; text-transform: uppercase; }
 .cfg-icmenu svg { width: 18px; height: 18px; }
+.mcx-novo { position: relative; display: inline-block; margin-top: 12px; } .mcx-novo .mcx-add { margin-top: 0; } .mcx-novo-m { left: 0; right: auto; min-width: 260px; max-height: 320px; overflow: auto; }
