@@ -22,6 +22,7 @@ import * as api from "@/data/api";
 import { idDoVideo, provedorDoLink } from "@/admin/video";
 import { editarFoto, lerImagem, type Ajuste } from "./editorFoto";
 import { editarCapa } from "./editorCapa";
+import { editarLogo, confirmarRemoverLogo, escolherImagem } from "./editorLogo";
 import { notifDe, popNotif, INTERVALOS, SINO, type NotifCfg } from "@/data/notif";
 import { chaveMenu, comModulosDaBase, cssDaTela, cssVisual, cssFundo, ehChaveModulo, FONTES_APP, limparEstilo, partesMenu, type Visual, PARTES_AULA, PARTES_INICIO, PARTES_PERFIL, PARTES_NOTIF, type Estilo, type ParteTela } from "@/data/estilo";
 import { abrirSeletorEstilo } from "./seletor-estilo";
@@ -3924,10 +3925,11 @@ export function montar(app: HTMLElement) {
           <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.entrada}</span><div><h2>Menu inicial</h2><p>A tela de entrada do app: logo, textos, card de boas-vindas e cores. Vale para as duas versões.</p></div></div>
           <div class="cfg-info">${IC_EQ.info}<span>Mude olhando a prévia ao lado. Campo vazio usa o padrão. As alterações chegam ao app quando você clica em Salvar alterações.</span></div>
           <div class="cfg-bloco">
-            <h3>Logo</h3><p class="cfg-sub">Imagem do topo (PNG com fundo transparente fica melhor).</p>
-            <div class="ent-logo-l"><span class="ent-logo-pv"><img src="${h(E.logo || "/marca-aion.png")}" alt="" /></span>
-              <span class="ent-logo-bts"><label class="al-botao ent-up">Trocar logo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-ent-logo hidden /></label>${E.logo ? `<button type="button" class="al-botao" data-a="ent-limpar" data-v="logo">Usar a logo padrão</button>` : ""}</span></div>
-            <label class="ent-tam"><span>Tamanho da logo <b data-ent-val="logoTam">${lt}px</b></span><input type="range" min="50" max="240" step="2" data-ent="logoTam" value="${lt}" /></label>
+            <h3>Logo</h3><p class="cfg-sub">A imagem do topo da tela de entrada.</p>
+            <div class="ent-lg"><span class="ent-lg-pv"><img src="${h(E.logo || "/marca-aion.png")}" alt="" onload="var x=this.closest('.ent-lg').querySelector('[data-ent-info]');if(x)x.textContent=this.naturalWidth+' × '+this.naturalHeight+' px'" /></span>
+              <span class="ent-lg-inf"><b>${h(E.logo ? decodeURIComponent((E.logo.split("/").pop() || "logo.png").replace(/^\d+-/, "")) : "Logo padrão do AIŌN")}</b><span data-ent-info>—</span>
+                <span class="ent-lg-bts"><button type="button" class="ent-lgb ouro" data-a="ent-logo-editar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L15.5 5a2 2 0 0 1 3 3L8 18.5z"/></svg>Editar</button><button type="button" class="ent-lgb" data-a="ent-logo-trocar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v3h16v-3M12 4v11M7.5 8.5L12 4l4.5 4.5"/></svg>Trocar</button>${E.logo ? `<button type="button" class="ent-lgb perigo" data-a="ent-logo-remover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>Remover</button>` : ""}</span></span></div>
+            <label class="ent-tam"><span>Tamanho no app <b data-ent-val="logoTam">${lt}px</b></span><input type="range" min="50" max="240" step="2" data-ent="logoTam" value="${lt}" aria-label="Tamanho da logo no app" /></label>
           </div>
           <div class="cfg-bloco">
             <h3>Textos do topo</h3>
@@ -3970,12 +3972,15 @@ export function montar(app: HTMLElement) {
     const lb = document.querySelector(`[data-ent-val="${k}"]`); if (lb) lb.textContent = val + "px";
     mandarPreviaCfg();
   });
-  document.addEventListener("change", (e) => {
-    const el = e.target as HTMLInputElement; if (!el.matches?.("[data-ent-logo]") || !el.files?.[0]) return;
-    const f = el.files[0]; if (f.size > 3 * 1024 * 1024) { toast("A logo pode ter até 3 MB."); return; }
+  /** Editar / Trocar a logo: a janela de edição devolve um PNG, que sobe para o depósito. */
+  async function logoEditada(fonte: File | string) {
+    const E = entRascunho();
+    const f = await editarLogo(fonte, { sobre: (E.sobre || ENTRADA_PADRAO.sobre).toUpperCase(), frase1: E.frase1 || ENTRADA_PADRAO.frase1, frase2: E.frase2 || ENTRADA_PADRAO.frase2 }, escolherImagem);
+    if (!f) return;
     toast("Enviando a logo…");
-    void enviarArquivo("capas", "entrada", f).then((c) => { entRascunho().logo = urlDaCapa(c); ui.sujo = { f: "cfg-entrada", id: "" }; render(); toast("Logo pronta. Clique em Salvar alterações."); }, (err) => toast(motivo(err)));
-  });
+    try { const c = await enviarArquivo("capas", "entrada", f); entRascunho().logo = urlDaCapa(c); ui.sujo = { f: "cfg-entrada", id: "" }; render(); toast("Logo pronta. Clique em Salvar alterações."); }
+    catch (err) { toast(motivo(err)); }
+  }
   const FIXOS_MENU = new Set(["inicio", "perfil"]);
   function cfgMenu() {
     const M = menuRascunho();
@@ -9831,6 +9836,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "apar-img-tirar": { const A = aparRascunho(); delete (A as Record<string, unknown>)[d.v]; delete previas["apar-" + d.v]; ui.sujo = { f: "cfg-aparencia", id: "" }; break; }
       case "mb-icone": { ui.estMenu = ""; const M = menuRascunho(); const b = M.botoes[Number(d.id)]; if (b) b.icone = d.v; ui.sujo = { f: "cfg-menu", id: "" }; break; }
       case "mb-vis": { const M = menuRascunho(); const b = M.botoes[Number(d.v)]; if (b && !FIXOS_MENU.has(b.id)) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-menu", id: "" }; break; }
+      case "ent-logo-editar": void logoEditada(entRascunho().logo || "/marca-aion.png"); return;
+      case "ent-logo-trocar": void escolherImagem().then((f) => { if (!f) return; if (f.size > 3 * 1024 * 1024) { toast("A logo pode ter até 3 MB."); return; } void logoEditada(f); }); return;
+      case "ent-logo-remover": void confirmarRemoverLogo().then((ok) => { if (!ok) return; delete entRascunho().logo; ui.sujo = { f: "cfg-entrada", id: "" }; render(); }); return;
       case "ent-limpar": { const E = entRascunho(); delete (E as Record<string, string>)[d.v]; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
       case "ent-padrao": { ui.entCfg = {}; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
       case "mb-remover": { const M = menuRascunho(); M.botoes.splice(Number(d.v), 1); ui.sujo = { f: "cfg-menu", id: "" }; break; }
@@ -10771,7 +10779,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- alterações não salvas ---------- */
   const NAO_RASTREIA = new Set(["entrar", "confirmar", "lote"]);
   const CANCELA = new Set(["pm-cancelar", "fechar", "cancelar-edicao", "curso-cancelar", "aula-add-cancelar", "com-responder-cancelar", "voltar-sem-salvar"]);
-  const LIVRE = new Set(["ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
+  const LIVRE = new Set(["ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
   function marcarSujo(t: HTMLElement) {
     const fm = t.closest?.<HTMLFormElement>("form[data-f]");
     if (fm && !NAO_RASTREIA.has(fm.dataset.f!)) ui.sujo = { f: fm.dataset.f!, id: fm.dataset.id || "" };
