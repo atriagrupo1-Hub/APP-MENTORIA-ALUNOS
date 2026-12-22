@@ -1648,3 +1648,10 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 
 /* Selo azul de verificado da equipe nos comentários (05/12/2026) */
 .com-nome .selo-v { display: inline-block; width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; }
+/* Card em pé com capa deitada (16:9): capa inteira em cima, texto embaixo. */
+.ig-card.ig-card-h { display: flex; flex-direction: column; }
+.ig-card.ig-card-h .ig-card-img { position: relative; inset: auto; flex: none; display: block; aspect-ratio: 16 / 9; border-bottom: 1px solid rgba(233,196,120,.18); }
+.ig-card.ig-card-h .ig-card-veu { display: none; }
+.ig-card.ig-card-h .ig-card-in { flex: 1; height: auto; min-height: 0; justify-content: flex-start; padding-top: 10px; }
+.ig-card.ig-card-h .ig-card-pe { margin-top: auto; }
+.ig-card.ig-card-h .ig-card-tit { font-size: 15px; }

@@ -717,7 +717,8 @@ export function montar(raiz: HTMLElement) {
   function cardIg(x) {
     const { c, ci, i, curso } = x, key = ci + "-" + i, sl = seloIg(c, curso), livre = sl.cls !== "ig-tr";
     const acao = livre && ehEbook(curso) ? `data-a="ebook" data-v="${key}"` : `data-a="curso-pres" data-v="${key}"`;
-    return `<button class="ig-card ${sl.cls}" ${acao} aria-label="${h(curso.nome)}${livre ? "" : " (bloqueado)"}"${est(estCat(curso), "card", "card")}>
+    // A capa do curso é deitada (16:9): no card em pé ela fica inteira em cima e o texto embaixo, sem cortar nem cobrir a arte.
+    return `<button class="ig-card ${sl.cls}${curso.capa ? " ig-card-h" : ""}" ${acao} aria-label="${h(curso.nome)}${livre ? "" : " (bloqueado)"}"${est(estCat(curso), "card", "card")}>
         ${curso.capa ? `<span class="ig-card-img">${img(curso.capa, "")}</span>` : ""}<span class="ig-card-veu" aria-hidden="true"></span>
         <span class="ig-card-in"><span class="ig-selo">${h(sl.selo)}</span><span class="ig-card-tit">${h(curso.nome)}</span>
           <span class="ig-card-pe"><span>${h(sl.sub)}</span><i aria-hidden="true">${livre ? IG.play : IG.cad}</i></span></span>
