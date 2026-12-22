@@ -23,7 +23,7 @@ import * as api from "@/data/api";
 import { idDoVideo, provedorDoLink } from "@/admin/video";
 import { editarFoto, lerImagem, type Ajuste } from "./editorFoto";
 import { editarCapa } from "./editorCapa";
-import { editarLogo, confirmarRemoverLogo, escolherImagem } from "./editorLogo";
+import { editarLogo, confirmarRemoverLogo, escolherImagem, reduzirSeGrande, tamanhoArq } from "./editorLogo";
 import { notifDe, popNotif, INTERVALOS, SINO, type NotifCfg } from "@/data/notif";
 import { chaveMenu, comModulosDaBase, cssDaTela, cssVisual, cssFundo, ehChaveModulo, FONTES_APP, limparEstilo, partesMenu, type Visual, PARTES_AULA, PARTES_INICIO, PARTES_PERFIL, PARTES_NOTIF, type Estilo, type ParteTela } from "@/data/estilo";
 import { abrirSeletorEstilo } from "./seletor-estilo";
@@ -3948,8 +3948,12 @@ export function montar(app: HTMLElement) {
     const v = visAtual(k), B = VIS_BASE[k];
     return `<div class="exm-pn" role="dialog" aria-label="Visual · ${h(B.nome)}">${topo("Visual · " + h(B.nome))}
       <div class="exm-b"><span class="exm-t exm-tb">Cores</span>
-        <span class="exm-ch exm-ch2"><button type="button" data-a="exm-set" data-v="tipo:solido" class="${v.tipo !== "degrade" ? "on" : ""}">Cor sólida</button><button type="button" data-a="exm-set" data-v="tipo:degrade" class="${v.tipo === "degrade" ? "on" : ""}">Degradê</button></span>
-        ${v.tipo === "degrade" ? `<span class="exm-deg" style="background:${(v.ang ?? 180) < 0 ? `radial-gradient(circle at 50% 25%,${v.fundo},${v.fundo2 || "#000000"} 75%)` : `linear-gradient(${v.ang ?? 180}deg,${v.fundo},${v.fundo2 || "#000000"})`}"></span>
+        <span class="exm-ch exm-ch2"><button type="button" data-a="exm-set" data-v="tipo:solido" class="${v.tipo !== "degrade" && v.tipo !== "imagem" ? "on" : ""}">Cor sólida</button><button type="button" data-a="exm-set" data-v="tipo:degrade" class="${v.tipo === "degrade" ? "on" : ""}">Degradê</button>${k === "tela" ? `<button type="button" data-a="exm-set" data-v="tipo:imagem" class="${v.tipo === "imagem" ? "on" : ""}">Imagem</button>` : ""}</span>
+        ${v.tipo === "imagem" ? `<span class="exm-rt">Tamanho exato: <b>1080 × 1920 px</b> (em pé, 9:16) · até 500 KB</span>
+        <div class="exm-img">${v.img ? `<span class="exm-img-pv" style="background-image:linear-gradient(rgba(0,0,0,${(v.esc ?? 40) / 100}),rgba(0,0,0,${(v.esc ?? 40) / 100})),url('${h(v.img)}')"></span>` : `<button type="button" class="exm-img-pv vazio" data-a="ent-fundo-trocar">${svE('<path d="M4 16v3h16v-3M12 4v11M7.5 8.5L12 4l4.5 4.5"/>')}<span>Enviar imagem</span></button>`}
+          <span class="exm-img-d">${v.img ? `<small>${h(v.imgInfo || "")}</small>` : `<small>Nenhuma imagem ainda.</small>`}<span class="exm-img-bts"><button type="button" class="ent-lgb" data-a="ent-fundo-trocar">Trocar</button><button type="button" class="ent-lgb" data-a="ent-fundo-ajustar" ${v.img ? "" : "disabled"}>Ajustar</button><button type="button" class="ent-lgb perigo" data-a="ent-fundo-remover" ${v.img ? "" : "disabled"}>Remover</button></span></span></div>
+        ${faixa("Escurecer a imagem", "esc", v.esc ?? 40, 0, 90, "%", 40)}
+        ${corL("Cor enquanto carrega", "fundo", v.fundo)}` : v.tipo === "degrade" ? `<span class="exm-deg" style="background:${(v.ang ?? 180) < 0 ? `radial-gradient(circle at 50% 25%,${v.fundo},${v.fundo2 || "#000000"} 75%)` : `linear-gradient(${v.ang ?? 180}deg,${v.fundo},${v.fundo2 || "#000000"})`}"></span>
         ${corL("Cor 1", "fundo", v.fundo)}${corL("Cor 2", "fundo2", v.fundo2 || "#000000")}
         <span class="exm-t">Direção</span><span class="exm-seg exm-dir" role="group" aria-label="Direção do degradê">${[[180, "↓", "De cima para baixo"], [0, "↑", "De baixo para cima"], [90, "→", "Da esquerda para a direita"], [135, "↘", "Diagonal"], [45, "↗", "Diagonal para cima"], [-1, "◎", "Do centro para fora"]].map(([a, t, r]) => `<button type="button" data-a="exm-set" data-v="ang:${a}" class="${(v.ang ?? 180) === a ? "on" : ""}" aria-label="${r}" title="${r}">${t}</button>`).join("")}</span>
         <span class="exm-t">Prontos</span><span class="exm-rec exm-pres">${DEG_PRONTOS.map(([c1, c2, n], i) => `<button type="button" class="exm-rb exm-prb" style="background:linear-gradient(180deg,${c1},${c2})" data-a="exm-set" data-v="preset:${i}" aria-label="${n}" title="${n}"></button>`).join("")}</span>` : corL("Fundo", "fundo", v.fundo)}
@@ -4045,7 +4049,7 @@ export function montar(app: HTMLElement) {
     const c = el.dataset.exm; if (!c || !ui.exmPn) return;
     let val: string | number = el.value;
     if (el.type === "color" || el.dataset.exmHex) { val = val.trim(); if (!/^#[0-9a-f]{6}$/i.test(val)) return; el.closest(".exm-cor")?.querySelectorAll<HTMLInputElement>("input").forEach((x) => { if (x !== el) x.value = x.type === "color" ? String(val).toLowerCase() : String(val).toUpperCase(); }); }
-    else if (el.type === "range") { val = Number(val); const n = document.querySelector(`[data-exm-n="${c}"]`); if (n) n.textContent = val + " " + (/^(sho)$/.test(c) ? "%" : "px"); }
+    else if (el.type === "range") { val = Number(val); const n = document.querySelector(`[data-exm-n="${c}"]`); if (n) n.textContent = val + " " + (/^(sho|esc)$/.test(c) ? "%" : "px"); }
     exmSet(c, val);
   });
   /** Muda um valor do painel aberto (Aa Estilo ou Editar) e atualiza a prévia. */
@@ -4055,6 +4059,17 @@ export function montar(app: HTMLElement) {
     if (tipo === "txt") { E.est = E.est || {}; E.est[k] = { ...sem(estAtual(k)), [c]: val }; }
     else { E.vis = E.vis || {}; E.vis[k] = { ...sem(visAtual(k)), [c]: val }; }
     ui.sujo = { f: "cfg-entrada", id: "" }; mandarPreviaCfg();
+  }
+  /** Imagem de fundo da tela de entrada: leve (até 500 KB), ajustada em 1080 × 1920. */
+  async function fundoEditado(fonte: File | string) {
+    const f = await editarLogo(fonte, async () => { const x = await escolherImagem(); return x ? reduzirSeGrande(x, 1500) : null; }, { titulo: "Ajustar imagem de fundo", w: 1080, h: 1920, rec: "<b>1080 × 1920 px</b> · em pé (9:16) · até 500 KB", salvar: "Salvar imagem", tipo: "image/webp", nome: "fundo.webp", maxKB: 500 });
+    if (!f) return;
+    toast("Enviando a imagem…");
+    try {
+      const c = await enviarArquivo("capas", "entrada", f);
+      ui.exmPn = "vis:tela"; exmSet("tipo", "imagem"); exmSet("img", urlDaCapa(c)); exmSet("imgInfo", "1080 × 1920 px · " + tamanhoArq(f.size));
+      render(); toast("Imagem pronta. Clique em Salvar para levar ao app.");
+    } catch (err) { toast(motivo(err)); }
   }
   /** Editar / Trocar a logo: a janela de edição devolve um PNG, que sobe para o depósito. */
   async function logoEditada(fonte: File | string) {
@@ -9921,8 +9936,11 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "mb-icone": { ui.estMenu = ""; const M = menuRascunho(); const b = M.botoes[Number(d.id)]; if (b) b.icone = d.v; ui.sujo = { f: "cfg-menu", id: "" }; break; }
       case "mb-vis": { const M = menuRascunho(); const b = M.botoes[Number(d.v)]; if (b && !FIXOS_MENU.has(b.id)) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-menu", id: "" }; break; }
       case "ent-logo-editar": { const l = entRascunho().logo; if (l === "-") { toast("Sem logo. Use Trocar para escolher uma."); return; } void logoEditada(l || "/marca-aion.png"); return; }
-      case "ent-logo-trocar": void escolherImagem().then((f) => { if (!f) return; if (f.size > 3 * 1024 * 1024) { toast("A logo pode ter até 3 MB."); return; } void logoEditada(f); }); return;
+      case "ent-logo-trocar": void escolherImagem().then(async (f) => { if (!f) return; const r = await reduzirSeGrande(f, 1500); if (r) void logoEditada(r); }); return;
       case "ent-logo-remover": void confirmarRemoverLogo(entRascunho().logo ? "A tela de entrada volta a usar a logo padrão do AIŌN." : "A tela de entrada fica sem logo. Para pôr uma de novo, use Trocar.").then((ok) => { if (!ok) return; const E = entRascunho(); if (E.logo) delete E.logo; else E.logo = "-"; ui.sujo = { f: "cfg-entrada", id: "" }; render(); }); return;
+      case "ent-fundo-trocar": void escolherImagem().then(async (f) => { if (!f) return; const r = await reduzirSeGrande(f, 1500); if (r) void fundoEditado(r); }); return;
+      case "ent-fundo-ajustar": { const im = visAtual("tela").img; if (im) void fundoEditado(im); return; }
+      case "ent-fundo-remover": void confirmarRemoverLogo("A tela de entrada volta para a cor de fundo.", "Remover a imagem?").then((ok) => { if (!ok) return; ui.exmPn = "vis:tela"; exmSet("img", ""); exmSet("imgInfo", ""); exmSet("tipo", "solido"); render(); }); return;
       case "ent-sec": ui.entSec = d.v; ui.exmPn = ""; break;
       case "ent-prox": case "ent-volta": { const i = Math.max(0, PASSOS_ENT.findIndex(([k]) => k === ui.entSec)); ui.entSec = PASSOS_ENT[Math.min(PASSOS_ENT.length - 1, Math.max(0, i + (a === "ent-prox" ? 1 : -1)))][0]; ui.exmPn = ""; break; }
       case "ent-cancelar": ui.entCfg = null; ui.exmPn = ""; ui.sujo = null; toast("Alterações descartadas."); break;
@@ -10881,7 +10899,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- alterações não salvas ---------- */
   const NAO_RASTREIA = new Set(["entrar", "confirmar", "lote"]);
   const CANCELA = new Set(["pm-cancelar", "fechar", "cancelar-edicao", "curso-cancelar", "aula-add-cancelar", "com-responder-cancelar", "voltar-sem-salvar"]);
-  const LIVRE = new Set(["ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
+  const LIVRE = new Set(["ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
   function marcarSujo(t: HTMLElement) {
     const fm = t.closest?.<HTMLFormElement>("form[data-f]");
     if (fm && !NAO_RASTREIA.has(fm.dataset.f!)) ui.sujo = { f: fm.dataset.f!, id: fm.dataset.id || "" };
