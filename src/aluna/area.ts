@@ -51,6 +51,7 @@ export function montar(raiz: HTMLElement) {
         if (m.perfil) I.perfil = { ...(I.perfil || {}), ...m.perfil };
         if (m.notif) I.notif = m.notif;
         if (m.menu) I.menu = m.menu;
+        if ("menuCentral" in m) I.menuCentral = m.menuCentral;
         if (m.apar) { APAR = m.apar; aplicarAparencia(m.apar, (c) => (c && (c.startsWith("data:") || c.startsWith("blob:")) ? c : api.urlDaCapa(c) || "")); }
         PREV_AULA = "estiloAula" in m ? limparEstilo(m.estiloAula) : undefined;
         if (m.ir !== "cursos-exemplo") S.soCursos = false;
@@ -836,6 +837,33 @@ export function montar(raiz: HTMLElement) {
     tr.addEventListener("scroll", () => { const k = atual(); pts.forEach((b, j) => b.classList.toggle("on", j === k)); }, { passive: true });
     if (pts.length > 1 && !PREVIA) igTimer = setInterval(() => { if (!document.body.contains(tr)) { clearInterval(igTimer); return; } const k = (atual() + 1) % pts.length; tr.scrollTo({ left: k * tr.clientWidth, behavior: "smooth" }); }, 6000);
   }
+  /**
+   * Menu central (Experiência do aluno → Menu central, 0158): a fileira de atalhos do Início,
+   * entre o versículo e "Sua mentoria". Sem configuração: "Tudo" + as categorias dos Presentes.
+   */
+  function menuCentral() {
+    const MC = (D && D.inicio && D.inicio.menuCentral) || {};
+    if (MC.exibir === false) return "";
+    const cats = PRESENTES().filter((x) => x.curso.catAbaId);
+    const padrao = [{ id: "tudo", rotulo: "Tudo", icone: "tudo" }].concat(cats.map((x) => ({ id: "cat:" + x.curso.catAbaId, rotulo: x.curso.nome, icone: "" })));
+    const lista = Array.isArray(MC.itens) && MC.itens.length ? MC.itens.slice() : padrao;
+    for (const x of padrao) if (!lista.some((y) => y.id === x.id)) lista.push(x);
+    const max = Number(MC.max) > 0 ? Number(MC.max) : 99;
+    const ICS = { ...ICONE_DESTAQUE, tudo: IG.tudo };
+    const bts = [];
+    for (const it of lista) {
+      if (it.visivel === false || bts.length >= max) continue;
+      const nome = (it.rotulo || "").trim();
+      if (it.id === "tudo") { bts.push(`<button data-a="ir" data-v="presentes"><i>${ICS[it.icone] || IG.tudo}</i><span>${h(nome || "Tudo")}</span></button>`); continue; }
+      if (String(it.id).startsWith("link:")) { const u = String(it.id).slice(5); if (/^https?:\/\//.test(u)) bts.push(`<a href="${h(u)}" target="_blank" rel="noopener"><i>${ICS[it.icone] || ICS.estrela}</i><span>${h(nome || "Link")}</span></a>`); continue; }
+      const x = cats.find((y) => "cat:" + y.curso.catAbaId === it.id); if (!x) continue;
+      bts.push(`<button ${ehEbook(x.curso) ? `data-a="ebook"` : `data-a="curso-pres"`} data-v="${x.ci}-${x.i}"><i>${ICS[it.icone] || icPresente(x.c, x.curso) || IG.tudo}</i><span>${h(nome || x.curso.nome)}</span></button>`);
+    }
+    if (!bts.length) return "";
+    const c = MC.cores || {}, ok = (v) => (/^#[0-9a-f]{6}$/i.test(v || "") ? v : "");
+    const vars = [["--mca-fundo", ok(c.fundo)], ["--mca-borda", ok(c.borda)], ["--mca-icone", ok(c.icone)], ["--mca-texto", ok(c.texto)]].filter(([, v]) => v).map(([k, v]) => k + ":" + v).join(";");
+    return `<nav class="mca mca-${h(MC.tamanho || "medio")}" aria-label="Atalhos"${vars ? ` style="${vars}"` : ""}>${bts.join("")}</nav>`;
+  }
   function telaInicio() {
     if (GERAL) return telaInicioGeral();
     // Primeiro acesso: nenhuma aula concluída nem começada (o progresso vem do banco).
@@ -875,6 +903,8 @@ export function montar(raiz: HTMLElement) {
           ${versNo("mensagem")}
         </section>
         ${bannerInicio()}
+      ${menuCentral()}
+        ${menuCentral()}
         <section class="mt-bloco" aria-labelledby="h-comece">
           ${cabMentoria}
           ${comeceTxt() ? `<p class="pa-rot mt-passo" id="h-comece">${h(comeceTxt())}</p>` : ""}

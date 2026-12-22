@@ -1660,3 +1660,13 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 .ig-cursos { display: flex; flex-direction: column; gap: 18px; }
 .ig-cursos .mh-card { margin: 0; }
 .ig-vers { max-width: 760px; margin: 0 auto; padding: 6px 16px 4px; }
+/* Menu central do Início (atalhos entre o versículo e "Sua mentoria", 0158). */
+.mca { display: flex; gap: 10px; max-width: 760px; margin: 14px auto 4px; padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none; }
+.mca::-webkit-scrollbar { display: none; }
+.mca > button, .mca > a { flex: none; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 8px; border: 1px solid var(--mca-borda, rgba(255,255,255,.1)); border-radius: 14px; background: var(--mca-fundo, #0b0b0e); color: var(--mca-texto, rgba(232,236,243,.88)); font: inherit; font-size: 11px; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; }
+.mca i { display: flex; color: var(--mca-icone, #e8be63); }
+.mca i svg { width: 24px; height: 24px; }
+.mca-pequeno > button, .mca-pequeno > a { width: 80px; padding: 10px 6px; gap: 7px; font-size: 10.5px; }
+.mca-pequeno i svg { width: 20px; height: 20px; }
+.mca-grande > button, .mca-grande > a { width: 116px; padding: 18px 10px; font-size: 12.5px; }
+.mca-grande i svg { width: 28px; height: 28px; }

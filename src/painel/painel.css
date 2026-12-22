@@ -7608,3 +7608,26 @@ body.cl2-aberto { padding-right: 470px; }
 .exm-rt b { color: #e8e6e1; font-weight: 600; }
 .exm .exm-ajb, .exm-pn .exm-ajb { display: inline-grid; place-items: center; flex: none; }
 .cl2-tit { font-size: 13px; font-weight: 500; color: #d9d2c4; }
+/* Configurações → Menu central (atalhos do Início, 0158). */
+.mcx-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mcx-linha span { display: flex; flex-direction: column; gap: 3px; }
+.mcx-linha b { font-size: 14px; font-weight: 500; }
+.mcx-linha em { font-style: normal; font-size: 12.5px; color: #9a978f; }
+.mcx-tgl { position: relative; flex: none; width: 40px; height: 22px; padding: 0; background: #3d4048; border: 0; border-radius: 99px; cursor: pointer; }
+.mcx-tgl i { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; background: #9a978f; border-radius: 50%; transition: left .15s; }
+.mcx-tgl.on { background: rgba(226, 198, 140, .35); }
+.mcx-tgl.on i { left: 21px; background: #e2c68c; }
+.mcx-l { align-items: center; }
+.mcx-ic svg { width: 18px; height: 18px; }
+.mcx-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mcx-txt .campo { height: 36px; }
+.mcx-txt small { font-size: 11.5px; color: #8a8378; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcx-url { font-size: 12.5px; }
+.mcx-add { margin-top: 12px; }
+.mcx-sel { max-width: 220px; height: 38px; }
+.mcx-cores { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 16px; margin-top: 10px; }
+.mcx-cor { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #b9b2a5; }
+.mcx-cor-c { display: flex; align-items: center; gap: 8px; }
+.mcx-cor-c input[type="color"] { flex: none; width: 36px; height: 36px; padding: 2px; background: #16161a; border: 1px solid #34343a; border-radius: 6px; cursor: pointer; }
+.mcx-cor-c .campo { min-width: 0; height: 36px; font: 500 12px ui-monospace, monospace; text-transform: uppercase; }
+.cfg-icmenu svg { width: 18px; height: 18px; }

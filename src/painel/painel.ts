@@ -71,6 +71,9 @@ type Opcao = {
   estado?: "ativo" | "bloqueado" | "desativado"; aviso?: string;
 };
 type Modulo = { id: string; nome: string; num: number; semNum?: boolean; rot: string; ativo: boolean; pub: boolean; libera: string; aulas: Aula[]; criado: string; intro: string; capaH: string; capa: string; cor: string; botao: string; rascunho: boolean; publicadoEm: string; liberaModo: string; liberaDias: number | null; estilo: Estilo | null; vivo: { data: string } | null };
+/** Menu central do Início (0158). */
+type ItemMC = { id: string; rotulo: string; icone: string; visivel?: boolean };
+type MenuCentral = { exibir?: boolean; max?: number; tamanho?: string; itens?: ItemMC[]; cores?: Record<string, string> | null };
 type Curso = {
   /** Capa em pé (0156: aparece no editor do produto). */
   capaV?: string;
@@ -161,7 +164,7 @@ type Dados = {
   /** Foto de cada aluna (o recorte redondo), quando tem. */
   fotos: Record<string, string>;
   /** Configurações gerais e Destaques do Início (0052). */
-  config: { novidades: boolean; marcaTitulo: string; marcaSub: string; marcaTipo: string; marcaLogo: string; topoSaud: string; topoEstilo: Record<string, string>; fraseRetorno: string; saudacao: string; comece: string; exibirDestaques: boolean; jornada: string; banner: string; bannerImg: string; bannerVideo: string; estilo: string; telas: Record<string, string>; perfBotoes: BotaoPerfil[]; menu: MenuCfg; aparencia: Aparencia | null; notif: NotifCfg; capaGuia: string; estiloAula: Estilo | null; estiloInicio: Estilo | null; estiloPerfil: Estilo | null; estiloNotif: Estilo | null; divisor: { exibir: boolean; texto: string; cor: string; linha: string; fonte: string } };
+  config: { menuCentral?: MenuCentral | null; novidades: boolean; marcaTitulo: string; marcaSub: string; marcaTipo: string; marcaLogo: string; topoSaud: string; topoEstilo: Record<string, string>; fraseRetorno: string; saudacao: string; comece: string; exibirDestaques: boolean; jornada: string; banner: string; bannerImg: string; bannerVideo: string; estilo: string; telas: Record<string, string>; perfBotoes: BotaoPerfil[]; menu: MenuCfg; aparencia: Aparencia | null; notif: NotifCfg; capaGuia: string; estiloAula: Estilo | null; estiloInicio: Estilo | null; estiloPerfil: Estilo | null; estiloNotif: Estilo | null; divisor: { exibir: boolean; texto: string; cor: string; linha: string; fonte: string } };
 
   versiculos: Versiculo[];
   destaques: Destaque[];
@@ -492,7 +495,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
     supabase.from("historico_acoes").select("id, aluna_id, autor_id, autor_nome, quando, texto, ref_tipo, ref_id, contexto").order("quando", { ascending: false }).limit(1000),
     supabase.from("profiles").select("id, criada_em").eq("papel", "aluna"),
     Promise.resolve(null), // as fotos chegam depois (carregarFotos), para a tela abrir antes
-    supabase.from("configuracoes").select("marca_titulo, marca_sub, frase_retorno, inicio_saudacao, exibir_destaques, produto_jornada, inicio_banner, inicio_banner_imagem, inicio_banner_video, inicio_estilo, modulos_titulo, modulos_titulo_estilo, modulos_progresso, modulos_layout, modulos_tamanho, modulos_formato, cursos_rotulo, cursos_botao, presentes_titulo, presentes_titulo_estilo, presentes_layout, presentes_estilo, perfil_titulo, perfil_saudacao, perfil_imagem, perfil_texto, perfil_layout, perfil_botoes, menu_botoes, menu_estilo, menu_cores, menu_tamanho, vers_exibir, vers_estilo, vers_posicao, vers_referencia, vers_fundo, vers_fonte, vers_tamanho, vers_cores, vers_titulo, aparencia, notif, novidades_ativas, capa_guia, inicio_divisor, marca_tipo, marca_logo, topo_saudacao, topo_estilo, inicio_comece, estilo_aula, estilo_inicio, estilo_perfil, estilo_notif, versao_geral").maybeSingle(),
+    supabase.from("configuracoes").select("marca_titulo, marca_sub, frase_retorno, inicio_saudacao, exibir_destaques, produto_jornada, inicio_banner, inicio_banner_imagem, inicio_banner_video, inicio_estilo, modulos_titulo, modulos_titulo_estilo, modulos_progresso, modulos_layout, modulos_tamanho, modulos_formato, cursos_rotulo, cursos_botao, presentes_titulo, presentes_titulo_estilo, presentes_layout, presentes_estilo, perfil_titulo, perfil_saudacao, perfil_imagem, perfil_texto, perfil_layout, perfil_botoes, menu_central, menu_botoes, menu_estilo, menu_cores, menu_tamanho, vers_exibir, vers_estilo, vers_posicao, vers_referencia, vers_fundo, vers_fonte, vers_tamanho, vers_cores, vers_titulo, aparencia, notif, novidades_ativas, capa_guia, inicio_divisor, marca_tipo, marca_logo, topo_saudacao, topo_estilo, inicio_comece, estilo_aula, estilo_inicio, estilo_perfil, estilo_notif, versao_geral").maybeSingle(),
     supabase.from("versiculos").select("id, texto, referencia, visivel").order("ordem").order("criado_em"),
     supabase.from("destaques_inicio").select("*").order("ordem").order("criado_em"),
     supabase.from("aulas_ao_vivo").select("modulo_id, data_hora"),
@@ -665,6 +668,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
       perfBotoes: Array.isArray(cd.perfil_botoes) ? (cd.perfil_botoes as BotaoPerfil[]) : [],
       aparencia: (cd.aparencia as Aparencia | null) ?? null,
       notif: notifDe(cd.notif), novidades: cd.novidades_ativas === true, capaGuia: String(cd.capa_guia ?? ""), estiloAula: limparEstilo(cd.estilo_aula), estiloInicio: limparEstilo(cd.estilo_inicio), estiloPerfil: limparEstilo(cd.estilo_perfil), estiloNotif: limparEstilo(cd.estilo_notif), divisor: divisorDe(cd.inicio_divisor),
+      menuCentral: (cd.menu_central as MenuCentral | null) ?? null,
       menu: { botoes: Array.isArray(cd.menu_botoes) ? (cd.menu_botoes as BotaoMenu[]) : null, estilo: cd.menu_estilo ?? "padrao", cores: (cd.menu_cores as Record<string, string> | null) ?? null, tamanho: cd.menu_tamanho ?? "medio" } },
     geralRaw,
     versiculos: ((versos.data ?? []) as Record<string, string>[]).map((x) => ({ id: x.id, texto: x.texto, ref: x.referencia, visivel: (x.visivel as unknown) !== false })),
@@ -779,7 +783,7 @@ export function montar(app: HTMLElement) {
     rp: null as null | { rodando: boolean; etapa: string; erro: string; res: null | { url: string; nome: string; antes: number; depois: number; paginas: number } },
     cn: null as null | { tipo: string; cat: string; rotulo: string; nome: string; desc: string; doc: null | DocIA; capa: null | CapaCn; capaPe: null | CapaCn; ia: null | { slot: SlotCn; texto: string; refs: { nome: string; url: string }[]; doc: null | { nome: string; texto: string }; gerando: boolean; pronta: string; lendo: boolean }; capaTexto: string; ebook: null | DocIA; passo: number; extr: null | { lendo: boolean; etapa: string; achou: null | ExtraidoEb; aba?: string; modo?: string; ver?: string }; itens: ItemEb[]; mods: { nome: string; aulas: { nome: string }[] }[]; partes: { nome: string }[]; hist: string[]; gerando: boolean; reduzindo: boolean; etapa: string; novaCat: boolean; novaCatNome: string; erro: string },
     tab: "inicio", curso: null as string | null, aula: null as string | null, busca: "",
-    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
+    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", mcCfg: null as null | (Required<Pick<MenuCentral, "itens">> & MenuCentral), entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
     linkEdit: null as string | null,
     cfgAntes: "",
     acSel: "android" as "android" | "iphone",
@@ -3458,6 +3462,7 @@ export function montar(app: HTMLElement) {
   const versHoje = () => { const i = versiculoDeHoje(); return i >= 0 ? versVisiveis()[i] : null; };
   const FRASE_MODELO = "Que bom ter você de volta. Continue de onde parou e siga avançando na sua jornada.";
   const IC_CFG: Record<string, string> = {
+    mcentral: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="5" height="8" rx="1.5"/><rect x="9.5" y="8" width="5" height="8" rx="1.5"/><rect x="16" y="8" width="5" height="8" rx="1.5"/></svg>`,
     entrada: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M9.5 8h5M9.5 11.5h5M9.5 15h5"/></svg>`,
     acesso: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/><path d="M10.5 9.2v4.6l4-2.3z"/></svg>`,
     link: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>`,
@@ -3475,7 +3480,7 @@ export function montar(app: HTMLElement) {
     computador: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M2 19h20"/></svg>`,
     img: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>`,
   };
-  const ABAS_CFG: [string, string][] = [["entrada", "Menu inicial"], ["menu", "Menu inferior"], ["inicio", "Início"], ["versiculos", "Mensagem de destaque"], ["modulos", "Módulos"], ["aulas", "Aulas"], ["presentes", "Presentes"], ["perfil", "Perfil"], ["aparencia", "Aparência"], ["link", "Link do aplicativo"]];
+  const ABAS_CFG: [string, string][] = [["entrada", "Menu inicial"], ["menu", "Menu inferior"], ["mcentral", "Menu central"], ["inicio", "Início"], ["versiculos", "Mensagem de destaque"], ["modulos", "Módulos"], ["aulas", "Aulas"], ["presentes", "Presentes"], ["perfil", "Perfil"], ["aparencia", "Aparência"], ["link", "Link do aplicativo"]];
   /** A saudação do topo em duas partes: o texto antes do nome e o nome ({nome} ou {nome_completo}). */
   const partirSaud = (t: string): [string, string] => { const i = t.search(/\{nome(?:_completo)?\}/); return i < 0 ? [t.trim(), ""] : [t.slice(0, i).trim(), t.slice(i).trim()]; };
   /** Os valores do formulário do Início (ou os salvos, antes de mexer). */
@@ -4082,6 +4087,71 @@ export function montar(app: HTMLElement) {
     try { const c = await enviarArquivo("capas", "entrada", f); entRascunho().logo = urlDaCapa(c); ui.sujo = { f: "cfg-entrada", id: "" }; render(); toast("Logo pronta. Clique em Salvar alterações."); }
     catch (err) { toast(motivo(err)); }
   }
+  /** Ícones do Menu central (os mesmos do app). */
+  const IC_MC: Record<string, string> = {"tudo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6.6C10.4 5.4 7.9 4.8 4 4.8v13c3.9 0 6.4.6 8 1.8 1.6-1.2 4.1-1.8 8-1.8v-13c-3.9 0-6.4.6-8 1.8z\"/><path d=\"M12 6.6v13\"/></svg>", "lupa": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"M15.5 15.5L20.5 20.5\"/></svg>", "estrela": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1\"/><circle cx=\"12\" cy=\"12\" r=\"3.2\"/></svg>", "presente": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"5\" rx=\"1\"/><path d=\"M5 13v8h14v-8M12 8v13\"/><path d=\"M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z\"/></svg>", "filme": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"1.5\"/><path d=\"M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4\"/></svg>", "video": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M10 9.5v5l4.5-2.5z\" fill=\"currentColor\"/></svg>", "livro": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z\"/><path d=\"M12 6v13.5\"/></svg>", "som": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0\"/></svg>"};
+  const NOME_IC_MC: Record<string, string> = {"tudo": "Tudo", "lupa": "Lupa", "estrela": "Estrela", "presente": "Presente", "filme": "Filme", "video": "Vídeo", "livro": "Livro", "som": "Som"};
+  /** Rascunho do Menu central: o salvo (ou o padrão) + as categorias que ainda não estão na lista. */
+  function mcRascunho(): Required<Pick<MenuCentral, "itens">> & MenuCentral {
+    if (ui.mcCfg) return ui.mcCfg;
+    const sv = S.config.menuCentral || {};
+    const padrao: ItemMC[] = [{ id: "tudo", rotulo: "Tudo", icone: "tudo", visivel: true }].concat(S.catsAba.map((k) => ({ id: "cat:" + k.id, rotulo: k.nome, icone: "", visivel: true })));
+    const itens = (Array.isArray(sv.itens) && sv.itens.length ? sv.itens : padrao).filter((x) => x.id === "tudo" || x.id.startsWith("link:") || S.catsAba.some((k) => "cat:" + k.id === x.id)).map((x) => ({ ...x }));
+    for (const x of padrao) if (!itens.some((y) => y.id === x.id)) itens.push(x);
+    ui.mcCfg = { exibir: sv.exibir !== false, max: Number(sv.max) || 0, tamanho: sv.tamanho || "medio", itens, cores: { ...(sv.cores || {}) } };
+    return ui.mcCfg;
+  }
+  const MC_CORES: [string, string, string][] = [["fundo", "Fundo dos cards", "#0b0b0e"], ["borda", "Borda", "#26262b"], ["icone", "Ícones", "#e8be63"], ["texto", "Texto", "#e8ecf3"]];
+  function cfgMenuCentral() {
+    const M = mcRascunho();
+    const nomeDe = (x: ItemMC) => x.id === "tudo" ? "Tudo (abre todos os conteúdos)" : x.id.startsWith("link:") ? "Link" : (S.catsAba.find((k) => "cat:" + k.id === x.id)?.nome || "");
+    return `
+      <div class="cfg-grade">
+        <form data-f="cfg-mcentral" class="cfg-painel cfg-form" id="cfgMC">
+          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.mcentral}</span><div><h2>Menu central</h2><p>Os atalhos do Início do app, entre o versículo e "Sua mentoria".</p></div></div>
+          <div class="cfg-info">${IC_EQ.info}<span>Mude o nome, o ícone, a ordem (arrastando), esconda ou apague botões, escolha quantos aparecem e as cores. Vai para o app quando você clica em Salvar alterações.</span></div>
+          <div class="cfg-bloco">
+            <div class="mcx-linha"><span><b>Mostrar o menu central</b><em>Desligado, a fileira some do Início.</em></span><button type="button" class="mcx-tgl${M.exibir !== false ? " on" : ""}" role="switch" aria-checked="${M.exibir !== false}" data-a="mc-exibir" aria-label="Mostrar o menu central"><i></i></button></div>
+          </div>
+          <div class="cfg-bloco">
+            <div class="cfg-blcab"><div><h3>Botões ${dicaCampo("Cada botão abre uma categoria dos Presentes, todos os conteúdos (Tudo) ou um link. Arraste para mudar a ordem. As categorias novas entram sozinhas no fim da lista.", "cfg.mc-botoes")}</h3></div></div>
+            <div class="cfg-ordem">${M.itens.map((b, i) => { const lk = b.id.startsWith("link:"); return `
+              <div class="cfg-orl mcx-l" draggable="true" data-arrasta="mc:${i}">
+                <span class="cfg-alca" title="Arraste para mudar a ordem">${IC_ABAC.alca}</span>
+                <span class="cfg-n">${i + 1}</span>
+                <span class="est3"><button type="button" class="cfg-icbt mcx-ic" data-a="estado-menu" data-v="mcic:${i}" title="Ícone" aria-label="Ícone do botão ${i + 1}">${IC_MC[b.icone] || (b.id === "tudo" ? IC_MC.tudo : IC_MC.estrela)}</button>${ui.estMenu === "mcic:" + i ? `<span class="est3-menu cfg-icmenu" role="menu">${b.id.startsWith("cat:") ? `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:">Ícone da categoria</button>` : ""}${Object.keys(IC_MC).map((k) => `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:${k}" title="${NOME_IC_MC[k] || k}">${IC_MC[k]}</button>`).join("")}</span>` : ""}</span>
+                <span class="mcx-txt"><input class="campo" value="${h(b.rotulo)}" maxlength="30" data-mc-rot="${i}" aria-label="Nome do botão ${i + 1}" />${lk ? `<input class="campo mcx-url" value="${h(b.id.slice(5))}" placeholder="https://…" data-mc-url="${i}" aria-label="Link do botão ${i + 1}" />` : `<small>${h(nomeDe(b))}</small>`}</span>
+                <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mc-vis" data-v="${i}" aria-pressed="${b.visivel !== false}"><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
+                ${lk ? `<button type="button" class="cfg-lixo" data-a="mc-remover" data-v="${i}" aria-label="Apagar ${h(b.rotulo)}">${IC_MOD.lixo}</button>` : `<span class="cfg-lixo vazio" title="Botão de categoria: use Oculto para esconder"></span>`}
+              </div>`; }).join("")}</div>
+            <button type="button" class="al-botao mcx-add" data-a="mc-add">+ Adicionar botão com link</button>
+          </div>
+          <div class="cfg-bloco">
+            <h3>Quantidade de cards ${dicaCampo("Quantos botões aparecem na fileira (os primeiros visíveis da lista). O resto fica escondido.", "cfg.mc-qtd")}</h3>
+            <select class="campo mcx-sel" data-mc-max aria-label="Quantidade de cards">${[0, 3, 4, 5, 6, 7, 8, 10, 12].map((n) => `<option value="${n}" ${(M.max || 0) === n ? "selected" : ""}>${n ? n + " cards" : "Todos"}</option>`).join("")}</select>
+            <h3 style="margin-top:18px">Tamanho dos cards</h3>
+            <div class="cfg-tams">${[["pequeno", "Pequeno"], ["medio", "Médio"], ["grande", "Grande"]].map(([k, t]) => `<label class="cfg-tam"><input type="radio" name="mcTam" value="${k}" ${M.tamanho === k ? "checked" : ""} /><span>${t}</span></label>`).join("")}</div>
+          </div>
+          <div class="cfg-bloco">
+            <div class="cfg-blcab"><div><h3>Cores</h3></div>${Object.keys(M.cores || {}).length ? `<button type="button" class="link" data-a="mc-cores-padrao">Voltar às cores padrão</button>` : ""}</div>
+            <div class="mcx-cores">${MC_CORES.map(([k, t, pd]) => { const v = (M.cores || {})[k] || ""; return `<label class="mcx-cor"><span>${t}</span><span class="mcx-cor-c"><input type="color" data-mc-cor="${k}" value="${/^#[0-9a-f]{6}$/i.test(v) ? v : pd}" aria-label="${t}" /><input class="campo" data-mc-cor="${k}" data-mc-hex="1" value="${h(v)}" maxlength="7" placeholder="Padrão" aria-label="Código da cor: ${t}" /></span></label>`; }).join("")}</div>
+          </div>
+        </form>
+        ${previaCfgBox("")}
+      </div>`;
+  }
+  // Digitando no Menu central: rascunho + prévia na hora.
+  document.addEventListener("input", (e) => {
+    const el = e.target as HTMLInputElement | HTMLSelectElement; if (!el.closest?.("#cfgMC")) return;
+    const M = mcRascunho(), d = (el as HTMLElement).dataset;
+    if (d.mcRot) M.itens[Number(d.mcRot)].rotulo = el.value;
+    else if (d.mcUrl) M.itens[Number(d.mcUrl)].id = "link:" + el.value.trim();
+    else if ("mcMax" in d) M.max = Number(el.value) || 0;
+    else if (d.mcCor) { const v = el.value.trim(); if (v && !/^#[0-9a-f]{6}$/i.test(v)) return; M.cores = { ...(M.cores || {}) }; if (v) M.cores[d.mcCor] = v.toLowerCase(); else delete M.cores[d.mcCor]; el.closest(".mcx-cor")?.querySelectorAll<HTMLInputElement>("input").forEach((x) => { if (x !== el && v) x.value = x.type === "color" ? v.toLowerCase() : v.toUpperCase(); }); }
+    else if ((el as HTMLInputElement).name === "mcTam") M.tamanho = el.value;
+    else return;
+    ui.sujo = { f: "cfg-mcentral", id: "" }; mandarPreviaCfg();
+  });
+  document.addEventListener("change", (e) => { const el = e.target as HTMLInputElement; if (el.closest?.("#cfgMC") && el.name === "mcTam") { mcRascunho().tamanho = el.value; ui.sujo = { f: "cfg-mcentral", id: "" }; mandarPreviaCfg(); } });
   const FIXOS_MENU = new Set(["inicio", "perfil"]);
   function cfgMenu() {
     const M = menuRascunho();
@@ -4254,6 +4324,8 @@ export function montar(app: HTMLElement) {
       corpo = cfgPerfil();
     } else if (aba === "entrada") {
       corpo = cfgEntrada();
+    } else if (aba === "mcentral") {
+      corpo = cfgMenuCentral();
     } else if (aba === "menu") {
       corpo = cfgMenu();
     } else if (aba === "aulas") {
@@ -7166,6 +7238,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     else if (aba === "menu") { const M = menuRascunho(); Object.assign(msg, { estiloInicio: ui.prevEst.inicio === undefined ? S.config.estiloInicio : ui.prevEst.inicio, menu: { botoes: M.botoes.map((b) => ({ ...b, rotulo: b.rotulo.trim() || "Botão" })), estilo: M.estilo, cores: M.cores, tamanho: M.tamanho } }); }
     else if (aba === "aparencia") Object.assign(msg, { apar: aparRascunho() });
     else if (aba === "entrada") Object.assign(msg, { ir: "entrada", entrada: entRascunho() });
+    else if (aba === "mcentral") Object.assign(msg, { ir: "inicio", menuCentral: mcRascunho() });
     else if (aba === "aulas") { const pt = PARTES_AULA.find((x) => x.k === ui.prevEst.foco); Object.assign(msg, { ir: "aula-exemplo", estiloAula: ui.prevEst.aula === undefined ? S.config.estiloAula : ui.prevEst.aula, foco: pt ? pt.sel.split(",")[0].trim() : "", abaAula: pt?.aba || "" }); }
     else return;
     try { fr.contentWindow?.postMessage(JSON.parse(JSON.stringify(msg)), location.origin); } catch { /* nunca trava o painel por causa da prévia */ }
@@ -7209,7 +7282,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   }
   function codigosDeCor(raiz: ParentNode = document) {
     raiz.querySelectorAll<HTMLInputElement>('input[type="color"]').forEach((inp) => {
-      if (inp.closest(".se-caixa, .exm-pn, .el-fundo")) return;
+      if (inp.closest(".se-caixa, .exm-pn, .el-fundo, .mcx-cor")) return;
       if (codigoDe(inp)) { atualizarCodigoCor(inp); return; }
       const ancora = inp.closest(".cfg-hex") || inp.closest("label") || inp;
       const caixa = document.createElement("span"); caixa.className = "cor-cod";
@@ -9945,6 +10018,12 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "ent-fundo-trocar": void escolherImagem().then(async (f) => { if (!f) return; const r = await reduzirSeGrande(f, 1500); if (r) void fundoEditado(r); }); return;
       case "ent-fundo-ajustar": { const im = visAtual("tela").img; if (im) void fundoEditado(im); return; }
       case "ent-fundo-remover": void confirmarRemoverLogo("A tela de entrada volta para a cor de fundo.", "Remover a imagem?").then((ok) => { if (!ok) return; ui.exmPn = "vis:tela"; exmSet("img", ""); exmSet("imgInfo", ""); exmSet("tipo", "solido"); render(); }); return;
+      case "mc-exibir": { const M = mcRascunho(); M.exibir = M.exibir === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-vis": { const M = mcRascunho(), b = M.itens[Number(d.v)]; if (b) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-remover": { const M = mcRascunho(); M.itens.splice(Number(d.v), 1); ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-add": { const M = mcRascunho(); M.itens.push({ id: "link:https://", rotulo: "Novo link", icone: "estrela", visivel: true }); ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-ic": { const [i, k] = d.v.split(":"); const M = mcRascunho(), b = M.itens[Number(i)]; if (b) b.icone = k || ""; ui.estMenu = ""; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-cores-padrao": { mcRascunho().cores = {}; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "ent-sec": ui.entSec = d.v; ui.exmPn = ""; break;
       case "ent-prox": case "ent-volta": { const i = Math.max(0, PASSOS_ENT.findIndex(([k]) => k === ui.entSec)); ui.entSec = PASSOS_ENT[Math.min(PASSOS_ENT.length - 1, Math.max(0, i + (a === "ent-prox" ? 1 : -1)))][0]; ui.exmPn = ""; break; }
       case "ent-cancelar": ui.entCfg = null; ui.exmPn = ""; ui.sujo = null; toast("Alterações descartadas."); break;
@@ -10439,6 +10518,13 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         });
         return;
       }
+      case "cfg-mcentral": {
+        const M = mcRascunho();
+        const itens = M.itens.filter((x) => !x.id.startsWith("link:") || /^https?:\/\/\S+$/.test(x.id.slice(5))).map((x) => ({ id: x.id, rotulo: x.rotulo.trim(), icone: x.icone || "", visivel: x.visivel !== false }));
+        const salvar = { exibir: M.exibir !== false, max: M.max || 0, tamanho: M.tamanho || "medio", itens, cores: M.cores && Object.keys(M.cores).length ? M.cores : null };
+        void executar(async () => { falhou(await cfgUpdate({ menu_central: salvar })); await registrar(null, "Mudou o menu central do Início do app"); ui.mcCfg = null; ui.sujo = null; return "Menu central salvo."; });
+        return;
+      }
       case "cfg-entrada": {
         const E = entRascunho(), limpo: Entrada = {};
         for (const [k, val] of Object.entries(E)) { if (!(k in ENTRADA_PADRAO) || typeof val !== "string") continue; const t = val.trim(); if (t || (TEXTOS_ENTRADA as readonly string[]).includes(k)) (limpo as Record<string, string>)[k] = t.slice(0, 300); }
@@ -10903,7 +10989,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- alterações não salvas ---------- */
   const NAO_RASTREIA = new Set(["entrar", "confirmar", "lote"]);
   const CANCELA = new Set(["pm-cancelar", "fechar", "cancelar-edicao", "curso-cancelar", "aula-add-cancelar", "com-responder-cancelar", "voltar-sem-salvar"]);
-  const LIVRE = new Set(["ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
+  const LIVRE = new Set(["mc-exibir", "mc-vis", "mc-remover", "mc-add", "mc-ic", "mc-cores-padrao", "ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
   function marcarSujo(t: HTMLElement) {
     const fm = t.closest?.<HTMLFormElement>("form[data-f]");
     if (fm && !NAO_RASTREIA.has(fm.dataset.f!)) ui.sujo = { f: fm.dataset.f!, id: fm.dataset.id || "" };
@@ -11483,6 +11569,11 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       const a1 = S.versiculos.findIndex((x) => "vers:" + x.id === ui.arrasto), b1 = S.versiculos.findIndex((x) => "vers:" + x.id === t.dataset.arrasta); ui.arrasto = null;
       if (a1 >= 0 && b1 >= 0 && a1 !== b1) { const nova = S.versiculos.slice(); const [k] = nova.splice(a1, 1); nova.splice(b1, 0, k); void executar(async () => { for (let i = 0; i < nova.length; i++) falhou(await supabase.from("versiculos").update({ ordem: i + 1 }).eq("id", nova[i].id).select("id").single()); return "Ordem dos versículos salva."; }); } else render();
       return;
+    }
+    if (ui.arrasto.startsWith("mc:") && t.dataset.arrasta?.startsWith("mc:")) {
+      const de = Number(ui.arrasto.slice(3)), para = Number(t.dataset.arrasta.slice(3)); ui.arrasto = null;
+      if (de !== para) { const M = mcRascunho(); const [k] = M.itens.splice(de, 1); M.itens.splice(para, 0, k); ui.sujo = { f: "cfg-mcentral", id: "" }; }
+      render(); return;
     }
     if (ui.arrasto.startsWith("mb:") && t.dataset.arrasta?.startsWith("mb:")) {
       const de = Number(ui.arrasto.slice(3)), para = Number(t.dataset.arrasta.slice(3)); ui.arrasto = null;
