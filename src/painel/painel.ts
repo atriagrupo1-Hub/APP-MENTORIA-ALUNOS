@@ -73,7 +73,7 @@ type Opcao = {
 type Modulo = { id: string; nome: string; num: number; semNum?: boolean; rot: string; ativo: boolean; pub: boolean; libera: string; aulas: Aula[]; criado: string; intro: string; capaH: string; capa: string; cor: string; botao: string; rascunho: boolean; publicadoEm: string; liberaModo: string; liberaDias: number | null; estilo: Estilo | null; vivo: { data: string } | null };
 /** Menu central do Início (0158). */
 type ItemMC = { id: string; rotulo: string; icone: string; visivel?: boolean };
-type MenuCentral = { exibir?: boolean; max?: number; tamanho?: string; itens?: ItemMC[]; cores?: Record<string, string> | null };
+type MenuCentral = { fora?: string[]; exibir?: boolean; max?: number; tamanho?: string; itens?: ItemMC[]; cores?: Record<string, string> | null };
 type Curso = {
   /** Capa em pé (0156: aparece no editor do produto). */
   capaV?: string;
@@ -4094,10 +4094,15 @@ export function montar(app: HTMLElement) {
   function mcRascunho(): Required<Pick<MenuCentral, "itens">> & MenuCentral {
     if (ui.mcCfg) return ui.mcCfg;
     const sv = S.config.menuCentral || {};
-    const padrao: ItemMC[] = [{ id: "tudo", rotulo: "Tudo", icone: "tudo", visivel: true }].concat(S.catsAba.map((k) => ({ id: "cat:" + k.id, rotulo: k.nome, icone: "", visivel: true })));
-    const itens = (Array.isArray(sv.itens) && sv.itens.length ? sv.itens : padrao).filter((x) => x.id === "tudo" || x.id.startsWith("link:") || S.catsAba.some((k) => "cat:" + k.id === x.id)).map((x) => ({ ...x }));
+    // Só as categorias que o app mostra: as dos Presentes (a aba com mais categorias), publicadas e fora de rascunho.
+    const qt = new Map<string, number>(); S.catsAba.forEach((k) => qt.set(k.aba, (qt.get(k.aba) || 0) + 1));
+    const abaP = [...qt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+    const catsOk = S.catsAba.filter((k) => k.aba === abaP && !k.rascunho && k.pub);
+    const fora = new Set(Array.isArray(sv.fora) ? sv.fora : []);
+    const padrao: ItemMC[] = [{ id: "tudo", rotulo: "Tudo", icone: "tudo", visivel: true }].concat(catsOk.filter((k) => !fora.has("cat:" + k.id)).map((k) => ({ id: "cat:" + k.id, rotulo: k.nome, icone: "", visivel: true })));
+    const itens = (Array.isArray(sv.itens) && sv.itens.length ? sv.itens : padrao).filter((x) => (x.id === "tudo" || x.id.startsWith("link:") || catsOk.some((k) => "cat:" + k.id === x.id)) && !fora.has(x.id)).map((x) => ({ ...x }));
     for (const x of padrao) if (!itens.some((y) => y.id === x.id)) itens.push(x);
-    ui.mcCfg = { exibir: sv.exibir !== false, max: Number(sv.max) || 0, tamanho: sv.tamanho || "medio", itens, cores: { ...(sv.cores || {}) } };
+    ui.mcCfg = { exibir: sv.exibir !== false, max: Number(sv.max) || 0, tamanho: sv.tamanho || "medio", itens, cores: { ...(sv.cores || {}) }, fora: [...fora] };
     return ui.mcCfg;
   }
   const MC_CORES: [string, string, string][] = [["fundo", "Fundo dos cards", "#0b0b0e"], ["borda", "Borda", "#26262b"], ["icone", "Ícones", "#e8be63"], ["texto", "Texto", "#e8ecf3"]];
@@ -4121,7 +4126,7 @@ export function montar(app: HTMLElement) {
                 <span class="est3"><button type="button" class="cfg-icbt mcx-ic" data-a="estado-menu" data-v="mcic:${i}" title="Ícone" aria-label="Ícone do botão ${i + 1}">${IC_MC[b.icone] || (b.id === "tudo" ? IC_MC.tudo : IC_MC.estrela)}</button>${ui.estMenu === "mcic:" + i ? `<span class="est3-menu cfg-icmenu" role="menu">${b.id.startsWith("cat:") ? `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:">Ícone da categoria</button>` : ""}${Object.keys(IC_MC).map((k) => `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:${k}" title="${NOME_IC_MC[k] || k}">${IC_MC[k]}</button>`).join("")}</span>` : ""}</span>
                 <span class="mcx-txt"><input class="campo" value="${h(b.rotulo)}" maxlength="30" data-mc-rot="${i}" aria-label="Nome do botão ${i + 1}" />${lk ? `<input class="campo mcx-url" value="${h(b.id.slice(5))}" placeholder="https://…" data-mc-url="${i}" aria-label="Link do botão ${i + 1}" />` : `<small>${h(nomeDe(b))}</small>`}</span>
                 <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mc-vis" data-v="${i}" aria-pressed="${b.visivel !== false}"><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
-                ${lk ? `<button type="button" class="cfg-lixo" data-a="mc-remover" data-v="${i}" aria-label="Apagar ${h(b.rotulo)}">${IC_MOD.lixo}</button>` : `<span class="cfg-lixo vazio" title="Botão de categoria: use Oculto para esconder"></span>`}
+                <button type="button" class="cfg-lixo" data-a="mc-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}" title="Excluir do menu">${IC_MOD.lixo}</button>
               </div>`; }).join("")}</div>
             <button type="button" class="al-botao mcx-add" data-a="mc-add">+ Adicionar botão com link</button>
           </div>
@@ -10020,7 +10025,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "ent-fundo-remover": void confirmarRemoverLogo("A tela de entrada volta para a cor de fundo.", "Remover a imagem?").then((ok) => { if (!ok) return; ui.exmPn = "vis:tela"; exmSet("img", ""); exmSet("imgInfo", ""); exmSet("tipo", "solido"); render(); }); return;
       case "mc-exibir": { const M = mcRascunho(); M.exibir = M.exibir === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-vis": { const M = mcRascunho(), b = M.itens[Number(d.v)]; if (b) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
-      case "mc-remover": { const M = mcRascunho(); M.itens.splice(Number(d.v), 1); ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-remover": { const M = mcRascunho(), [x] = M.itens.splice(Number(d.v), 1); if (x && !x.id.startsWith("link:")) M.fora = [...new Set([...(M.fora || []), x.id])]; ui.sujo = { f: "cfg-mcentral", id: "" }; toast("Excluído do menu. Clique em Salvar alterações."); break; }
       case "mc-add": { const M = mcRascunho(); M.itens.push({ id: "link:https://", rotulo: "Novo link", icone: "estrela", visivel: true }); ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-ic": { const [i, k] = d.v.split(":"); const M = mcRascunho(), b = M.itens[Number(i)]; if (b) b.icone = k || ""; ui.estMenu = ""; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-cores-padrao": { mcRascunho().cores = {}; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
@@ -10521,7 +10526,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "cfg-mcentral": {
         const M = mcRascunho();
         const itens = M.itens.filter((x) => !x.id.startsWith("link:") || /^https?:\/\/\S+$/.test(x.id.slice(5))).map((x) => ({ id: x.id, rotulo: x.rotulo.trim(), icone: x.icone || "", visivel: x.visivel !== false }));
-        const salvar = { exibir: M.exibir !== false, max: M.max || 0, tamanho: M.tamanho || "medio", itens, cores: M.cores && Object.keys(M.cores).length ? M.cores : null };
+        const salvar = { fora: M.fora || [], exibir: M.exibir !== false, max: M.max || 0, tamanho: M.tamanho || "medio", itens, cores: M.cores && Object.keys(M.cores).length ? M.cores : null };
         void executar(async () => { falhou(await cfgUpdate({ menu_central: salvar })); await registrar(null, "Mudou o menu central do Início do app"); ui.mcCfg = null; ui.sujo = null; return "Menu central salvo."; });
         return;
       }

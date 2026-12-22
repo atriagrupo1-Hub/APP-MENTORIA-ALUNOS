@@ -847,7 +847,8 @@ export function montar(raiz: HTMLElement) {
     const cats = PRESENTES().filter((x) => x.curso.catAbaId);
     const padrao = [{ id: "tudo", rotulo: "Tudo", icone: "tudo" }].concat(cats.map((x) => ({ id: "cat:" + x.curso.catAbaId, rotulo: x.curso.nome, icone: "" })));
     const lista = Array.isArray(MC.itens) && MC.itens.length ? MC.itens.slice() : padrao;
-    for (const x of padrao) if (!lista.some((y) => y.id === x.id)) lista.push(x);
+    const fora = new Set(Array.isArray(MC.fora) ? MC.fora : []);
+    for (const x of padrao) if (!fora.has(x.id) && !lista.some((y) => y.id === x.id)) lista.push(x);
     const max = Number(MC.max) > 0 ? Number(MC.max) : 99;
     const ICS = { ...ICONE_DESTAQUE, tudo: IG.tudo };
     const bts = [];
