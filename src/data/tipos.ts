@@ -182,6 +182,8 @@ export type Produto = {
   catTitulo?: string | null;
   /** Card do curso (0112): estilo próprio e textos. */
   cardEstilo?: Record<string, unknown> | null;
+  /** Aparência do card feita no editor de produto (0161): só as partes mudadas. */
+  cardAp?: Record<string, unknown> | null;
   cardRotulo?: string | null;
   cardBotao?: string | null;
   modulos: Modulo[];
