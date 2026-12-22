@@ -1717,3 +1717,8 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 .me-capa img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .me-cont { width: 100%; margin-top: 12px; }
 .me-aulas { display: grid; gap: 10px; margin-top: 14px; }
+
+/* Sem progresso na tela (decisão do dono, 22/12/2026): o aluno não vê barra nem porcentagem do próprio avanço. */
+html body :is(.mc-prog, .cur-prog, .mv-prog, .me-barra, .me-prog-t, .me-prog > p, .me-est, .mp-visto, .jn-resumo, .jn-prog, .heroi .barra, .barra-progresso) { display: none; }
+html body .me-prog { padding: 0; background: none; border: 0; }
+html body .me-prog .me-cont { margin-top: 0; }
