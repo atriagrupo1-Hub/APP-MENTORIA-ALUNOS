@@ -2143,7 +2143,7 @@ export function montar(raiz: HTMLElement) {
     <div class="saiu">
       <div class="saiu-caixa">
         <span class="saiu-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg></span>
-        <h1 class="serif">Você saiu da mentoria</h1>
+        <h1 class="serif">Você saiu do aplicativo</h1>
         <p>Sua conta foi desconectada deste aparelho. Já pode fechar o aplicativo.</p>
         <button class="saiu-voltar" data-a="entrar-de-novo">Entrar de novo</button>
       </div>
