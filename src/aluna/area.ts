@@ -211,11 +211,12 @@ export function montar(raiz: HTMLElement) {
         id: c.id, nome: c.titulo, bloqueada: c.bloqueadaGeral,
         cursos: [
           ...c.produtos.filter((x) => x.id !== jornada && x.publicado !== false).map((x) => ({ _o: [x.catOrdem ?? 1e6, 1, x.ordem], x })),
-          // Categoria sem o produto antigo com o nome dela: entra como cartão da própria categoria, só se tiver curso publicado (sem curso no painel = não aparece).
-          ...(cat.categoriasAba || []).filter((k) => k.abaId === c.id && !c.produtos.some((x) => x.catAbaId === k.id && !ehCursoDeVerdade(x)) && c.produtos.some((x) => x.catAbaId === k.id && x.id !== jornada && x.publicado !== false)).map((k) => ({ _o: [k.ordem, 0, 0], k })),
+          // Categoria sem o produto antigo com o nome dela: entra como cartão da própria categoria. Sem curso publicado = "vazia":
+          // não aparece nas listas (Categorias, Início…), mas um botão do menu que o painel aponte para ela continua funcionando.
+          ...(cat.categoriasAba || []).filter((k) => k.abaId === c.id && !c.produtos.some((x) => x.catAbaId === k.id && !ehCursoDeVerdade(x))).map((k) => ({ _o: [k.ordem, 0, 0], k })),
         ].sort((a, b) => a._o[0] - b._o[0] || a._o[1] - b._o[1] || a._o[2] - b._o[2]).map(({ x, k }) => k ? ({
           id: k.id, nome: k.titulo, icone: k.icone || "", cor: k.cor || "", catAbaId: k.id, estilo: limparEstilo(k.estilo), descricao: k.descricao || "", ehCurso: false, cardEstilo: null, cardRotulo: "", cardBotao: "", capa: fotoOuSite(k.capaPath || ""), conteudos: [],
-          liberadoDireto: !k.bloqueadaGeral, bloq: k.bloqueadaGeral, itens: [],
+          liberadoDireto: !k.bloqueadaGeral, bloq: k.bloqueadaGeral, itens: [], vazia: !c.produtos.some((x) => x.catAbaId === k.id && x.id !== jornada && x.publicado !== false),
         }) : ({
           id: x.id, nome: x.titulo, icone: x.catIcone || "", cor: x.catCor || "", catAbaId: x.catAbaId || "", estilo: limparEstilo(x.catEstilo), descricao: x.descricao || "", ehCurso: ehCursoDeVerdade(x), cardEstilo: limparEstilo(x.cardEstilo), cardRotulo: x.cardRotulo || "", cardBotao: x.cardBotao || "", capa: fotoOuSite(x.capaPath || ""), conteudos: x.conteudos || [],
           mods: x.modulos.slice().sort((a, b) => a.ordem - b.ordem).map((m) => ({ id: m.id, num: m.semNumero ? "" : m.numero ?? "", rot: (m.rotulo || "").trim() || "Módulo", titulo: m.titulo || "", intro: m.intro || "", capa: fotoOuSite(m.capaHorizontalPath || m.capaPath || ""), botao: m.botaoTexto || "" })),
@@ -863,7 +864,7 @@ export function montar(raiz: HTMLElement) {
    */
   /** O que um item do Menu central abre: categoria, curso ou aula (o mesmo que o aluno teria nas outras telas). */
   function alvoMC(idS, cats) {
-    cats = cats || PRESENTES().filter((x) => x.curso.catAbaId);
+    cats = cats || PRESENTES_TODOS().filter((x) => x.curso.catAbaId);
     const ICS = { ...ICONE_DESTAQUE, tudo: IG.tudo };
     if (idS.startsWith("curso:")) { const pid = idS.slice(6); let r = null;
       CATS().forEach((c, ci) => c.cursos.forEach((cu, i) => { if (!r && cu.id === pid) r = { attr: ehEbook(cu) ? `data-a="ebook" data-v="${ci}-${i}"` : `data-a="curso-pres" data-v="${ci}-${i}"`, nome: cu.nome, ic: ICS.video }; }));
@@ -891,8 +892,8 @@ export function montar(raiz: HTMLElement) {
   function menuCentral() {
     const MC = (D && D.inicio && D.inicio.menuCentral) || {};
     if (MC.exibir === false) return "";
-    const cats = PRESENTES().filter((x) => x.curso.catAbaId);
-    const padrao = [{ id: "tudo", rotulo: "Tudo", icone: "tudo" }].concat(cats.map((x) => ({ id: "cat:" + x.curso.catAbaId, rotulo: x.curso.nome, icone: "" })));
+    const cats = PRESENTES_TODOS().filter((x) => x.curso.catAbaId);
+    const padrao = [{ id: "tudo", rotulo: "Tudo", icone: "tudo" }].concat(cats.filter((x) => !x.curso.vazia).map((x) => ({ id: "cat:" + x.curso.catAbaId, rotulo: x.curso.nome, icone: "" })));
     const fora = new Set(Array.isArray(MC.fora) ? MC.fora : []);
     const lista = Array.isArray(MC.itens) ? MC.itens.slice() : padrao.filter((x) => !fora.has(x.id));
     for (const x of padrao) if (!fora.has(x.id) && !lista.some((y) => y.id === x.id)) lista.push(x);
@@ -1512,7 +1513,9 @@ export function montar(raiz: HTMLElement) {
   const catAberta = (c) => !c.bloqueada && (!c.cursos.length || c.cursos.some(cursoLiberado));
   const abreCurso = (curso) => { const ds = curso.itens.map((x) => aberturaDe(x.id)).filter(Boolean).sort(); return ds[0] || null; };
   // Os presentes (Mestres espirituais, Documentários, Frequências, E-books…), cada um num cartão.
-  const PRESENTES = () => CATS().flatMap((c, ci) => (c.sub ? [] : c.cursos.map((curso, i) => ({ c, ci, i, curso }))));
+  /** Todos os cartões, inclusive categoria vazia (só para os botões do menu que o painel aponta). */
+  const PRESENTES_TODOS = () => CATS().flatMap((c, ci) => (c.sub ? [] : c.cursos.map((curso, i) => ({ c, ci, i, curso }))));
+  const PRESENTES = () => PRESENTES_TODOS().filter((x) => !x.curso.vazia);
   const icPresente = (c, curso) => curso.icone && ICONE_DESTAQUE[curso.icone] ? ICONE_DESTAQUE[curso.icone] : (/descobert/i.test(curso.nome) ? ICONE_DESTAQUE.lupa : /e-?book/i.test(curso.nome) ? ICONE_DESTAQUE.livro : { mestres: ICONE_DESTAQUE.estrela, freq: ICONE_DESTAQUE.som, video: /document/i.test(curso.nome) ? ICONE_DESTAQUE.filme : ICONE_DESTAQUE.video }[tipoDoCurso(c, curso)]);
   const corPresente = (c, curso) => curso.cor && curso.cor in COR_DESTAQUE ? COR_DESTAQUE[curso.cor] : (/descobert/i.test(curso.nome) ? "desc" : /e-?book/i.test(curso.nome) ? "" : { mestres: "mestres", freq: "pres", video: "doc" }[tipoDoCurso(c, curso)]);
   const botaoPresente = (curso) => (/descobert/i.test(curso.nome) ? "Ver as descobertas" : /e-?book/i.test(curso.nome) ? "Ver e-books" : /frequ/i.test(curso.nome) ? "Ver frequências" : /document/i.test(curso.nome) ? "Ver documentários" : "Ver os vídeos");
@@ -1583,7 +1586,7 @@ export function montar(raiz: HTMLElement) {
       <div class="barra-aula"><button class="voltar voltar-btn" data-a="ir" data-v="presentes" aria-label="Voltar para Presentes">${ICONES.seta_esq}Voltar</button></div>
       <h1 class="todos-mod serif">${h(c.nome)}</h1>
       <p class="apoio" style="margin-top:-6px">${h(DESC_CAT[chaveCat(c.nome)] || "")}</p>
-      ${c.cursos.length ? `<div class="grade-mod">${c.cursos.map((x, i) => (S.soCursos && !x.ehCurso ? "" : cartaoCurso(ci, i, x, c.nome))).join("")}</div>` : `<div class="vazio">Em breve, conteúdos nesta categoria.</div>`}
+      ${c.cursos.some((x) => !x.vazia) ? `<div class="grade-mod">${c.cursos.map((x, i) => (x.vazia || (S.soCursos && !x.ehCurso) ? "" : cartaoCurso(ci, i, x, c.nome))).join("")}</div>` : `<div class="vazio">Em breve, conteúdos nesta categoria.</div>`}
     </div>`;
   }
   function cartaoCurso(ci, i, curso, cat) {
