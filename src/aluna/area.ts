@@ -394,7 +394,7 @@ export function montar(raiz: HTMLElement) {
   const ABAS = () => (D && D.abas) || null;
   const abaAtual = () => { const l = ABAS(); if (!l || !l.length) return null; return l.find((a) => a.id === S.aba) || l.find((a) => /presente/i.test(a.titulo)) || l[0]; };
   // Versão geral (0103): Início, Meus Cursos, Novos e Perfil, como no desenho.
-  const NAVL_BASE = () => { const l = ABAS(); if (GERAL) return [["inicio", "Início"], ["meus", "Meus Cursos", "meus"], ["novos", "Novos", "novos"], ["perfil", "Perfil"]]; return [["inicio", "Início"], ["modulos", "Módulos"], ...(l ? l.map((a) => ["aba:" + a.id, a.titulo, a.icone]) : [["presentes", "Presentes"]]), ["perfil", "Perfil"]]; };
+  const NAVL_BASE = () => { const l = ABAS(); if (GERAL) return [["inicio", "Início"], ["meus", "Meus Cursos", "meus"], ["novos", "Novos", "novos"], ["perfil", "Perfil"]]; return [["inicio", "Início"], ["modulos", "Módulos"], ...(l ? l.map((a) => ["aba:" + a.id, a.titulo, a.icone]) : [["presentes", "Presentes"]]), ["meus-cursos", "Meus cursos", "livro"], ["perfil", "Perfil"]]; };
   /** Menu do app como o painel deixou (Configurações → Menu inferior): ordem, nome, ícone, cor, visível e links extras. */
   const MENU = () => (D && D.inicio && D.inicio.menu) || { botoes: null, estilo: "padrao", cores: null, tamanho: "medio" };
   const NAVL = () => {
@@ -408,7 +408,9 @@ export function montar(raiz: HTMLElement) {
       usados.add(b.id);
       if (b.visivel !== false) out.push([x[0], b.rotulo || x[1], b.icone || x[2], b.cor]);
     }
-    return out.concat(base.filter((x) => !usados.has(x[0])));
+    // Botão novo do app (ex.: Meus cursos) que o menu salvo ainda não tem: entra antes do Perfil.
+    for (const x of base.filter((y) => !usados.has(y[0]))) { const ip = out.findIndex((y) => y[0] === "perfil"); if (ip >= 0 && x[0] !== "perfil") out.splice(ip, 0, x); else out.push(x); }
+    return out;
   };
   const icNav = (id, ic) => ICONES[ic] || ICONES[id] || ICONES.presentes;
   function navBase(n) {
@@ -424,8 +426,9 @@ export function montar(raiz: HTMLElement) {
       return id.startsWith("link:") ? `<a class="nb-link" href="${h(id.slice(5))}" target="_blank" rel="noopener"${estilo}>${icNav(id, ic)}${h(t)}</a>` : `<button data-a="ir" data-v="${id}" ${n === id ? 'aria-current="page"' : ""}${estilo}>${icNav(id, ic)}${h(t)}</button>`;
     }).join("")}</nav>`;
   }
+  const meusNav = () => (NAVL().some((y) => y[0] === "meus-cursos") ? "meus-cursos" : "perfil");
   const navPres = () => { const a = abaAtual(); return a ? "aba:" + a.id : "presentes"; };
-  const navAtual = () => { const t = ({ modulo: S.origemMod || "inicio", aula: S.origemMod || "inicio", presente: "presentes", opcao: "presentes", categoria: "presentes", cursoPres: "presentes", leitor: "presentes", jornada: (S.jornadaDe && S.jornadaDe.tela) || "perfil", meuEspaco: "perfil", meuCurso: "perfil", meuMod: "perfil" })[S.tela] || S.tela; return t === "presentes" ? navPres() : t; };
+  const navAtual = () => { const t = ({ modulo: S.origemMod || "inicio", aula: S.origemMod || "inicio", presente: "presentes", opcao: "presentes", categoria: "presentes", cursoPres: "presentes", leitor: "presentes", jornada: (S.jornadaDe && S.jornadaDe.tela) || "perfil", meuEspaco: meusNav(), meuCurso: meusNav(), meuMod: meusNav() })[S.tela] || S.tela; return t === "presentes" ? navPres() : t; };
   const NOME_ORIGEM = { inicio: "Início", modulos: "Módulos", perfil: "Perfil", presentes: "Presentes", meuCurso: "Meus cursos", meuEspaco: "Meus cursos" };
   const avTopo = () => (S.foto ? `<img src="${S.foto}" alt="" />` : h((S.nome || "?").trim().charAt(0).toUpperCase()));
   const avCom = (nome, cor, foto, pq) => foto
@@ -2428,7 +2431,8 @@ export function montar(raiz: HTMLElement) {
   /* ---------- ações ---------- */
   function acao(a, d) {
     switch (a) {
-      case "ir": S.meVolta = null; if (String(d.v).startsWith("aba:")) { S.aba = d.v.slice(4); d = { ...d, v: "presentes" }; } else if (d.v === "presentes" && S.tela !== "categoria" && S.tela !== "cursoPres") S.aba = null;
+      case "ir": if (d.v === "meus-cursos") { S.config = false; document.documentElement.classList.remove("trava-rolagem"); pararVideo(); S.perfilDe = null; S.meCurso = null; S.meVolta = "meuEspaco"; S.tela = "meuEspaco"; ME.aba = "cursos"; void carregarMeuEspaco(true); topo(); break; }
+        S.meVolta = null; if (String(d.v).startsWith("aba:")) { S.aba = d.v.slice(4); d = { ...d, v: "presentes" }; } else if (d.v === "presentes" && S.tela !== "categoria" && S.tela !== "cursoPres") S.aba = null;
         S.config = false; document.documentElement.classList.remove("trava-rolagem"); pararVideo(); if (S.tela !== d.v || d.v !== "perfil") S.perfilDe = null; S.tela = d.v; topo(); break;
       case "perfil-av": if (S.tela !== "perfil") { pararVideo(); S.perfilDe = { tela: S.tela, mod: S.mod, aula: S.aula, presente: S.presente, y: window.scrollY }; S.tela = "perfil"; topo(); } break;
       case "jornada": pararVideo(); if (S.tela !== "jornada") S.jornadaDe = { tela: S.tela, mod: S.mod, aula: S.aula, presente: S.presente, y: window.scrollY }; S.tela = "jornada"; topo(); break;

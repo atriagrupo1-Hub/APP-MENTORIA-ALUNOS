@@ -3896,6 +3896,7 @@ export function montar(app: HTMLElement) {
     const jorCat = S.cursos.find((c) => c.id === S.config.jornada)?.cat;
     return [{ id: "inicio", rotulo: "Início", icone: "inicio", visivel: true }, { id: "modulos", rotulo: "Módulos", icone: "modulos", visivel: true },
       ...S.cats.filter((k) => k.pub && k.id !== jorCat).map((k) => ({ id: "aba:" + k.id, rotulo: k.nome, icone: k.icone || "presentes", visivel: true })),
+      { id: "meus-cursos", rotulo: "Meus cursos", icone: "livro", visivel: true },
       { id: "perfil", rotulo: "Perfil", icone: "perfil", visivel: true }];
   }
   /** Rascunho do menu: o salvo, completado com os botões novos do app. */
@@ -3904,7 +3905,8 @@ export function montar(app: HTMLElement) {
     const m = S.config.menu, base = menuBase();
     const botoes: BotaoMenu[] = [];
     for (const b of m.botoes || []) { if (b.url || b.alvos?.length) botoes.push({ ...b }); else { const x = base.find((y) => y.id === b.id); if (x) botoes.push({ ...x, ...b }); } }
-    for (const x of base) if (!botoes.some((b) => b.id === x.id)) botoes.push(x);
+    // Botão novo do app (ex.: Meus cursos) que o menu salvo ainda não tem: entra antes do Perfil.
+    for (const x of base) if (!botoes.some((b) => b.id === x.id)) { const ip = botoes.findIndex((b) => b.id === "perfil"); if (ip >= 0 && x.id !== "perfil") botoes.splice(ip, 0, x); else botoes.push(x); }
     ui.menuCfg = { botoes, estilo: m.estilo, cores: { ...CORES_MENU_PADRAO, ...(m.cores || {}) }, tamanho: m.tamanho };
     return ui.menuCfg;
   }
