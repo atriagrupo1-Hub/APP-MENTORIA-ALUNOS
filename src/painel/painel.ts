@@ -3973,8 +3973,8 @@ export function montar(app: HTMLElement) {
     const corpo: Record<string, string> = {
       logo: `<div class="exm-cab"><h2 class="exm-tit">Logo ${ajE("A imagem que aparece no alto da tela de entrada. Sem imagem própria, o app usa a logo padrão do AIŌN.")}</h2><p class="exm-desc">A imagem do topo da tela de entrada do app.</p></div>
             <div class="ent-slot-cab"><b>Logo</b><span>OPCIONAL · 600 × 440 PX</span></div>
-            <div class="ent-slot cheio" data-ent-solta="1"><img src="${h(E.logo || "/marca-aion.png")}" alt="Logo atual" /></div>
-            <div class="ent-slot-bts"><button type="button" class="ent-lgb" data-a="ent-logo-trocar">Trocar</button><button type="button" class="ent-lgb" data-a="ent-logo-editar">Ajustar</button><button type="button" class="ent-lgb perigo" data-a="ent-logo-remover" ${E.logo ? "" : 'disabled title="Já é a logo padrão do AIŌN"'}>Remover</button></div>`,
+            ${E.logo === "-" ? `<button type="button" class="ent-slot vazio" data-a="ent-logo-trocar" data-ent-solta="1">${svE('<path d="M4 16v3h16v-3M12 4v11M7.5 8.5L12 4l4.5 4.5"/>')}<b>Enviar imagem</b><span>ou arraste aqui</span></button>` : `<div class="ent-slot cheio" data-ent-solta="1"><img src="${h(E.logo || "/marca-aion.png")}" alt="Logo atual" /></div>`}
+            <div class="ent-slot-bts"><button type="button" class="ent-lgb" data-a="ent-logo-trocar">Trocar</button><button type="button" class="ent-lgb" data-a="ent-logo-editar">Ajustar</button><button type="button" class="ent-lgb perigo" data-a="ent-logo-remover" ${E.logo === "-" ? 'disabled title="A tela já está sem logo"' : ""}>Remover</button></div>`,
       textos: `<div class="exm-cab"><h2 class="exm-tit">Textos do topo</h2><p class="exm-desc">O que aparece embaixo da logo. Campo vazio usa o texto padrão.</p></div>
             ${campo("sobre", "Nome da mentoria", "A linha pequena logo embaixo da logo (ex.: MENTORIA).", 40, true)}
             ${campo("frase1", "Frase — primeira linha", "A frase grande embaixo do nome.", 60, true)}
@@ -9911,9 +9911,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "apar-img-tirar": { const A = aparRascunho(); delete (A as Record<string, unknown>)[d.v]; delete previas["apar-" + d.v]; ui.sujo = { f: "cfg-aparencia", id: "" }; break; }
       case "mb-icone": { ui.estMenu = ""; const M = menuRascunho(); const b = M.botoes[Number(d.id)]; if (b) b.icone = d.v; ui.sujo = { f: "cfg-menu", id: "" }; break; }
       case "mb-vis": { const M = menuRascunho(); const b = M.botoes[Number(d.v)]; if (b && !FIXOS_MENU.has(b.id)) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-menu", id: "" }; break; }
-      case "ent-logo-editar": void logoEditada(entRascunho().logo || "/marca-aion.png"); return;
+      case "ent-logo-editar": { const l = entRascunho().logo; if (l === "-") { toast("Sem logo. Use Trocar para escolher uma."); return; } void logoEditada(l || "/marca-aion.png"); return; }
       case "ent-logo-trocar": void escolherImagem().then((f) => { if (!f) return; if (f.size > 3 * 1024 * 1024) { toast("A logo pode ter até 3 MB."); return; } void logoEditada(f); }); return;
-      case "ent-logo-remover": void confirmarRemoverLogo().then((ok) => { if (!ok) return; delete entRascunho().logo; ui.sujo = { f: "cfg-entrada", id: "" }; render(); }); return;
+      case "ent-logo-remover": void confirmarRemoverLogo(entRascunho().logo ? "A tela de entrada volta a usar a logo padrão do AIŌN." : "A tela de entrada fica sem logo. Para pôr uma de novo, use Trocar.").then((ok) => { if (!ok) return; const E = entRascunho(); if (E.logo) delete E.logo; else E.logo = "-"; ui.sujo = { f: "cfg-entrada", id: "" }; render(); }); return;
       case "ent-sec": ui.entSec = d.v; ui.exmPn = ""; break;
       case "ent-prox": case "ent-volta": { const i = Math.max(0, PASSOS_ENT.findIndex(([k]) => k === ui.entSec)); ui.entSec = PASSOS_ENT[Math.min(PASSOS_ENT.length - 1, Math.max(0, i + (a === "ent-prox" ? 1 : -1)))][0]; ui.exmPn = ""; break; }
       case "ent-cancelar": ui.entCfg = null; ui.exmPn = ""; ui.sujo = null; toast("Alterações descartadas."); break;

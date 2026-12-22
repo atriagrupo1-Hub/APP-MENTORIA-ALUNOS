@@ -7589,3 +7589,7 @@ body.cl2-aberto { padding-right: 470px; }
 .exm .ent-slot-nota { margin-bottom: 16px; }
 .exm-tit .exm-ajb { font-size: 11px; }
 .ent-lgb:disabled { opacity: .4; cursor: default; }
+.el-cf-l { display: block; margin: 16px 0 8px; font-size: 13px; color: #b9b2a5; }
+.el-cf-l b { color: #e8e6e1; }
+.el-cf-in { width: 100%; height: 40px; }
+.el-bt:disabled { opacity: .4; cursor: default; }

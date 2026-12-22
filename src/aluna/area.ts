@@ -27,7 +27,7 @@ export function montar(raiz: HTMLElement) {
   let VER_TUDO = false;
   // Tela de entrada configurada no painel (0156): lida sem sessão; vazio = o visual de sempre.
   let ENT = {};
-  const aplicarEntrada = () => { let el = document.getElementById("entCfgCss"); if (!el) { el = document.createElement("style"); el.id = "entCfgCss"; document.head.append(el); } el.textContent = cssEntrada(ENT) + (ENT.logo ? "html .ent-logo img{background:transparent}" : ""); try { carregarFontes(fontesEntrada(ENT)); } catch { /* */ } };
+  const aplicarEntrada = () => { let el = document.getElementById("entCfgCss"); if (!el) { el = document.createElement("style"); el.id = "entCfgCss"; document.head.append(el); } el.textContent = cssEntrada(ENT) + (ENT.logo && ENT.logo !== "-" ? "html .ent-logo img{background:transparent}" : ""); try { carregarFontes(fontesEntrada(ENT)); } catch { /* */ } };
   void supabase.rpc("entrada_publica").then((r) => { if (r.data && typeof r.data === "object") { ENT = r.data; aplicarEntrada(); if (!S.entrou || S.previaEntrada) render(); } }, () => undefined);
   if (PREVIA) {
     // ?interativo: o celular ao lado do painel — mesmo app da prévia, mas clicável.
@@ -463,10 +463,10 @@ export function montar(raiz: HTMLElement) {
     return `
     <div class="entrada"><div class="ent-col">
       <div class="ent-marca">
-        <span class="ent-logo">
+        ${ENT.logo === "-" ? "" : `<span class="ent-logo">
           <img src="${h(ENT.logo || "/marca-aion.png")}" alt="AIŌN" onerror="this.remove()" />
           <span class="ent-logo-txt serif" aria-hidden="true">AIŌN</span>
-        </span>
+        </span>`}
         <p class="ent-sobre">${h(txtEntrada(ENT, "sobre"))}</p>
         <p class="ent-nome serif">${h(txtEntrada(ENT, "frase1"))}</p>
         ${(ENT.frase2 ?? null) === "-" ? "" : `<p class="ent-nome serif">${h(txtEntrada(ENT, "frase2"))}</p>`}

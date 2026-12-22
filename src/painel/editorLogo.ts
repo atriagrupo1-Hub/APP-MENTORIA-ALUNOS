@@ -134,18 +134,22 @@ export function editarLogo(fonte: File | string, escolherOutra: () => Promise<Fi
   });
 }
 
-/** "Remover a logo?" — confirmação pequena, na frente da tela. */
-export function confirmarRemoverLogo(): Promise<boolean> {
+/** "Remover a logo?" — card na frente da tela; só remove depois de digitar REMOVER. */
+export function confirmarRemoverLogo(texto: string): Promise<boolean> {
   return new Promise((resolve) => {
     const c = document.createElement("div");
     c.className = "el-fundo";
-    c.innerHTML = `<div class="el-jan el-conf" role="alertdialog" aria-modal="true" aria-labelledby="elcT"><div class="el-cab"><h3 id="elcT">Remover a logo?</h3><span>A tela de entrada volta a usar a logo padrão do AIŌN.</span></div><div class="el-pe"><span class="el-esp"></span><button type="button" class="el-bt" data-r="0">Cancelar</button><button type="button" class="el-bt el-perigo" data-r="1">Remover logo</button></div></div>`;
+    c.innerHTML = `<div class="el-jan el-conf" role="alertdialog" aria-modal="true" aria-labelledby="elcT"><div class="el-cab"><h3 id="elcT">Remover a logo?</h3><span>${texto}</span>
+      <label class="el-cf-l" for="elcTxt">Para confirmar, digite <b>REMOVER</b></label><input class="campo el-cf-in" id="elcTxt" autocomplete="off" spellcheck="false" /></div>
+      <div class="el-pe"><span class="el-esp"></span><button type="button" class="el-bt" data-r="0">Cancelar</button><button type="button" class="el-bt el-perigo" data-r="1" disabled>Remover logo</button></div></div>`;
     document.body.append(c);
+    const inp = c.querySelector<HTMLInputElement>("#elcTxt")!, ok = c.querySelector<HTMLButtonElement>('[data-r="1"]')!;
     const fim = (v: boolean) => { c.remove(); document.removeEventListener("keydown", tecla); resolve(v); };
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") fim(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") fim(false); if (e.key === "Enter" && !ok.disabled) fim(true); };
     document.addEventListener("keydown", tecla);
-    c.addEventListener("click", (e) => { if (e.target === c) return fim(false); const b = (e.target as HTMLElement).closest<HTMLElement>("[data-r]"); if (b) fim(b.dataset.r === "1"); });
-    c.querySelector<HTMLButtonElement>('[data-r="0"]')!.focus();
+    inp.addEventListener("input", () => { ok.disabled = inp.value.trim().toUpperCase() !== "REMOVER"; });
+    c.addEventListener("click", (e) => { if (e.target === c) return fim(false); const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-r]"); if (b && !b.disabled) fim(b.dataset.r === "1"); });
+    inp.focus();
   });
 }
 
