@@ -2047,7 +2047,7 @@ export function montar(raiz: HTMLElement) {
       const cor = (b.cor ? "background:" + h(b.cor) + ";" : "") + (b.corTexto ? "color:" + h(b.corTexto) + ";" : ""), st = cor ? ` style="${cor}"` : "";
       const seta = `<b class="pfa-seta" aria-hidden="true">›</b>`;
       const txt = (t, sub) => `<span class="pfa-txt">${h(t)}${sub ? `<em>${sub}</em>` : ""}</span>`;
-      if (b.id === "notificacoes") return S.notifOn ? "" : `<div class="pfa-ln"${st}>${ic}${txt(b.rotulo, "Desativados")}<button class="pfa-ativar" data-a="notif-ativar">Ativar</button></div>`;
+      if (b.id === "notificacoes") return S.notifOn ? "" : `<div class="pfa-ln"${st}>${ic}${txt(b.rotulo, "Desativados")}<button class="pfa-chave" role="switch" aria-checked="false" data-a="notif-ativar" aria-label="Ativar avisos das novas aulas"><i></i></button></div>`;
       if (b.id === "meus_cursos") { const L = meusCursos(), nv = L.filter((x) => x.novo).length; return `<button class="pfa-ln" data-a="meu-espaco"${st}>${ic}${txt(b.rotulo, p(L.length, "conteúdo", "conteúdos"))}${nv ? `<i class="pfa-novo">${nv} ${nv > 1 ? "NOVOS" : "NOVO"}</i>` : ""}${seta}</button>`; }
       if (b.alvos && b.alvos.length) { const um = b.alvos.length === 1 ? alvoMC(b.alvos[0]) : null, at = b.alvos.length === 1 ? (um ? um.attr : "") : `data-a="mc-grupo" data-v="${h(b.id)}"`; return at ? `<button class="pfa-ln" ${at}${st}>${ic}${txt(b.rotulo)}${seta}</button>` : ""; }
       if (b.url) return `<a class="pfa-ln" href="${h(b.url)}" target="_blank" rel="noopener"${st}>${ic}${txt(b.rotulo)}${seta}</a>`;

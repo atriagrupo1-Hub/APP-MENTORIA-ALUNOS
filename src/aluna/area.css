@@ -1752,3 +1752,8 @@ html[data-tema="claro"] .pfa-ln { color: #2a2218; border-top-color: rgba(169,124
 html[data-tema="claro"] .pfa-ln > svg { color: #a97c2f; }
 html[data-tema="claro"] .pfa-sair { background: #fff5f3; border-color: #f0c9c2; color: #b5473a; }
 html[data-tema="claro"] .pfa-av { background: #f5ecd9; }
+.pfa-chave { flex: 0 0 auto; position: relative; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: #3a3a40; cursor: pointer; transition: background .2s; }
+.pfa-chave i { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #c9c9cc; transition: transform .2s; }
+.pfa-chave[aria-checked="true"] { background: var(--ouro, #d6b36a); }
+.pfa-chave[aria-checked="true"] i { transform: translateX(18px); background: #fff; }
+html[data-tema="claro"] .pfa-chave { background: #d9d4ca; }
