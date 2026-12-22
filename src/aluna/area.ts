@@ -2129,7 +2129,7 @@ export function montar(raiz: HTMLElement) {
         </div></section>
       <section class="secao"><div class="secao-topo"><h2 class="serif">Ajuda</h2></div>
         <div class="cartao" style="display:grid;gap:10px">
-          <button class="botao-2" data-a="instalar" style="justify-content:flex-start">Colocar a mentoria na tela do celular</button>
+          <button class="botao-2" data-a="instalar" style="justify-content:flex-start">Colocar o aplicativo na tela do celular</button>
           <p class="apoio">Dúvidas sobre acesso ou aulas? Fale com a equipe da mentoria pelo seu grupo.</p>
         </div></section>
       </div>
@@ -2738,7 +2738,10 @@ export function montar(raiz: HTMLElement) {
       case "ver-curso": S.verCurso = S.verCurso || {}; S.verCurso[d.v] = !S.verCurso[d.v]; break;
       case "meu-espaco": S.meCurso = null; S.meVolta = "meuEspaco"; S.tela = "meuEspaco"; ME.aba = "cursos"; void carregarMeuEspaco(true); scrollTo(0, 0); break;
       case "me-aba": ME.aba = d.v; break;
-      case "me-curso": S.meCurso = d.v; S.meVolta = "meuCurso"; S.tela = "meuCurso"; topo(); break;
+      case "me-curso": { const mc = /^c:(\d+)-(\d+)$/.exec(d.v || ""), cu = mc && CATS()[+mc[1]] && CATS()[+mc[1]].cursos[+mc[2]];
+        // Intercessão (0160) não tem módulos: abre a tela dela.
+        if (cu && IC_PROD && cu.id === IC_PROD && TEM_IC) { S.tela = "intercessao"; IC.erro = ""; void icCarregar(); topo(); break; } }
+        S.meCurso = d.v; S.meVolta = "meuCurso"; S.tela = "meuCurso"; topo(); break;
       case "me-mod": S.meMod = d.v; S.tela = "meuMod"; topo(); break;
       case "me-voltar": { const de = S.tela; S.tela = de === "meuCurso" || !S.meCurso ? "meuEspaco" : "meuCurso"; if (S.tela === "meuEspaco") { S.meCurso = null; S.meVolta = "meuEspaco"; } topo(); break; }
       case "me-fil": ME.fil = d.v; break;
