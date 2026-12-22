@@ -2098,7 +2098,7 @@ export function montar(raiz: HTMLElement) {
       const capa = men ? jr.capa || (MODS()[0] && (MODS()[0].capaH || MODS()[0].capa)) : cu.capa;
       const rot = men ? jr.cat || jr.rotulo || "Sua mentoria" : (cu.cardRotulo || "").trim() || (y.x.c && y.x.c.nome) || "Curso";
       const chave = men ? "mentoria" : y.tipo === "combo" ? "s:" + y.sub : "c:" + y.x.ci + "-" + y.x.i;
-      const ver = `data-a="me-curso" data-v="${h(chave)}"`, cont = continuarDe(y);
+      const ver = `data-a="me-curso" data-v="${h(chave)}"`, cont = continuarDe(y), tx = textosMe(y);
       const desc = men ? jr.descricao || "" : cu.descricao || "";
       return `<section class="ex-card ex-banner mh-card me-card" aria-label="${h(y.nome)}">${selo}
           <button class="ex-img ex-img-banner" ${ver} aria-label="Ver o curso ${h(y.nome)}">${img(capa, y.nome)}</button>
@@ -2107,8 +2107,8 @@ export function montar(raiz: HTMLElement) {
             <h2 class="serif">${h(men ? jr.titulo || y.nome : y.nome)}</h2>
             ${desc ? `<p class="ex-desc">${h(desc.length > 110 ? desc.slice(0, 108) + "…" : desc)}</p>` : ""}
             ${barra}<p class="me-est">${h(est)}</p>
-            <button class="ex-botao" ${ver}>Ver curso</button>
-            ${cont ? `<button class="me-mods" ${cont}>${pct > 0 ? "Continuar de onde parei" : "Começar a primeira aula"}</button>` : ""}
+            <button class="ex-botao" ${ver}>${h(tx.ver)}</button>
+            ${cont ? `<button class="me-mods" ${cont}>${h(tx.cont)}</button>` : ""}
           </div>
         </section>`;
     }
@@ -2123,6 +2123,21 @@ export function montar(raiz: HTMLElement) {
     return r;
   }
   const quandoMe = (iso) => { const d = Date.now() - Date.parse(iso || ""); if (!(d >= 0)) return ""; const dias = Math.floor(d / DIA); return dias < 1 ? "hoje" : dias === 1 ? "ontem" : dias < 7 ? "há " + dias + " dias" : dias < 14 ? "há 1 semana" : dias < 60 ? "há " + Math.floor(dias / 7) + " semanas" : new Date(iso).toLocaleDateString("pt-BR"); };
+  /** Os textos dos botões pelo tipo do curso: frequências/áudio ou vídeo; o nome do botão do cadastro (painel) vale para "Ver". */
+  function textosMe(y) {
+    const cursos = y.tipo === "mentoria" ? [] : y.tipo === "combo" ? CATS()[y.sub].cursos.map((curso) => ({ curso, c: CATS()[y.sub] })) : [{ curso: y.x.curso, c: y.x.c }];
+    const itens = cursos.flatMap((z) => z.curso.itens);
+    const freq = cursos.some((z) => z.c && chaveCat(z.c.nome) === "Frequências") || /frequ/i.test(y.nome);
+    const audio = freq || (itens.length > 0 && itens.every((t) => t.tipoMidia === "audio"));
+    const ids = y.tipo === "mentoria" ? MODS().flatMap((md) => md.aulas.map((a) => a.id)) : itens.map((t) => t.id);
+    const comecou = y.feitas > 0 || ids.some((id) => { const l = D && D.prog.get(id); return !!(l && (l.concluida || (l.posicaoSegundos || 0) > 0 || l.atualizadaEm)); });
+    const botaoCad = y.tipo === "mentoria" ? "" : ((y.x.curso.cardBotao || "").trim());
+    return {
+      ver: botaoCad || (freq ? "Ver frequências" : audio ? "Ver áudios" : "Ver curso"),
+      cont: comecou ? "Continuar de onde parei" : freq ? "Ouvir a primeira frequência" : audio ? "Ouvir o primeiro áudio" : "Assistir a primeira aula",
+      unid: freq ? ["frequência ouvida", "frequências ouvidas"] : audio ? ["áudio ouvido", "áudios ouvidos"] : ["aula concluída", "aulas concluídas"],
+    };
+  }
   /** A próxima aula do curso (a última mexida que não terminou, ou a primeira não feita). */
   function continuarDe(y) {
     if (y.tipo === "mentoria") { const c = continuar(); return c ? `data-a="aula" data-m="${c.m}" data-i="${c.a}"` : ""; }
@@ -2194,7 +2209,7 @@ export function montar(raiz: HTMLElement) {
       <p class="me-rot">${h(rot)}</p>
       <h1 class="todos-mod serif">${h(nome)}</h1>
       ${desc ? `<p class="apoio">${h(desc)}</p>` : ""}
-      ${y && y.total ? `<div class="me-prog"><div class="me-prog-t"><span>Seu progresso</span><b>${pct}%</b></div><div class="me-barra"><i style="width:${pct}%"></i></div><p>${y.feitas} de ${p(y.total, "aula concluída", "aulas concluídas")}</p>${cont ? `<button class="ex-botao me-cont" ${cont}>${pct > 0 ? "Continuar de onde parei" : "Começar a primeira aula"}</button>` : ""}</div>` : ""}
+      ${y && y.total ? `<div class="me-prog"><div class="me-prog-t"><span>Seu progresso</span><b>${pct}%</b></div><div class="me-barra"><i style="width:${pct}%"></i></div><p>${y.feitas} de ${p(y.total, textosMe(y).unid[0], textosMe(y).unid[1])}</p>${cont ? `<button class="ex-botao me-cont" ${cont}>${h(textosMe(y).cont)}</button>` : ""}</div>` : ""}
       ${mods ? `<h2 class="me-h2">Módulos</h2>${mods}` : ""}
     </div>`;
   }
