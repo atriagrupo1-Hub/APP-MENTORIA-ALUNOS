@@ -12,9 +12,9 @@
 import "./area.css";
 import { supabase } from "../data/supabase";
 import * as api from "../data/api";
-import { aplicarAparencia, carregarFonte } from "../data/aparencia";
+import { aplicarAparencia, carregarFonte, carregarFontes } from "../data/aparencia";
 import { popNotif, SINO } from "../data/notif";
-import { cssEntrada, txtEntrada } from "../data/entrada";
+import { cssEntrada, fontesEntrada, txtEntrada } from "../data/entrada";
 import { cssDaAula, cssDaNotif, cssDaTela, cssDoInicio, cssDoPerfil, cssVisual, limparEstilo, partesMenu } from "../data/estilo";
 
 export function montar(raiz: HTMLElement) {
@@ -27,7 +27,7 @@ export function montar(raiz: HTMLElement) {
   let VER_TUDO = false;
   // Tela de entrada configurada no painel (0156): lida sem sessão; vazio = o visual de sempre.
   let ENT = {};
-  const aplicarEntrada = () => { let el = document.getElementById("entCfgCss"); if (!el) { el = document.createElement("style"); el.id = "entCfgCss"; document.head.append(el); } el.textContent = cssEntrada(ENT) + (ENT.logo ? "html .ent-logo img{background:transparent}" : ""); };
+  const aplicarEntrada = () => { let el = document.getElementById("entCfgCss"); if (!el) { el = document.createElement("style"); el.id = "entCfgCss"; document.head.append(el); } el.textContent = cssEntrada(ENT) + (ENT.logo ? "html .ent-logo img{background:transparent}" : ""); try { carregarFontes(fontesEntrada(ENT)); } catch { /* */ } };
   void supabase.rpc("entrada_publica").then((r) => { if (r.data && typeof r.data === "object") { ENT = r.data; aplicarEntrada(); if (!S.entrou || S.previaEntrada) render(); } }, () => undefined);
   if (PREVIA) {
     // ?interativo: o celular ao lado do painel — mesmo app da prévia, mas clicável.
