@@ -218,6 +218,7 @@ export function montar(raiz: HTMLElement) {
           liberadoDireto: !k.bloqueadaGeral, bloq: k.bloqueadaGeral, itens: [],
         }) : ({
           id: x.id, nome: x.titulo, icone: x.catIcone || "", cor: x.catCor || "", catAbaId: x.catAbaId || "", estilo: limparEstilo(x.catEstilo), descricao: x.descricao || "", ehCurso: ehCursoDeVerdade(x), cardEstilo: limparEstilo(x.cardEstilo), cardRotulo: x.cardRotulo || "", cardBotao: x.cardBotao || "", capa: fotoOuSite(x.capaPath || ""), conteudos: x.conteudos || [],
+          mods: x.modulos.slice().sort((a, b) => a.ordem - b.ordem).map((m) => ({ id: m.id, num: m.semNumero ? "" : m.numero ?? "", rot: (m.rotulo || "").trim() || "Módulo", titulo: m.titulo || "", intro: m.intro || "", capa: fotoOuSite(m.capaHorizontalPath || m.capaPath || ""), botao: m.botaoTexto || "" })),
           liberadoDireto: prodLib.has(x.id),
           itens: x.modulos.slice().sort((a, b) => a.ordem - b.ordem).flatMap((m) => m.aulas.filter((a) => a.publicado !== false).sort((a, b) => a.ordem - b.ordem)).map((a) => ({ id: a.id, mod: a.moduloId, bloq: !!a.bloqueadoGeral, criado: a.criadoEm || "", rot: a.rotulo && a.rotulo !== "Aula" ? a.rotulo : "", num: a.numero, semNum: !!a.semNumero, titulo: a.titulo, texto: a.texto || "", exercicio: a.exercicio || "", capa: fotoOuSite(a.capaPath), ...ebookDe(a) })),
         })),
@@ -243,7 +244,7 @@ export function montar(raiz: HTMLElement) {
       for (const md of mods) for (const x of md.aulas) x.bloq = false;
       for (const c of cats) { c.bloqueada = false; for (const k of c.cursos) { k.liberadoDireto = true; k.bloq = false; for (const it of k.itens || []) it.bloq = false; } }
     }
-    D = { perfil, mods, cats, prog, abert, user: perfil?.id, inicio, abas, jornada: { rotulo: pj?.rotuloInicio || "", nome: pj?.nomeCurto || "" } };
+    D = { perfil, mods, cats, prog, abert, user: perfil?.id, inicio, abas, jornada: { rotulo: pj?.rotuloInicio || "", nome: pj?.nomeCurto || "", titulo: pj?.titulo || "", descricao: pj?.descricao || "", capa: fotoOuSite(pj?.capaPath || ""), cat: ((cat.categorias || []).find((k) => k.id === pj?.categoriaId) || {}).titulo || "" } };
     S.nome = perfil?.nome || "";
     // A foto vem do banco (a equipe pode ter colocado pelo painel). Uma
     // foto antiga, salva só neste aparelho, sobe uma vez e sai daqui.
@@ -424,7 +425,7 @@ export function montar(raiz: HTMLElement) {
     }).join("")}</nav>`;
   }
   const navPres = () => { const a = abaAtual(); return a ? "aba:" + a.id : "presentes"; };
-  const navAtual = () => { const t = ({ modulo: S.origemMod || "inicio", aula: S.origemMod || "inicio", presente: "presentes", opcao: "presentes", categoria: "presentes", cursoPres: "presentes", leitor: "presentes", jornada: (S.jornadaDe && S.jornadaDe.tela) || "perfil", meuEspaco: "perfil", meuCurso: "perfil" })[S.tela] || S.tela; return t === "presentes" ? navPres() : t; };
+  const navAtual = () => { const t = ({ modulo: S.origemMod || "inicio", aula: S.origemMod || "inicio", presente: "presentes", opcao: "presentes", categoria: "presentes", cursoPres: "presentes", leitor: "presentes", jornada: (S.jornadaDe && S.jornadaDe.tela) || "perfil", meuEspaco: "perfil", meuCurso: "perfil", meuMod: "perfil" })[S.tela] || S.tela; return t === "presentes" ? navPres() : t; };
   const NOME_ORIGEM = { inicio: "Início", modulos: "Módulos", perfil: "Perfil", presentes: "Presentes", meuCurso: "Meus cursos", meuEspaco: "Meus cursos" };
   const avTopo = () => (S.foto ? `<img src="${S.foto}" alt="" />` : h((S.nome || "?").trim().charAt(0).toUpperCase()));
   const avCom = (nome, cor, foto, pq) => foto
@@ -458,7 +459,7 @@ export function montar(raiz: HTMLElement) {
     if (!S.entrou && S.saiu) { document.body.classList.add("sem-nav"); app.innerHTML = telaSaiu(); return; }
     if (!S.entrou || (PREVIA && S.previaEntrada)) { document.body.classList.add("sem-nav"); app.innerHTML = telaEntrada(); return; }
     document.body.classList.remove("sem-nav");
-    const telas = { meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor, mcGrupo: telaMcGrupo, meuEspaco: telaMeuEspaco, meuCurso: telaMeuCurso };
+    const telas = { meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor, mcGrupo: telaMcGrupo, meuEspaco: telaMeuEspaco, meuCurso: telaMeuCurso, meuMod: telaMeuMod };
     if (!telas[S.tela]) S.tela = "inicio";
     const n = navAtual();
     app.innerHTML = `
@@ -2092,20 +2093,22 @@ export function montar(raiz: HTMLElement) {
     const selo = y.novo ? `<span class="me-selo">✦ Acabou de ser liberado</span>` : "";
     const est = y.ebook ? (y.feitas ? "Leitura começada" : "Para ler quando quiser") : pct >= 100 ? "Concluído" : pct > 0 ? pct + "% concluído" : "Ainda não começou";
     const barra = !y.ebook && pct > 0 ? `<div class="me-barra" aria-hidden="true"><i style="width:${pct}%"></i></div>` : "";
-    if (y.tipo === "mentoria" || y.tipo === "combo") {
-      const jr = (D && D.jornada) || {}, men = y.tipo === "mentoria";
-      const capa = men ? (MODS()[0] && (MODS()[0].capaH || MODS()[0].capa)) : y.x.curso.capa;
-      const rot = men ? jr.rotulo || "Sua mentoria" : (y.x.curso.cardRotulo || "").trim() || "Curso completo";
-      const nM = men ? MODS().length : y.nMods, abre = `data-a="me-curso" data-v="${h(men ? "mentoria" : String(y.sub))}"`;
-      const desc = men ? (jr.descricao || "") : (y.x.curso.descricao || "");
+    if (y.tipo === "mentoria" || y.tipo === "combo" || (y.tipo === "curso" && !y.ebook)) {
+      const jr = (D && D.jornada) || {}, men = y.tipo === "mentoria", cu = men ? null : y.x.curso;
+      const capa = men ? jr.capa || (MODS()[0] && (MODS()[0].capaH || MODS()[0].capa)) : cu.capa;
+      const rot = men ? jr.cat || jr.rotulo || "Sua mentoria" : (cu.cardRotulo || "").trim() || (y.x.c && y.x.c.nome) || "Curso";
+      const chave = men ? "mentoria" : y.tipo === "combo" ? "s:" + y.sub : "c:" + y.x.ci + "-" + y.x.i;
+      const ver = `data-a="me-curso" data-v="${h(chave)}"`, cont = continuarDe(y);
+      const desc = men ? jr.descricao || "" : cu.descricao || "";
       return `<section class="ex-card ex-banner mh-card me-card" aria-label="${h(y.nome)}">${selo}
-          <button class="ex-img ex-img-banner" ${abre} aria-label="Abrir ${h(y.nome)}">${img(capa, y.nome)}</button>
+          <button class="ex-img ex-img-banner" ${ver} aria-label="Ver o curso ${h(y.nome)}">${img(capa, y.nome)}</button>
           <div class="ex-info">
             <p class="ex-rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>${h(rot)}</p>
-            <h2 class="serif">${h(y.nome)}</h2>
-            <p class="ex-desc">${p(nM, "módulo", "módulos")} · ${p(y.total, "aula", "aulas")}${desc ? " · " + h(desc.length > 90 ? desc.slice(0, 88) + "…" : desc) : ""}</p>
+            <h2 class="serif">${h(men ? jr.titulo || y.nome : y.nome)}</h2>
+            ${desc ? `<p class="ex-desc">${h(desc.length > 110 ? desc.slice(0, 108) + "…" : desc)}</p>` : ""}
             ${barra}<p class="me-est">${h(est)}</p>
-            <button class="ex-botao" ${abre}>Ver módulos</button>
+            <button class="ex-botao" ${ver}>Ver curso</button>
+            ${cont ? `<button class="me-mods" ${cont}>${pct > 0 ? "Continuar de onde parei" : "Começar a primeira aula"}</button>` : ""}
           </div>
         </section>`;
     }
@@ -2120,23 +2123,79 @@ export function montar(raiz: HTMLElement) {
     return r;
   }
   const quandoMe = (iso) => { const d = Date.now() - Date.parse(iso || ""); if (!(d >= 0)) return ""; const dias = Math.floor(d / DIA); return dias < 1 ? "hoje" : dias === 1 ? "ontem" : dias < 7 ? "há " + dias + " dias" : dias < 14 ? "há 1 semana" : dias < 60 ? "há " + Math.floor(dias / 7) + " semanas" : new Date(iso).toLocaleDateString("pt-BR"); };
+  /** A próxima aula do curso (a última mexida que não terminou, ou a primeira não feita). */
+  function continuarDe(y) {
+    if (y.tipo === "mentoria") { const c = continuar(); return c ? `data-a="aula" data-m="${c.m}" data-i="${c.a}"` : ""; }
+    const cursos = y.tipo === "combo" ? CATS()[y.sub].cursos.map((curso, i) => ({ ci: y.sub, i, curso })).filter((z) => cursoLiberado(z.curso)) : [{ ci: y.x.ci, i: y.x.i, curso: y.x.curso }];
+    let best = null, primeira = null;
+    for (const z of cursos) z.curso.itens.forEach((t, j) => {
+      if (!aulaAdmin(t.id) || feitaId(t.id)) return;
+      const v = `data-a="presente" data-v="${z.ci}-${z.i}-${j}"`; if (!primeira) primeira = v;
+      const l = D.prog.get(t.id), em = l && l.atualizadaEm ? Date.parse(l.atualizadaEm) : 0;
+      if (em && (!best || em > best.em)) best = { em, v };
+    });
+    return best ? best.v : primeira || "";
+  }
+  /** Um módulo de um curso (fora da mentoria): as aulas dele. */
+  function telaMeuMod() {
+    const [ci, i] = String(S.meCurso || "").slice(2).split("-").map(Number), cu = CATS()[ci] && CATS()[ci].cursos[i];
+    const md = cu && (cu.mods || []).find((m) => m.id === S.meMod);
+    if (!md) { S.tela = "meuCurso"; return telaMeuCurso(); }
+    const its = cu.itens.map((t, j) => ({ t, j })).filter((z) => z.t.mod === md.id);
+    return `
+    <div class="pagina me">
+      <div class="barra-aula"><button class="voltar voltar-btn" data-a="me-voltar" aria-label="Voltar para o curso">${ICONES.seta_esq}${h(cu.nome)}</button></div>
+      <p class="me-rot">${h(md.rot)} ${h(String(md.num))}</p>
+      <h1 class="todos-mod serif">${h(titulo(md.titulo))}</h1>
+      ${md.intro ? `<p class="apoio">${h(md.intro)}</p>` : ""}
+      <div class="la-in me-aulas">${its.map(({ t, j }) => { const fech = !aulaAdmin(t.id), ok = feitaId(t.id); return `
+        <button class="la-item${fech ? " fechada" : ""}" data-a="presente" data-v="${ci}-${i}-${j}">
+          <span class="la-capa">${img(t.capa, "")}<span class="la-ic">${fech ? '<span class="cadeado"></span>' : ok ? "✓" : ""}</span></span>
+          <span class="la-info"><b>${h(t.rot || "Aula")} ${h(String(t.num ?? ""))}</b><span>${h(t.titulo)}</span>${fech ? `<span class="aviso-lib">${ICONES.cadeado}Em breve</span>` : `<em>${ok ? "Concluída" : "Disponível"}</em>`}</span>
+          ${fech ? "" : `<span class="la-assistir" aria-hidden="true">${ICONES.play}Assistir</span>`}
+        </button>`; }).join("") || `<div class="vazio">Em breve, aulas aqui.</div>`}</div>
+    </div>`;
+  }
+  /** Card de um módulo de curso (mesmo desenho do módulo da mentoria). */
+  function cardModCurso(ci, i, cu, md) {
+    const its = cu.itens.filter((t) => t.mod === md.id), n = its.filter((t) => feitaId(t.id)).length, t = its.length;
+    const rotIc = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>`;
+    const abre = `data-a="me-mod" data-v="${h(md.id)}"`;
+    return `
+    <div class="mod-bloco mc mc-cima">
+      <button class="mc-capa-h" ${abre} aria-label="Abrir ${h(md.rot)} ${h(String(md.num))}">${img(md.capa || cu.capa, "")}</button>
+      <div class="mc-info">
+        <button class="mc-cab" ${abre}><span class="mc-rot">${rotIc}${h(md.rot)} ${h(String(md.num))}</span><b class="mc-tit serif">${h(titulo(md.titulo))}</b></button>
+        ${md.intro ? `<p class="mc-desc">${h(md.intro)}</p>` : ""}
+        ${n > 0 ? `<p class="mc-prog"><span class="barra"><i style="width:${(n / t) * 100}%"></i></span>${n === t ? "✓ Concluído" : n + " de " + t + " feitas"}</p>` : ""}
+        ${t ? `<button class="ex-botao mc-ver-cheio ver-aulas" ${abre}>${h(md.botao || "Ver aulas")} (${t})</button>` : `<p class="mc-meta">Aula será adicionada em breve</p>`}
+      </div>
+    </div>`;
+  }
   /** Dentro do Meu espaço: o curso aberto (a mentoria ou um combo/acervo) com os módulos dele. */
   function telaMeuCurso() {
-    const k = S.meCurso, men = k === "mentoria", sc = men ? null : CATS()[+k];
-    if (!men && !sc) { S.tela = "meuEspaco"; return telaMeuEspaco(); }
-    const y = meusCursos().find((z) => (men ? z.tipo === "mentoria" : z.tipo === "combo" && String(z.sub) === String(k)));
-    const pct = y && y.total ? Math.round((y.feitas / y.total) * 100) : 0, jr = (D && D.jornada) || {};
-    const t = TELAS();
-    const mods = men ? MODS().map((_, m) => linhaModulo(m)).join("")
-      : sc.cursos.map((x, i) => (x.sub == null && cursoLiberado(x) ? cartaoCurso(+k, i, x, sc.nome) : "")).join("");
+    const k = String(S.meCurso || ""), men = k === "mentoria", jr = (D && D.jornada) || {};
+    let y = null, mods = "", rot = "", nome = "", capa = "", desc = "";
+    const L = meusCursos(), t = TELAS();
+    if (men) { y = L.find((z) => z.tipo === "mentoria"); rot = jr.cat || jr.rotulo || "Sua mentoria"; nome = jr.titulo || (y && y.nome) || "Sua mentoria"; capa = jr.capa; desc = jr.descricao;
+      mods = `<div class="grade-mod gm-modulos gm-${h(t.modLayout || "padrao")} gm-${h(t.modTamanho || "medio")}${t.modFormato === "cima" ? " gm-cima" : ""}">${MODS().map((_, m) => linhaModulo(m)).join("")}</div>`; }
+    else if (k.startsWith("s:")) { const sub = +k.slice(2), sc = CATS()[sub]; if (!sc) { S.tela = "meuEspaco"; return telaMeuEspaco(); }
+      y = L.find((z) => z.tipo === "combo" && z.sub === sub); rot = sc.nome; nome = y ? y.nome : sc.nome; capa = y && y.x.curso.capa; desc = y && y.x.curso.descricao;
+      mods = `<div class="grade-mod">${sc.cursos.map((x, i) => (x.sub == null && cursoLiberado(x) ? cartaoCurso(sub, i, x, sc.nome) : "")).join("")}</div>`; }
+    else { const [ci, i] = k.slice(2).split("-").map(Number), cu = CATS()[ci] && CATS()[ci].cursos[i]; if (!cu) { S.tela = "meuEspaco"; return telaMeuEspaco(); }
+      y = L.find((z) => z.tipo === "curso" && z.x.ci === ci && z.x.i === i); rot = (cu.cardRotulo || "").trim() || CATS()[ci].nome; nome = cu.nome; capa = cu.capa; desc = cu.descricao;
+      const ms = (cu.mods || []).filter((m) => cu.itens.some((x) => x.mod === m.id));
+      mods = ms.length ? `<div class="grade-mod gm-cima">${ms.map((m) => cardModCurso(ci, i, cu, m)).join("")}</div>` : ""; }
+    const pct = y && y.total ? Math.round((y.feitas / y.total) * 100) : 0, cont = y ? continuarDe(y) : "";
     return `
     <div class="pagina me">
       <div class="barra-aula"><button class="voltar voltar-btn" data-a="me-voltar" aria-label="Voltar para Meus cursos">${ICONES.seta_esq}Meus cursos</button></div>
-      <p class="me-rot">${h(men ? jr.rotulo || "Sua mentoria" : (sc.nome || "Curso"))}</p>
-      <h1 class="todos-mod serif">${h(y ? y.nome : men ? jr.nome || "Sua mentoria" : sc.nome)}</h1>
-      ${y && y.total ? `<div class="me-prog"><div class="me-prog-t"><span>Seu progresso</span><b>${pct}%</b></div><div class="me-barra"><i style="width:${pct}%"></i></div><p>${y.feitas} de ${p(y.total, "aula concluída", "aulas concluídas")}</p></div>` : ""}
-      <h2 class="me-h2">Módulos</h2>
-      <div class="grade-mod${men ? ` gm-modulos gm-${h(t.modLayout || "padrao")} gm-${h(t.modTamanho || "medio")}${t.modFormato === "cima" ? " gm-cima" : ""}` : ""}">${mods || `<div class="vazio">Em breve, módulos aqui.</div>`}</div>
+      ${capa ? `<div class="me-capa">${img(capa, nome)}</div>` : ""}
+      <p class="me-rot">${h(rot)}</p>
+      <h1 class="todos-mod serif">${h(nome)}</h1>
+      ${desc ? `<p class="apoio">${h(desc)}</p>` : ""}
+      ${y && y.total ? `<div class="me-prog"><div class="me-prog-t"><span>Seu progresso</span><b>${pct}%</b></div><div class="me-barra"><i style="width:${pct}%"></i></div><p>${y.feitas} de ${p(y.total, "aula concluída", "aulas concluídas")}</p>${cont ? `<button class="ex-botao me-cont" ${cont}>${pct > 0 ? "Continuar de onde parei" : "Começar a primeira aula"}</button>` : ""}</div>` : ""}
+      ${mods ? `<h2 class="me-h2">Módulos</h2>${mods}` : ""}
     </div>`;
   }
   function telaMeuEspaco() {
@@ -2497,6 +2556,7 @@ export function montar(raiz: HTMLElement) {
       case "meu-espaco": S.meCurso = null; S.meVolta = "meuEspaco"; S.tela = "meuEspaco"; ME.aba = "cursos"; void carregarMeuEspaco(true); scrollTo(0, 0); break;
       case "me-aba": ME.aba = d.v; break;
       case "me-curso": S.meCurso = d.v; S.meVolta = "meuCurso"; S.tela = "meuCurso"; topo(); break;
+      case "me-mod": S.meMod = d.v; S.tela = "meuMod"; topo(); break;
       case "me-voltar": { const de = S.tela; S.tela = de === "meuCurso" || !S.meCurso ? "meuEspaco" : "meuCurso"; if (S.tela === "meuEspaco") { S.meCurso = null; S.meVolta = "meuEspaco"; } topo(); break; }
       case "me-fil": ME.fil = d.v; break;
       case "me-filc": ME.filC = d.v; break;

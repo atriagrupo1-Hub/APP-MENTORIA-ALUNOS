@@ -1713,3 +1713,7 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 .me-prog-t b { color: #e6c47e; }
 .me-prog p { margin: 6px 0 0; font-size: 14px; color: #cfc6b4; }
 .me-h2 { margin: 6px 0 12px; font-size: 19px; font-weight: 600; }
+.me-capa { margin: 4px 0 14px; overflow: hidden; border: 1px solid rgba(233, 196, 120, .25); border-radius: 14px; }
+.me-capa img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.me-cont { width: 100%; margin-top: 12px; }
+.me-aulas { display: grid; gap: 10px; margin-top: 14px; }
