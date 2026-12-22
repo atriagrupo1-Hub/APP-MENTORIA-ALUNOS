@@ -7431,66 +7431,63 @@ body.cl2-aberto { padding-right: 470px; }
 .ent-cor-x { flex: none; width: 30px; height: 30px; padding: 0; font-size: 18px; line-height: 1; color: #a5adb8; background: none; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
 .ent-chk { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; font-size: 14px; }
 @media (max-width: 700px) { .ent-2, .ent-3 { grid-template-columns: 1fr; } }
-/* Menu inicial → Logo (modelo aprovado): moldura, nome, tamanho e Editar / Trocar / Remover. */
-.ent-lg { display: flex; align-items: center; gap: 18px; margin: 10px 0 16px; padding: 16px; background: #1b1b20; border: 1px solid #34343a; border-radius: 12px; }
-.ent-lg-pv { flex: none; display: grid; place-items: center; width: 150px; height: 110px; padding: 10px; background: #000; border: 1px solid #34343a; border-radius: 10px; }
-.ent-lg-pv img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.ent-lg-inf { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.ent-lg-inf > b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ent-lg-inf > span[data-ent-info] { font-size: 12.5px; color: #9a978f; }
-.ent-lg-bts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.ent-lgb { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; font: 500 13px/1 inherit; color: #e8e6e1; background: #16161a; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
+/* Menu inicial: submenu (igual às etapas do produto) e logo no desenho da "Capa do curso". */
+.ent-sub { margin: 4px 0 18px; }
+.ent-sub-barra { display: block; height: 3px; margin-bottom: 12px; background: #34343a; border-radius: 3px; overflow: hidden; }
+.ent-sub-barra i { display: block; height: 100%; background: #d6b36a; border-radius: 3px; transition: width .2s; }
+.ent-sub-bts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ent-sub-bt { height: 34px; padding: 0 16px; font: 500 13px/1 inherit; color: #d9d2c4; background: #1b1b20; border: 1px solid #34343a; border-radius: 99px; cursor: pointer; }
+.ent-sub-bt:hover { background: #2a2a30; }
+.ent-sub-bt[aria-selected="true"] { color: #101113; background: #d6b36a; border-color: #d6b36a; }
+.ent-slot-cab { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.ent-slot-cab b { font-size: 14px; font-weight: 600; }
+.ent-slot-cab span { font: 400 11px ui-monospace, monospace; letter-spacing: .04em; color: #8a8378; }
+.ent-slot { display: grid; place-items: center; width: 100%; aspect-ratio: 600 / 440; max-height: 300px; overflow: hidden; border-radius: 12px; }
+.ent-slot.vazio { gap: 6px; align-content: center; color: #e8e6e1; background: #16161a; border: 1px dashed rgba(214, 179, 106, .35); cursor: pointer; }
+.ent-slot.vazio:hover { border-color: rgba(214, 179, 106, .7); }
+.ent-slot.vazio svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ent-slot.vazio b { font-size: 14px; font-weight: 500; }
+.ent-slot.vazio span { font-size: 12.5px; color: #8a8378; }
+.ent-slot.cheio { background: repeating-conic-gradient(#1e1e23 0 25%, #0f1012 0 50%) 0 0 / 16px 16px; border: 1px solid #34343a; }
+.ent-slot.cheio img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ent-slot-bts { display: flex; gap: 8px; margin-top: 12px; }
+.ent-slot-nota { margin: 10px 0 0; font-size: 12.5px; color: #8a8378; }
+.ent-lgb { height: 34px; padding: 0 14px; font: 500 13px/1 inherit; color: #e8e6e1; background: #16161a; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
 .ent-lgb:hover { background: #2a2a30; }
-.ent-lgb svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.ent-lgb.ouro { color: #101113; background: #d6b36a; border-color: #d6b36a; }
-.ent-lgb.ouro:hover { background: #e2c27d; }
-.ent-lgb.perigo { color: #ff7a7a; border-color: rgba(255, 122, 122, .35); }
-@media (max-width: 600px) { .ent-lg { flex-direction: column; align-items: flex-start; } }
+.ent-lgb.perigo { color: #ff8a8a; background: rgba(255, 90, 90, .08); border-color: rgba(255, 122, 122, .3); }
+.ent-link { padding: 0; font: inherit; color: #d6b36a; background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ent-rodape { margin-top: 14px; font-size: 13px; }
 
-/* Janela "Editar logo" (editorLogo.ts). */
-.el-fundo { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .6); }
-.el-caixa { width: min(900px, 100%); max-height: calc(100vh - 32px); overflow: auto; color: #e8e6e1; background: #222227; border: 1px solid #34343a; border-radius: 16px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
-.el-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid #34343a; }
-.el-cab h2, .el-conf h2 { font-size: 17px; font-weight: 600; margin: 0; }
-.el-cab p, .el-conf p { margin: 3px 0 0; font-size: 13px; color: #9a978f; }
-.el-x { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: #a5adb8; background: none; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
-.el-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.el-corpo { display: flex; gap: 22px; padding: 22px; }
-.el-ed { flex: 1; min-width: 0; }
-.el-tela { position: relative; display: grid; place-items: center; height: 340px; overflow: hidden; border-radius: 12px; background-color: #18181c; background-image: linear-gradient(45deg, #232328 25%, transparent 25%), linear-gradient(-45deg, #232328 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #232328 75%), linear-gradient(-45deg, transparent 75%, #232328 75%); background-size: 22px 22px; background-position: 0 0, 0 11px, 11px -11px, -11px 0; }
-.el-quadro { position: relative; outline: 1px solid rgba(214, 179, 106, .8); box-shadow: 0 0 0 999px rgba(0, 0, 0, .45); }
+/* Janela "Ajustar logo" (editorLogo.ts), no desenho do "Ajustar capa". */
+.el-fundo { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 32px; background: rgba(5, 6, 8, .8); }
+.el-jan { width: 640px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; color: #e8e6e1; background: #1b1d21; border: 1px solid #3d4048; border-radius: 12px; }
+.el-cab { padding: 20px 24px 12px; }
+.el-cab h3 { margin: 0; font-size: 18px; font-weight: 600; }
+.el-cab span { font-size: 12px; color: #9a978f; }
+.el-corpo { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 8px 24px 20px; }
+.el-rec { align-self: flex-start; font-size: 11px; color: #9a978f; }
+.el-rec b { color: #e8e6e1; font-weight: 600; }
+.el-quadro { width: 560px; max-width: 100%; aspect-ratio: 600 / 440; overflow: hidden; background: repeating-conic-gradient(#1e1e23 0 25%, #0f1012 0 50%) 0 0 / 16px 16px; border: 1px solid rgba(226, 198, 140, .4); border-radius: 8px; }
 .el-quadro canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .el-quadro canvas:active { cursor: grabbing; }
-.el-c { position: absolute; width: 12px; height: 12px; border: 2px solid #d6b36a; pointer-events: none; }
-.el-c1 { left: -2px; top: -2px; border-right: 0; border-bottom: 0; } .el-c2 { right: -2px; top: -2px; border-left: 0; border-bottom: 0; } .el-c3 { left: -2px; bottom: -2px; border-right: 0; border-top: 0; } .el-c4 { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
-.el-dica { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 6px 12px; font-size: 12px; color: #d9d2c4; background: rgba(0, 0, 0, .65); border-radius: 99px; pointer-events: none; }
-.el-zoom { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
-.el-zoom button { width: 30px; height: 30px; padding: 0; font-size: 16px; color: #d9d2c4; background: none; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
-.el-zoom input { flex: 1; accent-color: #d6b36a; }
-.el-pct { width: 46px; text-align: right; font-size: 12.5px; font-weight: 500; color: #d6b36a; }
-.el-ops { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.el-bt { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; font: 500 13px/1 inherit; color: #e8e6e1; background: #16161a; border: 1px solid #34343a; border-radius: 8px; cursor: pointer; }
+.el-linha { display: flex; align-items: center; gap: 12px; width: 340px; max-width: 100%; }
+.el-linha[hidden] { display: none; }
+.el-linha input { flex: 1; accent-color: #e2c68c; }
+.el-zb { width: 28px; height: 28px; padding: 0; font-size: 20px; line-height: 1; color: #e2c68c; background: none; border: 0; cursor: pointer; }
+.el-desf { flex: 0 0 30px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; font-size: 15px; color: #e2c68c; background: #16161a; border: 1px solid #363940; border-radius: 6px; cursor: pointer; }
+.el-desf.el-vazio { visibility: hidden; }
+.el-gn { min-width: 40px; text-align: right; font: 500 11px ui-monospace, monospace; color: #9a978f; }
+.el-gn-e { text-align: left; }
+.el-dica { font-size: 11px; color: #6f6c66; text-align: center; }
+.el-erro { margin: 0; font-size: 13px; color: #ff7a7a; }
+.el-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 24px; background: #26262b; border-top: 1px solid #34343a; }
+.el-esp { flex: 1; }
+.el-bt { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font: 500 13px/1 inherit; color: #e8e6e1; background: #1b1d21; border: 1px solid #3d4048; border-radius: 8px; cursor: pointer; }
 .el-bt:hover { background: #2a2a30; }
-.el-bt svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .el-bt select { font: inherit; color: #e8e6e1; background: none; border: 0; cursor: pointer; }
 .el-bt select option { background: #222227; }
-.el-bt input[type="color"] { width: 26px; height: 22px; padding: 0; background: none; border: 0; cursor: pointer; }
-.el-ouro { color: #101113; background: #d6b36a; border-color: #d6b36a; }
-.el-ouro:hover { background: #e2c27d; }
-.el-perigo { color: #ff7a7a; border-color: rgba(255, 122, 122, .35); }
-.el-pv { flex: none; width: 250px; }
-.el-pv > p { margin: 0 0 8px; font-size: 12.5px; color: #9a978f; }
-.el-fone { display: flex; flex-direction: column; align-items: center; height: 400px; padding: 28px 16px; overflow: hidden; text-align: center; background: radial-gradient(400px 260px at 50% -10%, #2a2214, #000 65%); border: 6px solid #2a2a30; border-radius: 30px; }
-.el-fone img { width: 150px; aspect-ratio: 600 / 440; object-fit: contain; }
-.el-s { margin-top: 6px; font-size: 8px; letter-spacing: .3em; }
-.el-t { margin-top: 6px; font-family: Cinzel, serif; font-size: 12px; letter-spacing: .08em; line-height: 1.3; color: #f6efe3; }
-.el-k { display: block; width: 100%; margin-top: 14px; padding: 12px; background: #0c0f1a; border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; }
-.el-k b { font-size: 13px; font-weight: 600; }
-.el-k i { display: block; height: 22px; margin-top: 8px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 6px; }
-.el-k u { display: block; height: 24px; margin-top: 10px; background: linear-gradient(#e8c88a, #a47a3c); border-radius: 6px; }
-.el-pe { display: flex; align-items: center; gap: 10px; padding: 16px 22px; border-top: 1px solid #34343a; }
-.el-esp { flex: 1; }
-.el-erro { margin: 0 22px 16px; font-size: 13px; color: #ff7a7a; }
-.el-conf { width: min(420px, 100%); padding: 20px 20px 0; }
-.el-conf .el-pe { margin: 16px -20px 0; }
-@media (max-width: 760px) { .el-corpo { flex-direction: column; } .el-pv { width: 100%; } .el-tela { height: 260px; } }
+.el-bt input[type="color"] { width: 24px; height: 20px; padding: 0; background: none; border: 0; cursor: pointer; }
+.el-ouro { color: #101113; background: #e2c68c; border-color: #e2c68c; }
+.el-ouro:hover { background: #ebd3a0; }
+.el-perigo { color: #ff8a8a; border-color: rgba(255, 122, 122, .35); }
+.el-conf { width: 420px; }

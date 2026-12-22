@@ -776,7 +776,7 @@ export function montar(app: HTMLElement) {
     rp: null as null | { rodando: boolean; etapa: string; erro: string; res: null | { url: string; nome: string; antes: number; depois: number; paginas: number } },
     cn: null as null | { tipo: string; cat: string; rotulo: string; nome: string; desc: string; doc: null | DocIA; capa: null | CapaCn; capaPe: null | CapaCn; ia: null | { slot: SlotCn; texto: string; refs: { nome: string; url: string }[]; doc: null | { nome: string; texto: string }; gerando: boolean; pronta: string; lendo: boolean }; capaTexto: string; ebook: null | DocIA; passo: number; extr: null | { lendo: boolean; etapa: string; achou: null | ExtraidoEb; aba?: string; modo?: string; ver?: string }; itens: ItemEb[]; mods: { nome: string; aulas: { nome: string }[] }[]; partes: { nome: string }[]; hist: string[]; gerando: boolean; reduzindo: boolean; etapa: string; novaCat: boolean; novaCatNome: string; erro: string },
     tab: "inicio", curso: null as string | null, aula: null as string | null, busca: "",
-    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", entCfg: null as null | Entrada, menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
+    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", entCfg: null as null | Entrada, entSec: "logo", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
     linkEdit: null as string | null,
     cfgAntes: "",
     acSel: "android" as "android" | "iphone",
@@ -3912,53 +3912,64 @@ export function montar(app: HTMLElement) {
     if (entSalvo || entCarregando) return; entCarregando = true;
     void supabase.rpc("entrada_publica").then((r) => { entSalvo = (r.data && typeof r.data === "object" ? r.data : {}) as Entrada; entCarregando = false; ui.entCfg = null; render(); }, () => { entCarregando = false; entSalvo = {}; render(); });
   }
+  const SECOES_ENT: [string, string][] = [["logo", "Logo"], ["textos", "Textos do topo"], ["card", "Card de boas-vindas"], ["selos", "Selos"]];
   function cfgEntrada() {
     if (!entSalvo) { carregarEntrada(); return `<div class="cfg-painel"><p class="cfg-sub">Carregando…</p></div>`; }
     const E = entRascunho(), P = ENTRADA_PADRAO as Record<string, string>;
+    const sec = SECOES_ENT.some(([k]) => k === ui.entSec) ? ui.entSec : "logo", iSec = SECOES_ENT.findIndex(([k]) => k === sec);
     const v = (k: keyof typeof ENTRADA_PADRAO) => h((E[k] ?? "") as string);
     const txt = (k: keyof typeof ENTRADA_PADRAO, rot: string, max = 60) => `<label class="cfg-c"><span>${rot}</span><input class="campo" data-ent="${k}" value="${v(k)}" maxlength="${max}" placeholder="${h(P[k])}" /></label>`;
     const corCampo = (k: keyof typeof ENTRADA_PADRAO, rot: string) => { const c = (E[k] as string) || ""; return `<label class="ent-cor"><span>${rot}</span><span class="ent-cor-c"><input type="color" data-ent="${k}" value="${/^#[0-9a-f]{6}$/i.test(c) ? c : "#000000"}" aria-label="${rot}" /><input class="campo" data-ent="${k}" data-ent-hex="1" value="${h(c)}" maxlength="7" placeholder="Padrão" aria-label="Código da cor: ${rot}" />${c ? `<button type="button" class="ent-cor-x" data-a="ent-limpar" data-v="${k}" aria-label="Voltar ${rot} ao padrão" title="Voltar ao padrão">×</button>` : ""}</span></label>`; };
     const lt = Number(E.logoTam) || 118, ft = Number(E.fraseTam) || 24;
-    return `
-      <div class="cfg-grade">
-        <form data-f="cfg-entrada" class="cfg-painel cfg-form" id="cfgEntrada">
-          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.entrada}</span><div><h2>Menu inicial</h2><p>A tela de entrada do app: logo, textos, card de boas-vindas e cores. Vale para as duas versões.</p></div></div>
-          <div class="cfg-info">${IC_EQ.info}<span>Mude olhando a prévia ao lado. Campo vazio usa o padrão. As alterações chegam ao app quando você clica em Salvar alterações.</span></div>
-          <div class="cfg-bloco">
-            <h3>Logo</h3><p class="cfg-sub">A imagem do topo da tela de entrada.</p>
-            <div class="ent-lg"><span class="ent-lg-pv"><img src="${h(E.logo || "/marca-aion.png")}" alt="" onload="var x=this.closest('.ent-lg').querySelector('[data-ent-info]');if(x)x.textContent=this.naturalWidth+' × '+this.naturalHeight+' px'" /></span>
-              <span class="ent-lg-inf"><b>${h(E.logo ? decodeURIComponent((E.logo.split("/").pop() || "logo.png").replace(/^\d+-/, "")) : "Logo padrão do AIŌN")}</b><span data-ent-info>—</span>
-                <span class="ent-lg-bts"><button type="button" class="ent-lgb ouro" data-a="ent-logo-editar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L15.5 5a2 2 0 0 1 3 3L8 18.5z"/></svg>Editar</button><button type="button" class="ent-lgb" data-a="ent-logo-trocar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v3h16v-3M12 4v11M7.5 8.5L12 4l4.5 4.5"/></svg>Trocar</button>${E.logo ? `<button type="button" class="ent-lgb perigo" data-a="ent-logo-remover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>Remover</button>` : ""}</span></span></div>
-            <label class="ent-tam"><span>Tamanho no app <b data-ent-val="logoTam">${lt}px</b></span><input type="range" min="50" max="240" step="2" data-ent="logoTam" value="${lt}" aria-label="Tamanho da logo no app" /></label>
-          </div>
-          <div class="cfg-bloco">
-            <h3>Textos do topo</h3>
+    const IC_UP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v3h16v-3M12 4v11M7.5 8.5L12 4l4.5 4.5"/></svg>`;
+    const corpo: Record<string, string> = {
+      logo: `
+            <div class="ent-slot-cab"><b>Logo</b><span>OPCIONAL · 600 × 440 PX</span></div>
+            ${E.logo ? `<div class="ent-slot cheio"><img src="${h(E.logo)}" alt="Logo atual" /></div>
+            <div class="ent-slot-bts"><button type="button" class="ent-lgb" data-a="ent-logo-trocar">Trocar</button><button type="button" class="ent-lgb" data-a="ent-logo-editar">Ajustar</button><button type="button" class="ent-lgb perigo" data-a="ent-logo-remover">Remover</button></div>`
+              : `<button type="button" class="ent-slot vazio" data-a="ent-logo-trocar" data-ent-solta="1">${IC_UP}<b>Enviar imagem</b><span>ou arraste aqui</span></button>
+            <p class="ent-slot-nota">Sem imagem, o app usa a logo padrão do AIŌN. <button type="button" class="ent-link" data-a="ent-logo-editar">Ajustar a logo padrão</button></p>`}
+            <label class="ent-tam"><span>Tamanho no app <b data-ent-val="logoTam">${lt}px</b></span><input type="range" min="50" max="240" step="2" data-ent="logoTam" value="${lt}" aria-label="Tamanho da logo no app" /></label>`,
+      textos: `
             ${txt("sobre", "Nome da mentoria (linha pequena)", 40)}
             ${txt("frase1", "Frase — primeira linha", 60)}
             ${txt("frase2", "Frase — segunda linha (escreva - para esconder)", 60)}
             <label class="ent-tam"><span>Tamanho da frase <b data-ent-val="fraseTam">${ft}px</b></span><input type="range" min="14" max="36" step="1" data-ent="fraseTam" value="${ft}" /></label>
-            <div class="ent-cores">${corCampo("fundo", "Fundo da tela")}${corCampo("sobreCor", "Nome da mentoria")}${corCampo("fraseCor", "Frase")}</div>
-          </div>
-          <div class="cfg-bloco">
-            <h3>Card de boas-vindas</h3>
+            <div class="ent-cores">${corCampo("fundo", "Fundo da tela")}${corCampo("sobreCor", "Nome da mentoria")}${corCampo("fraseCor", "Frase")}</div>`,
+      card: `
             ${txt("titulo", "Título do card", 40)}
             <div class="ent-2">${txt("rotNome", "Rótulo do nome", 30)}${txt("phNome", "Texto dentro do campo", 40)}</div>
             <div class="ent-2">${txt("rotCodigo", "Rótulo do código", 30)}${txt("phCodigo", "Texto dentro do campo", 40)}</div>
             ${txt("botaoTexto", "Nome do botão de acesso", 30)}
             ${txt("nota", "Frase embaixo do botão", 80)}
-            <div class="ent-cores">${corCampo("cartaoFundo", "Fundo do card")}${corCampo("cartaoBorda", "Borda do card")}${corCampo("tituloCor", "Título")}${corCampo("rotCor", "Rótulos")}${corCampo("campoFundo", "Fundo dos campos")}${corCampo("campoBorda", "Borda dos campos")}${corCampo("campoTexto", "Texto dos campos")}${corCampo("botaoFundo", "Cor do botão")}${corCampo("botaoTextoCor", "Texto do botão")}${corCampo("notaCor", "Frase embaixo")}</div>
-          </div>
-          <div class="cfg-bloco">
-            <h3>Selos de confiança</h3><p class="cfg-sub">Os três selos embaixo do card.</p>
-            <label class="ent-chk"><input type="checkbox" data-ent="selos" ${E.selos === "nao" ? "" : "checked"} /> Mostrar os selos</label>
+            <div class="ent-cores">${corCampo("cartaoFundo", "Fundo do card")}${corCampo("cartaoBorda", "Borda do card")}${corCampo("tituloCor", "Título")}${corCampo("rotCor", "Rótulos")}${corCampo("campoFundo", "Fundo dos campos")}${corCampo("campoBorda", "Borda dos campos")}${corCampo("campoTexto", "Texto dos campos")}${corCampo("botaoFundo", "Cor do botão")}${corCampo("botaoTextoCor", "Texto do botão")}${corCampo("notaCor", "Frase embaixo")}</div>`,
+      selos: `
+            <label class="ent-chk"><input type="checkbox" data-ent="selos" ${E.selos === "nao" ? "" : "checked"} /> Mostrar os selos embaixo do card</label>
             <div class="ent-3">${txt("selo1", "Selo 1", 24)}${txt("selo2", "Selo 2", 24)}${txt("selo3", "Selo 3", 24)}</div>
-            <div class="ent-cores">${corCampo("selosCor", "Cor dos selos")}</div>
+            <div class="ent-cores">${corCampo("selosCor", "Cor dos selos")}</div>`,
+    };
+    return `
+      <div class="cfg-grade">
+        <form data-f="cfg-entrada" class="cfg-painel cfg-form" id="cfgEntrada">
+          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.entrada}</span><div><h2>Menu inicial</h2><p>A tela de entrada do app. Vale para as duas versões. Campo vazio usa o padrão; chega ao app quando você clica em Salvar alterações.</p></div></div>
+          <div class="ent-sub">
+            <span class="ent-sub-barra"><i style="width:${Math.round(((iSec + 1) / SECOES_ENT.length) * 100)}%"></i></span>
+            <span class="ent-sub-bts" role="tablist">${SECOES_ENT.map(([k, t]) => `<button type="button" role="tab" class="ent-sub-bt" data-a="ent-sec" data-v="${k}" aria-selected="${k === sec}">${t}</button>`).join("")}</span>
           </div>
-          <div class="cfg-bloco"><button type="button" class="al-botao" data-a="ent-padrao">Voltar tudo ao padrão</button></div>
+          <div class="cfg-bloco">${corpo[sec]}</div>
+          <div class="ent-rodape"><button type="button" class="ent-link" data-a="ent-padrao">Voltar tudo ao padrão</button></div>
         </form>
         ${previaCfgBox("")}
       </div>`;
   }
+  // Arrastar uma imagem para "Enviar imagem" do Menu inicial abre o Ajustar logo.
+  document.addEventListener("dragover", (e) => { if ((e.target as HTMLElement).closest?.("[data-ent-solta]")) e.preventDefault(); });
+  document.addEventListener("drop", (e) => {
+    if (!(e.target as HTMLElement).closest?.("[data-ent-solta]")) return; e.preventDefault();
+    const f = e.dataTransfer?.files?.[0]; if (!f || !f.type.startsWith("image/")) { toast("Solte uma imagem (PNG, JPG, WEBP ou SVG)."); return; }
+    if (f.size > 3 * 1024 * 1024) { toast("A logo pode ter até 3 MB."); return; }
+    void logoEditada(f);
+  });
   // Digitando no Menu inicial: guarda no rascunho e atualiza a prévia na hora.
   document.addEventListener("input", (e) => {
     const el = e.target as HTMLInputElement; if (!el.closest?.("#cfgEntrada") || !el.dataset.ent) return;
@@ -3975,7 +3986,7 @@ export function montar(app: HTMLElement) {
   /** Editar / Trocar a logo: a janela de edição devolve um PNG, que sobe para o depósito. */
   async function logoEditada(fonte: File | string) {
     const E = entRascunho();
-    const f = await editarLogo(fonte, { sobre: (E.sobre || ENTRADA_PADRAO.sobre).toUpperCase(), frase1: E.frase1 || ENTRADA_PADRAO.frase1, frase2: E.frase2 || ENTRADA_PADRAO.frase2 }, escolherImagem);
+    void E; const f = await editarLogo(fonte, escolherImagem);
     if (!f) return;
     toast("Enviando a logo…");
     try { const c = await enviarArquivo("capas", "entrada", f); entRascunho().logo = urlDaCapa(c); ui.sujo = { f: "cfg-entrada", id: "" }; render(); toast("Logo pronta. Clique em Salvar alterações."); }
@@ -9839,6 +9850,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "ent-logo-editar": void logoEditada(entRascunho().logo || "/marca-aion.png"); return;
       case "ent-logo-trocar": void escolherImagem().then((f) => { if (!f) return; if (f.size > 3 * 1024 * 1024) { toast("A logo pode ter até 3 MB."); return; } void logoEditada(f); }); return;
       case "ent-logo-remover": void confirmarRemoverLogo().then((ok) => { if (!ok) return; delete entRascunho().logo; ui.sujo = { f: "cfg-entrada", id: "" }; render(); }); return;
+      case "ent-sec": ui.entSec = d.v; break;
       case "ent-limpar": { const E = entRascunho(); delete (E as Record<string, string>)[d.v]; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
       case "ent-padrao": { ui.entCfg = {}; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
       case "mb-remover": { const M = menuRascunho(); M.botoes.splice(Number(d.v), 1); ui.sujo = { f: "cfg-menu", id: "" }; break; }
@@ -10779,7 +10791,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- alterações não salvas ---------- */
   const NAO_RASTREIA = new Set(["entrar", "confirmar", "lote"]);
   const CANCELA = new Set(["pm-cancelar", "fechar", "cancelar-edicao", "curso-cancelar", "aula-add-cancelar", "com-responder-cancelar", "voltar-sem-salvar"]);
-  const LIVRE = new Set(["ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
+  const LIVRE = new Set(["ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
   function marcarSujo(t: HTMLElement) {
     const fm = t.closest?.<HTMLFormElement>("form[data-f]");
     if (fm && !NAO_RASTREIA.has(fm.dataset.f!)) ui.sujo = { f: fm.dataset.f!, id: fm.dataset.id || "" };
