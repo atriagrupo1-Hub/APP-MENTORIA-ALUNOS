@@ -402,6 +402,7 @@ export function montar(raiz: HTMLElement) {
     const usados = new Set(), out = [];
     for (const b of cfg) {
       if (b.url) { if (b.visivel !== false) out.push(["link:" + b.url, b.rotulo, b.icone || "mais", b.cor]); continue; }
+      if (Array.isArray(b.alvos) && b.alvos.length) { if (b.visivel !== false) out.push(["mc:" + b.id, b.rotulo, b.icone || "presentes", b.cor]); continue; }
       const x = base.find((y) => y[0] === b.id); if (!x) continue;
       usados.add(b.id);
       if (b.visivel !== false) out.push([x[0], b.rotulo || x[1], b.icone || x[2], b.cor]);
@@ -414,6 +415,11 @@ export function montar(raiz: HTMLElement) {
     const vars = [["--nb-fundo", c.fundo], ["--nb-inativo", c.inativo], ["--nb-ativo", c.ativo], ["--nb-texto", c.texto]].filter(([, v]) => v && /^#[0-9a-f]{6}$/i.test(v)).map(([k, v]) => k + ":" + v).join(";");
     return `<nav class="nav-base nb-${h(M.estilo || "padrao")} nb-${h(M.tamanho || "medio")}${M.cores ? " nb-cores" : ""}" aria-label="Principal" style="grid-template-columns:repeat(${l.length},1fr);${vars}">${l.map(([id, t, ic, cor]) => {
       const estilo = cor && /^#[0-9a-f]{6}$/i.test(cor) ? ` style="--nb-ativo:${cor}"` : "";
+      if (id.startsWith("mc:")) {
+        const b = (MENU().botoes || []).find((y) => y.id === id.slice(3)), al = (b && b.alvos) || [];
+        const um = al.length === 1 ? alvoMC(al[0]) : null, at = al.length === 1 ? (um ? um.attr : "") : `data-a="mc-grupo" data-v="${h(b ? b.id : "")}"`;
+        return at ? `<button ${at} ${S.tela === "mcGrupo" && b && S.mcGrupo === b.id ? 'aria-current="page"' : ""}${estilo}>${icNav(id, ic)}${h(t)}</button>` : "";
+      }
       return id.startsWith("link:") ? `<a class="nb-link" href="${h(id.slice(5))}" target="_blank" rel="noopener"${estilo}>${icNav(id, ic)}${h(t)}</a>` : `<button data-a="ir" data-v="${id}" ${n === id ? 'aria-current="page"' : ""}${estilo}>${icNav(id, ic)}${h(t)}</button>`;
     }).join("")}</nav>`;
   }
@@ -859,7 +865,7 @@ export function montar(raiz: HTMLElement) {
   /** Tela de um botão do Menu central com vários itens marcados. */
   function telaMcGrupo() {
     const MC = (D && D.inicio && D.inicio.menuCentral) || {};
-    const it = (MC.itens || []).find((x) => x.id === S.mcGrupo);
+    const it = (MC.itens || []).find((x) => x.id === S.mcGrupo) || (MENU().botoes || []).find((x) => x.id === S.mcGrupo);
     const itens = it ? (it.alvos || []).map((x) => alvoMC(x)).filter(Boolean) : [];
     return `
     <div class="pagina">

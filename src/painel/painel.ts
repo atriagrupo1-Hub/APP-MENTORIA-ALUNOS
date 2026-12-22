@@ -99,7 +99,7 @@ type Destaque = {
   destino: "presentes" | "categoria"; categoriaId: string; categoriaNome: string; icone: string; cor: string; visivel: boolean;
 };
 /** Menu inferior da área da aluna (Configurações → Menu inferior, 0087). */
-type BotaoMenu = { id: string; rotulo: string; icone?: string; cor?: string; url?: string; visivel: boolean };
+type BotaoMenu = { id: string; rotulo: string; icone?: string; cor?: string; url?: string; visivel: boolean; alvos?: string[] };
 type MenuCfg = { botoes: BotaoMenu[] | null; estilo: string; cores: Record<string, string> | null; tamanho: string };
 /** Botão da tela Perfil da aluna (Configurações → Perfil, 0086). */
 type BotaoPerfil = { id: string; rotulo: string; desc?: string; url?: string; cor?: string; corTexto?: string; visivel: boolean };
@@ -783,7 +783,7 @@ export function montar(app: HTMLElement) {
     rp: null as null | { rodando: boolean; etapa: string; erro: string; res: null | { url: string; nome: string; antes: number; depois: number; paginas: number } },
     cn: null as null | { tipo: string; cat: string; rotulo: string; nome: string; desc: string; doc: null | DocIA; capa: null | CapaCn; capaPe: null | CapaCn; ia: null | { slot: SlotCn; texto: string; refs: { nome: string; url: string }[]; doc: null | { nome: string; texto: string }; gerando: boolean; pronta: string; lendo: boolean }; capaTexto: string; ebook: null | DocIA; passo: number; extr: null | { lendo: boolean; etapa: string; achou: null | ExtraidoEb; aba?: string; modo?: string; ver?: string }; itens: ItemEb[]; mods: { nome: string; aulas: { nome: string }[] }[]; partes: { nome: string }[]; hist: string[]; gerando: boolean; reduzindo: boolean; etapa: string; novaCat: boolean; novaCatNome: string; erro: string },
     tab: "inicio", curso: null as string | null, aula: null as string | null, busca: "",
-    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", mbSec: "botoes", mbPn: "", mcNovo: null as null | { nome: string; busca: string; aba?: string; sel?: string[] }, mcSec: "botoes", mcCfg: null as null | (Required<Pick<MenuCentral, "itens">> & MenuCentral), entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
+    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", mbSec: "botoes", mbPn: "", mcNovo: null as null | { nome: string; busca: string; aba?: string; sel?: string[]; para?: string }, mcSec: "botoes", mcCfg: null as null | (Required<Pick<MenuCentral, "itens">> & MenuCentral), entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
     linkEdit: null as string | null,
     cfgAntes: "",
     acSel: "android" as "android" | "iphone",
@@ -3902,7 +3902,7 @@ export function montar(app: HTMLElement) {
     if (ui.menuCfg) return ui.menuCfg;
     const m = S.config.menu, base = menuBase();
     const botoes: BotaoMenu[] = [];
-    for (const b of m.botoes || []) { if (b.url) botoes.push({ ...b }); else { const x = base.find((y) => y.id === b.id); if (x) botoes.push({ ...x, ...b }); } }
+    for (const b of m.botoes || []) { if (b.url || b.alvos?.length) botoes.push({ ...b }); else { const x = base.find((y) => y.id === b.id); if (x) botoes.push({ ...x, ...b }); } }
     for (const x of base) if (!botoes.some((b) => b.id === x.id)) botoes.push(x);
     ui.menuCfg = { botoes, estilo: m.estilo, cores: { ...CORES_MENU_PADRAO, ...(m.cores || {}) }, tamanho: m.tamanho };
     return ui.menuCfg;
@@ -4136,7 +4136,7 @@ export function montar(app: HTMLElement) {
     const marc = [...sel];
     return `<div class="mcn-fundo"><div class="mcn-jan" role="dialog" aria-modal="true" aria-labelledby="mcnT" data-mcn-jan="1">
       <div class="mcn-cab"><div><h3 id="mcnT">Adicionar botão</h3><p class="mcn-exp">Marque o que o botão abre. Ao marcar uma categoria, vai tudo o que tem nela; ao marcar um curso, todas as aulas dele.</p></div><button type="button" class="exm-icb" data-a="mcn-fechar" aria-label="Fechar">${svE('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
-      <label class="exm-g"><span class="exm-rot">Nome do botão</span><input class="campo exm-in" data-mcn-nome value="${h(N.nome)}" maxlength="30" placeholder="Nome que aparece no app" /></label>
+      <label class="exm-g"><span class="exm-rot">Nome do botão</span><input class="campo exm-in" data-mcn-nome value="${h(N.nome)}" maxlength="${N.para === "mb" ? 18 : 30}" placeholder="Nome que aparece no app" /></label>
       <span class="exm-chips mcn-abas" role="tablist">${ABAS.map(([k, t, n]) => `<button type="button" role="tab" class="exm-chip${aba === k ? " on" : ""}" data-a="mcn-aba" data-v="${k}" aria-selected="${aba === k}">${t} <small>${n}</small></button>`).join("")}</span>
       <div class="mcn-barra"><input class="campo exm-in" data-mcn-busca value="${h(N.busca || "")}" placeholder="Buscar pelo nome" /><button type="button" class="exm-bt mcn-todas${todasOn ? " on" : ""}" data-a="mcn-todas"${livres.length ? "" : " disabled"}>${todasOn ? "Desmarcar todas" : "Selecionar todas"}</button></div>
       <div class="mcn-lista" role="group">${ops.map(linha).join("") || `<p class="cfg-sub" style="padding:10px">Nada encontrado.</p>`}</div>
@@ -4179,7 +4179,7 @@ export function montar(app: HTMLElement) {
                 <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mc-vis" data-v="${i}" aria-pressed="${b.visivel !== false}"><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
                 <button type="button" class="cfg-lixo" data-a="mc-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}" title="Excluir do menu">${IC_MOD.lixo}</button>
               </div>`; }).join("")}</div>
-            ${ui.mcNovo ? janelaNovoMC() : ""}
+            ${ui.mcNovo && ui.mcNovo.para !== "mb" ? janelaNovoMC() : ""}
           </div>
 `;
     const corpoAparencia = `<div class="exm-cab"><h2 class="exm-tit">Aparência ${ajE("É assim que os botões do menu central aparecem no Início do app.")}</h2><p class="exm-desc">Cores, fontes, bordas e sombras dos botões.</p></div>
@@ -4241,18 +4241,19 @@ export function montar(app: HTMLElement) {
           <span class="exm-chips" role="tablist">${PASSOS.map(([k, t], i) => `<button type="button" role="tab" class="exm-chip${k === sec ? " on" : ""}${i < iSec ? " feito" : ""}" data-a="mb-sec" data-v="${k}" aria-selected="${k === sec}">${i < iSec ? "✓ " : ""}${t}</button>`).join("")}</span>
           <div class="exm-corpo">${sec === "botoes" ? `<div class="exm-cab"><h2 class="exm-tit">Botões</h2><p class="exm-desc">Quais botões aparecem, o nome, o ícone e a ordem.</p></div>
           <div class="cfg-bloco">
-            <div class="cfg-blcab"><div><h3>Botões do menu ${dicaCampo(`Os botões da barra de baixo do app (no computador, no alto). Dá para mudar o nome, o ícone, a cor quando está ativo, esconder e arrastar para mudar a ordem. Início e Perfil ficam sempre. "Adicionar botão" cria um botão que abre um link.`, "cfg.bot-es-do-menu")}</h3><p class="cfg-sub">Arraste para mudar a ordem dos botões.</p></div><button type="button" class="al-botao-ouro pequeno" data-a="mb-editar" data-v="novo">${IC_EQ.mais}Adicionar botão</button></div>
+            <div class="cfg-blcab"><div><h3>Botões do menu ${dicaCampo(`Os botões da barra de baixo do app (no computador, no alto). Dá para mudar o nome, o ícone, a cor quando está ativo, esconder e arrastar para mudar a ordem. Início e Perfil ficam sempre. "Adicionar botão" cria um botão que abre um link.`, "cfg.bot-es-do-menu")}</h3><p class="cfg-sub">Arraste para mudar a ordem dos botões.</p></div><button type="button" class="al-botao-ouro pequeno" data-a="mcn-abrir" data-v="mb">${IC_EQ.mais}Adicionar botão</button></div>
             <div class="cfg-ordem">${M.botoes.map((b, i) => { const fixo = FIXOS_MENU.has(b.id); return `
               <div class="cfg-orl cfg-mbl" draggable="true" data-arrasta="mb:${i}">
                 <span class="cfg-alca" title="Arraste para mudar a ordem">${IC_ABAC.alca}</span>
                 <span class="cfg-n">${i + 1}</span>
                 <span class="cfg-mbic">${IC_APP[b.icone || "inicio"] || IC_APP.inicio}</span>
-                <input class="campo cfg-mbrot" value="${h(b.rotulo)}" maxlength="18" data-mb-rot="${i}" aria-label="Nome do botão ${i + 1}" />
+                <span class="cfg-mbcol"><input class="campo cfg-mbrot" value="${h(b.rotulo)}" maxlength="18" data-mb-rot="${i}" aria-label="Nome do botão ${i + 1}" />${b.alvos?.length ? `<small class="cfg-mbalvo">${h(b.alvos.length === 1 ? alvoMC(b.alvos[0]) : "Vários: " + b.alvos.slice(0, 3).map((x) => alvoMC(x).replace(/^(Categoria|Curso|Aula): /, "").split(" · ")[0]).join(", ") + (b.alvos.length > 3 ? " e mais " + (b.alvos.length - 3) : ""))}</small>` : ""}</span>
                 <span class="est3"><button type="button" class="cfg-icbt" data-a="estado-menu" data-v="mbic:${i}" title="Ícone" aria-label="Ícone do botão">${IC_APP[b.icone || "inicio"] || IC_APP.inicio}</button>${ui.estMenu === "mbic:" + i ? `<span class="est3-menu cfg-icmenu" role="menu">${Object.keys(IC_APP).map((k) => `<button type="button" role="menuitem" data-a="mb-icone" data-id="${i}" data-v="${k}" title="${NOME_IC_APP[k]}" aria-label="${NOME_IC_APP[k]}">${IC_APP[k]}</button>`).join("")}</span>` : ""}</span>
                 <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mb-vis" data-v="${i}" aria-pressed="${b.visivel !== false}" ${fixo ? 'disabled title="Início e Perfil ficam sempre no menu"' : ""}><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
-                ${b.url ? `<button type="button" class="cfg-lixo" data-a="mb-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}">${IC_MOD.lixo}</button>` : `<span class="cfg-lixo vazio" title="Botão do app: use Visível para esconder"></span>`}
+                ${b.url || b.alvos ? `<button type="button" class="cfg-lixo" data-a="mb-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}">${IC_MOD.lixo}</button>` : `<span class="cfg-lixo vazio" title="Botão do app: use Visível para esconder"></span>`}
               </div>`; }).join("")}</div>
           </div>
+          ${ui.mcNovo?.para === "mb" ? janelaNovoMC() : ""}
 ` : `<div class="exm-cab"><h2 class="exm-tit">Aparência ${ajE("É assim que o menu de baixo aparece no app. Toque em Estilo ou Editar; a prévia ao lado muda na hora.")}</h2><p class="exm-desc">Cores, fontes, bordas e sombras do menu de baixo.</p></div>
             <span class="exm-sec">Informações</span>
             <div class="exm-item"><span class="exm-itx"><small>Texto dos botões</small><b>${h(M.botoes.filter((b) => b.visivel !== false).map((b) => b.rotulo).join(" · "))}</b></span>${botaoEstiloTexto("est:mbtodos", "Texto de todos os botões do menu").replace('class="cfg-est-bt"', 'class="exm-aa"').replace("<b>Aa</b>Estilo", "<b>Aa</b> Estilo")}</div>
@@ -10098,14 +10099,15 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "ent-fundo-trocar": void escolherImagem().then(async (f) => { if (!f) return; const r = await reduzirSeGrande(f, 1500); if (r) void fundoEditado(r); }); return;
       case "ent-fundo-ajustar": { const im = visAtual("tela").img; if (im) void fundoEditado(im); return; }
       case "ent-fundo-remover": void confirmarRemoverLogo("A tela de entrada volta para a cor de fundo.", "Remover a imagem?").then((ok) => { if (!ok) return; ui.exmPn = "vis:tela"; exmSet("img", ""); exmSet("imgInfo", ""); exmSet("tipo", "solido"); render(); }); return;
-      case "mcn-abrir": ui.mcNovo = { nome: "", busca: "", sel: [] }; ui.focar = null; break;
+      case "mcn-abrir": ui.mcNovo = { nome: "", busca: "", sel: [], para: d.v === "mb" ? "mb" : "" }; ui.focar = null; break;
       case "mcn-fechar": ui.mcNovo = null; break;
       case "mcn-aba": if (ui.mcNovo) { ui.mcNovo.aba = d.v; ui.mcNovo.busca = ""; } break;
       case "mcn-limpa": if (ui.mcNovo) ui.mcNovo.sel = []; break;
       case "mcn-marca": if (ui.mcNovo) { const A = new Set(ui.mcNovo.sel || []); if (A.has(d.v)) A.delete(d.v); else A.add(d.v); ui.mcNovo.sel = [...A]; } break;
       case "mcn-todas": if (ui.mcNovo) { const ids = [...document.querySelectorAll<HTMLButtonElement>(".mcn-lista [data-a='mcn-marca']:not([disabled])")].map((b) => b.dataset.v || ""); const A = new Set(ui.mcNovo.sel || []); const tudo = ids.every((x) => A.has(x)); ids.forEach((x) => (tudo ? A.delete(x) : A.add(x))); ui.mcNovo.sel = [...A]; } break;
       case "mcn-criar": { const N = ui.mcNovo; if (!N) return; const sel = N.sel || []; if (!sel.length) { toast("Marque a que o botão vai ficar vinculado."); return; }
-        const nome = N.nome.trim() || (sel.length === 1 ? alvoMC(sel[0]).replace(/^(Categoria|Curso|Aula): /, "").split(" · ")[0].slice(0, 30) : ""); if (!nome) { toast("Escreva o nome do botão."); return; }
+        const lim = N.para === "mb" ? 18 : 30, nome = (N.nome.trim() || (sel.length === 1 ? alvoMC(sel[0]).replace(/^(Categoria|Curso|Aula): /, "").split(" · ")[0] : "")).slice(0, lim); if (!nome) { toast("Escreva o nome do botão."); return; }
+        if (N.para === "mb") { const MB = menuRascunho(); MB.botoes.push({ id: "alvo-" + Date.now().toString(36), rotulo: nome, icone: "presentes", visivel: true, alvos: sel }); ui.mcNovo = null; ui.sujo = { f: "cfg-menu", id: "" }; toast("Botão criado. Clique em Salvar alterações."); break; }
         const id = sel.length === 1 ? sel[0] : "grupo:" + Date.now().toString(36);
         const M = mcRascunho(); M.itens.push({ id, rotulo: nome, icone: "", visivel: true, ...(sel.length > 1 ? { alvos: sel } : {}) }); M.fora = (M.fora || []).filter((x) => x !== id); ui.mcNovo = null; ui.sujo = { f: "cfg-mcentral", id: "" }; toast("Botão criado. Clique em Salvar."); break; }
       case "mc-sec": ui.mcSec = d.v; ui.exmPn = ""; break;
@@ -10638,7 +10640,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "cfg-menu": {
         const M = menuRascunho();
         if (M.botoes.filter((b) => b.visivel !== false).length > 6) { toast("O menu cabe até 6 botões visíveis."); return; }
-        const botoes = M.botoes.map((b) => ({ id: b.id, rotulo: b.rotulo.trim() || "Botão", icone: b.icone, ...(b.cor ? { cor: b.cor } : {}), ...(b.url ? { url: b.url } : {}), visivel: b.visivel !== false }));
+        const botoes = M.botoes.map((b) => ({ id: b.id, rotulo: b.rotulo.trim() || "Botão", icone: b.icone, ...(b.cor ? { cor: b.cor } : {}), ...(b.url ? { url: b.url } : {}), ...(b.alvos?.length ? { alvos: b.alvos } : {}), visivel: b.visivel !== false }));
         const cores = JSON.stringify(M.cores) === JSON.stringify(CORES_MENU_PADRAO) ? null : M.cores;
         void executar(async () => {
           falhou(await cfgUpdate({ menu_botoes: botoes, menu_estilo: M.estilo, menu_cores: cores, menu_tamanho: M.tamanho }));
