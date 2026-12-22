@@ -1,0 +1,66 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Modelo Meus cursos</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#0d0d10;font-family:Lato,sans-serif;color:#f3ead8;padding:28px;display:flex;gap:26px;align-items:flex-start}
+.col{width:380px}.lab{font:600 13px Lato;letter-spacing:.12em;color:#d6b36a;text-transform:uppercase;margin:0 0 10px 6px}.lab small{display:block;color:#9a978f;letter-spacing:0;text-transform:none;font-weight:400;font-size:12.5px;margin-top:3px}
+.cel{width:380px;height:800px;background:#000;border:10px solid #2b2b30;border-radius:52px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.st{height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-weight:700;font-size:15px}
+.topo{display:flex;align-items:center;gap:10px;padding:8px 16px 12px;border-bottom:1px solid #1c1c20}.av{width:38px;height:38px;border-radius:50%;border:2px solid #e0457b;background:linear-gradient(135deg,#7a6a5a,#3a2f28)}.topo b{display:block;font-size:14px}.topo small{color:#e2a24a;font-size:11px}.marca{margin-left:auto;color:#e8c46b;font-family:'Cormorant Garamond';font-size:20px;letter-spacing:.06em}
+.pg{flex:1;overflow:hidden;padding:16px 16px 0}
+h1{font-family:'Cormorant Garamond';font-weight:600;font-size:32px;line-height:1.05}.sub{font-size:16px;color:#cfc6b4;margin-bottom:2px}
+.bt{display:flex;align-items:center;gap:12px;height:54px;padding:0 14px;margin-top:12px;border-radius:8px;background:linear-gradient(180deg,#e6c47e,#c49a52);color:#1a1408;font-weight:700;font-size:16.5px}.bt .s{margin-left:auto;width:24px;height:24px;border-radius:50%;background:#1a1408;color:#e6c47e;display:grid;place-items:center;font-size:14px}
+.bt.dest{height:76px;background:linear-gradient(180deg,#f0d390,#c8a058);box-shadow:0 0 0 1px rgba(255,230,170,.5),0 8px 24px rgba(214,179,106,.25)}.bt.dest em{display:block;font-style:normal;font-weight:400;font-size:13px;opacity:.8}
+.novo{position:absolute;top:-9px;right:12px;background:#e0457b;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.abas{display:grid;grid-template-columns:repeat(3,1fr);background:#141418;border:1px solid #2a2a30;border-radius:12px;padding:4px;margin:12px 0}.abas span{text-align:center;padding:11px 0;border-radius:9px;font-size:14.5px;color:#cfc6b4}.abas .on{background:#e6c47e;color:#1a1408;font-weight:700}
+.fil{display:flex;gap:8px;overflow:hidden;margin-bottom:12px}.fil span{flex:none;padding:9px 14px;border-radius:99px;border:1px solid #3a3a40;font-size:14px;color:#e8e0cf}.fil .on{border-color:#e6c47e;color:#e6c47e;background:rgba(230,196,126,.1)}
+.card{border:1px solid rgba(233,196,120,.25);border-radius:14px;overflow:hidden;background:#111114;margin-bottom:12px;position:relative}
+.capa{aspect-ratio:16/9;display:flex;align-items:flex-end;padding:12px;font-family:'Cormorant Garamond';font-size:22px;font-weight:600;color:#fff;text-shadow:0 2px 8px #000}
+.c1{background:radial-gradient(circle at 70% 30%,#c9a24e,transparent 55%),linear-gradient(135deg,#3b2a10,#0b0805)}.c2{background:radial-gradient(circle at 30% 40%,#6a7bd8,transparent 55%),linear-gradient(135deg,#1a1f4a,#05060f)}.c3{background:radial-gradient(circle at 60% 40%,#d07a8a,transparent 55%),linear-gradient(135deg,#3a1420,#0a0406)}
+.selo{position:absolute;top:10px;left:10px;background:#e6c47e;color:#1a1408;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;letter-spacing:.02em}
+.in{padding:10px 12px 12px}.in b{font-size:16px;display:block}.meta{font-size:13px;color:#a8a090;margin:4px 0 8px}.barra{height:6px;border-radius:9px;background:#2a2a30;overflow:hidden}.barra i{display:block;height:100%;background:#e6c47e}
+.pe{display:flex;align-items:center;justify-content:space-between;margin-top:10px}.pe small{font-size:13px;color:#cfc6b4}.ver{background:linear-gradient(180deg,#e6c47e,#c49a52);color:#1a1408;font-weight:700;font-size:14.5px;padding:10px 16px;border-radius:9px}
+.cm{border:1px solid #2a2a30;background:#121216;border-radius:12px;padding:12px;margin-bottom:10px}.cm .onde{font-size:12.5px;color:#d6b36a;margin-bottom:6px}.cm p{font-size:15px;line-height:1.4}.cm .q{font-size:12.5px;color:#9a978f;margin-top:6px}
+.resp{margin-top:10px;padding:10px;border-left:2px solid #e6c47e;background:#1a1a20;border-radius:0 8px 8px 0}.resp b{font-size:13.5px}.ver2{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#3b82f6;color:#fff;font-size:10px;margin-left:4px;vertical-align:1px}.resp p{font-size:14.5px;margin-top:3px}
+.nv{position:absolute;right:10px;top:10px;background:#e0457b;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px}
+.nav{height:76px;margin:0 6px 6px;border-radius:18px;background:#05063a;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;font-family:'Cormorant Garamond';font-size:13px;color:#e8e0cf}.nav .on{background:#0a0c5a;border:1px solid #9ea3ff;border-radius:14px;height:64px;display:grid;place-items:center;margin:0 4px}
+.nota{width:300px;align-self:center;font-size:14px;line-height:1.55;color:#cfc6b4}.nota h2{font:600 18px Lato;color:#e6c47e;margin-bottom:10px}.nota li{margin:0 0 8px 16px}
+</style></head><body>
+<div class="col"><p class="lab">1 · Perfil<small>"Meus cursos" vira o 1º botão, maior. Selo quando chega algo novo.</small></p>
+<div class="cel"><div class="st"><span>12:15</span><span>▮▮▮ ◉</span></div><div class="topo"><span class="av"></span><span><small>Olá,</small><b>Rodrigo Moro</b></span><span class="marca">AÍON</span></div>
+<div class="pg"><p class="sub">Seu perfil</p><h1>Rodrigo Moro</h1>
+<div class="bt dest" style="position:relative"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg><span>Meus cursos<em>6 conteúdos · 1 novo</em></span><span class="s">›</span><span class="novo">1 NOVO</span></div>
+<div class="bt"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Meus comentários<span class="s">›</span></div>
+<div class="bt"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Configurar<span class="s">›</span></div>
+<div class="bt"><svg class="ic" viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Onde parei<span class="s">›</span></div>
+<div class="bt"><svg class="ic" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>Sair da área de membros<span class="s">›</span></div>
+</div><div class="nav"><span>Início</span><span>Módulos</span><span>Categorias</span><span class="on">Perfil</span></div></div></div>
+
+<div class="col"><p class="lab">2 · Meus cursos<small>Tudo o que o aluno tem, com os MESMOS cards da mentoria. O novo vem sempre primeiro.</small></p>
+<div class="cel"><div class="st"><span>12:15</span><span>▮▮▮ ◉</span></div><div class="topo"><span class="av"></span><span><small>Olá,</small><b>Rodrigo Moro</b></span><span class="marca">AÍON</span></div>
+<div class="pg"><p class="sub">‹ Voltar</p><h1>Meu espaço</h1>
+<div class="abas"><span class="on">Meus cursos</span><span>Comentários</span><span>Respostas</span></div>
+<div class="fil"><span class="on">Recentes</span><span>Em andamento</span><span>Concluídos</span><span>E-books</span></div>
+<div class="card"><div class="capa c1">Missas Secretas</div><span class="selo">✦ Acabou de ser liberado</span><div class="in"><b>Frei Gilson: Missas Secretas</b><p class="meta">Curso · 12 aulas</p><div class="pe"><small>Ainda não começou</small><span class="ver">Começar</span></div></div></div>
+<div class="card"><div class="capa c2">Bênçãos Ilimitadas</div><div class="in"><b>Bênçãos Ilimitadas</b><p class="meta">Mentoria · Módulo 2 · Aula 4</p><div class="barra"><i style="width:45%"></i></div><div class="pe"><small>45% concluído</small><span class="ver">Continuar</span></div></div></div>
+</div><div class="nav"><span>Início</span><span>Módulos</span><span>Categorias</span><span class="on">Perfil</span></div></div></div>
+
+<div class="col"><p class="lab">3 · Comentários e respostas<small>Tudo o que o aluno escreveu e o que a equipe respondeu, com o lugar da aula.</small></p>
+<div class="cel"><div class="st"><span>12:15</span><span>▮▮▮ ◉</span></div><div class="topo"><span class="av"></span><span><small>Olá,</small><b>Rodrigo Moro</b></span><span class="marca">AÍON</span></div>
+<div class="pg"><p class="sub">‹ Voltar</p><h1>Meu espaço</h1>
+<div class="abas"><span>Meus cursos</span><span class="on">Comentários</span><span>Respostas</span></div>
+<div class="fil"><span class="on">Recentes</span><span>Com resposta</span><span>Aguardando</span></div>
+<div class="cm" style="position:relative"><span class="nv">RESPONDIDO</span><p class="onde">Bênçãos Ilimitadas · Aula 4</p><p>Senti muita paz fazendo a oração de hoje. Posso repetir à noite?</p><p class="q">há 2 dias · ♥ curtido pela equipe</p>
+<div class="resp"><b>Mentora Ana<span class="ver2">✓</span></b><p>Pode sim! À noite é um ótimo momento.</p></div></div>
+<div class="cm"><p class="onde">Missas Secretas · Aula 1</p><p>Onde encontro o material em PDF?</p><p class="q">há 5 dias · aguardando resposta</p></div>
+<div class="cm"><p class="onde">E-book Café com Seu Anjo</p><p>Que lindo esse capítulo 3!</p><p class="q">há 1 semana</p></div>
+</div><div class="nav"><span>Início</span><span>Módulos</span><span>Categorias</span><span class="on">Perfil</span></div></div></div>
+
+<div class="nota"><h2>Pensado para 60+</h2><ul>
+<li>Letra mínima 15 px e botões com 48 px ou mais.</li>
+<li>Só 3 abas, com nomes simples; sem menu escondido.</li>
+<li>Selo "Acabou de ser liberado" e o novo sempre no topo.</li>
+<li>Um botão por card: Começar ou Continuar.</li>
+<li>Os cards, módulos, aulas e e-books são os mesmos da mentoria; nada é refeito, só é puxado do que o aluno tem liberado.</li>
+<li>Selo vermelho de "novo" no botão do Perfil e na resposta da equipe.</li></ul></div>
+</body></html>

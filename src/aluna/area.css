@@ -1645,3 +1645,75 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 
 /* Presentes: linha de divisão entre os cartões das categorias */
 .pres-div { grid-column: 1 / -1; width: 100%; height: 1px; margin: 6px 0; border: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ouro, #d6b36a) 55%, transparent), transparent); }
+
+/* Selo azul de verificado da equipe nos comentários (05/12/2026) */
+.com-nome .selo-v { display: inline-block; width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; }
+/* Card em pé com capa deitada (16:9): capa inteira em cima, texto embaixo. */
+.ig-card.ig-card-h { display: flex; flex-direction: column; }
+.ig-card.ig-card-h .ig-card-img { position: relative; inset: auto; flex: none; display: block; aspect-ratio: 16 / 9; border-bottom: 1px solid rgba(233,196,120,.18); }
+.ig-card.ig-card-h .ig-card-veu { display: none; }
+.ig-card.ig-card-h .ig-card-in { flex: 1; height: auto; min-height: 0; justify-content: flex-start; padding-top: 10px; }
+.ig-card.ig-card-h .ig-card-pe { margin-top: auto; }
+.ig-card.ig-card-h .ig-card-tit { font-size: 15px; }
+/* Versão geral: os cursos no mesmo card da mentoria (capa, rótulo, nome, descrição e botão). */
+.ig-cursos { max-width: 760px; margin: 0 auto; padding: 22px 16px 0; }
+.ig-cursos { display: flex; flex-direction: column; gap: 18px; }
+.ig-cursos .mh-card { margin: 0; }
+.ig-vers { max-width: 760px; margin: 0 auto; padding: 6px 16px 4px; }
+/* Menu central do Início (atalhos entre o versículo e "Sua mentoria", 0158). */
+.mca { display: flex; gap: 10px; max-width: 760px; margin: 14px auto 4px; padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none; }
+.mca::-webkit-scrollbar { display: none; }
+.mca > button, .mca > a { flex: none; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 8px; border: 1px solid var(--mca-borda, rgba(255,255,255,.1)); border-radius: 14px; background: var(--mca-fundo, #0b0b0e); color: var(--mca-texto, rgba(232,236,243,.88)); font: inherit; font-size: 11px; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; }
+.mca i { display: flex; color: var(--mca-icone, #e8be63); }
+.mca i svg { width: 24px; height: 24px; }
+.mca-pequeno > button, .mca-pequeno > a { width: 80px; padding: 10px 6px; gap: 7px; font-size: 10.5px; }
+.mca-pequeno i svg { width: 20px; height: 20px; }
+.mca-grande > button, .mca-grande > a { width: 116px; padding: 18px 10px; font-size: 12.5px; }
+.mca-grande i svg { width: 28px; height: 28px; }
+
+/* Menu central: botão com vários conteúdos */
+.mcg-lista { display: grid; gap: 8px; margin-top: 14px; }
+.mcg-it { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; color: inherit; font: inherit; background: var(--card, #17171b); border: 1px solid rgba(214, 179, 106, .18); border-radius: 12px; cursor: pointer; }
+.mcg-it i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: #d6b36a; }
+.mcg-it i svg { width: 22px; height: 22px; }
+.mcg-it span { flex: 1; font-size: 15px; }
+.mcg-it em { font-style: normal; font-size: 20px; color: #8a8378; }
+
+/* Perfil → Meus cursos (Meu espaço) — letras e toques grandes (público 60+) */
+.pf-al-bt.pf-meus { position: relative; min-height: 70px; font-size: 16.5px; box-shadow: 0 0 0 1px rgba(255, 230, 170, .45), 0 8px 22px rgba(214, 179, 106, .22); }
+.pf-meus span em { display: block; font-style: normal; font-weight: 400; font-size: 13.5px; opacity: .8; }
+.pf-novo { position: absolute; top: -9px; right: 12px; padding: 3px 9px; font-style: normal; font-size: 11.5px; font-weight: 700; letter-spacing: .03em; color: #fff; background: #e0457b; border-radius: 99px; }
+.me-abas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 12px 0; padding: 4px; background: #141418; border: 1px solid #2a2a30; border-radius: 12px; }
+.me-abas button { min-height: 46px; font: inherit; font-size: 15.5px; color: #cfc6b4; background: none; border: 0; border-radius: 9px; cursor: pointer; }
+.me-abas button[aria-selected="true"] { font-weight: 700; color: #1a1408; background: linear-gradient(180deg, #e6c47e, #c49a52); }
+.me-fil { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+.me-fil button { flex: none; min-height: 42px; padding: 0 16px; font: inherit; font-size: 15px; color: #e8e0cf; background: none; border: 1px solid #3a3a40; border-radius: 99px; cursor: pointer; }
+.me-fil button[aria-pressed="true"] { color: #e6c47e; background: rgba(230, 196, 126, .1); border-color: #e6c47e; }
+.me-lista { display: grid; gap: 16px; }
+.me-card { position: relative; }
+.me-selo { position: absolute; z-index: 2; top: 10px; left: 10px; padding: 6px 11px; font-size: 13px; font-weight: 700; color: #1a1408; background: #e6c47e; border-radius: 99px; box-shadow: 0 2px 10px rgba(0, 0, 0, .4); pointer-events: none; }
+.me-barra { height: 7px; margin: 8px 0 4px; overflow: hidden; background: #2a2a30; border-radius: 9px; }
+.me-barra i { display: block; height: 100%; background: #e6c47e; }
+.me-est { margin: 4px 0 10px; font-size: 14px; color: #cfc6b4; }
+.me-mods { display: block; width: 100%; min-height: 44px; margin-top: 8px; font: inherit; font-size: 15px; color: #e6c47e; background: none; border: 1px solid rgba(230, 196, 126, .4); border-radius: 10px; cursor: pointer; }
+.me-cms { display: grid; gap: 12px; }
+.me-cm { position: relative; padding: 14px; background: #121216; border: 1px solid #2a2a30; border-radius: 12px; }
+.me-tag { position: absolute; top: 12px; right: 12px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; color: #fff; background: #e0457b; border-radius: 99px; }
+.me-onde { display: block; max-width: calc(100% - 100px); margin-bottom: 6px; padding: 0; font: inherit; font-size: 13.5px; color: #d6b36a; text-align: left; background: none; border: 0; cursor: pointer; }
+.me-txt { margin: 0; font-size: 16px; line-height: 1.45; white-space: pre-line; }
+.me-q { margin: 6px 0 0; font-size: 13.5px; color: #9a978f; }
+.me-resp { margin-top: 10px; padding: 10px 12px; background: #1a1a20; border-left: 2px solid #e6c47e; border-radius: 0 8px 8px 0; }
+.me-resp b { font-size: 14.5px; }
+.me-resp p { margin: 4px 0 2px; font-size: 15.5px; line-height: 1.45; }
+.me-resp small { font-size: 12.5px; color: #9a978f; }
+.me-verif { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 5px; font-size: 10px; color: #fff; vertical-align: 1px; background: #3b82f6; border-radius: 50%; }
+.me-rot { margin: 4px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #d6b36a; }
+.me-prog { margin: 10px 0 18px; padding: 14px; background: #121216; border: 1px solid #2a2a30; border-radius: 12px; }
+.me-prog-t { display: flex; justify-content: space-between; font-size: 15px; }
+.me-prog-t b { color: #e6c47e; }
+.me-prog p { margin: 6px 0 0; font-size: 14px; color: #cfc6b4; }
+.me-h2 { margin: 6px 0 12px; font-size: 19px; font-weight: 600; }
+.me-capa { margin: 4px 0 14px; overflow: hidden; border: 1px solid rgba(233, 196, 120, .25); border-radius: 14px; }
+.me-capa img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.me-cont { width: 100%; margin-top: 12px; }
+.me-aulas { display: grid; gap: 10px; margin-top: 14px; }

@@ -108,20 +108,26 @@ async function sha256Hex(t: string) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
-async function convite(acao: string, t: string, senha: string, origem: string | null): Promise<Response> {
-  const invalido = () => resposta({ erro: "convite_invalido", mensagem: "Este link de convite não vale mais. Peça um novo ao dono do painel." }, 400, origem);
-  if (!/^[A-Za-z0-9_-]{30,64}$/.test(t)) return invalido();
+async function convite(acao: string, t: string, senha: string, origem: string | null, emailDigitado = ""): Promise<Response> {
+  const falha = (mensagem: string, status = 400) => resposta({ erro: "convite_invalido", mensagem }, status, origem);
+  if (!/^[A-Za-z0-9_-]{30,80}$/.test(t)) return falha("Link de convite inválido");
   const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: cv } = await adm.from("convites_equipe").select("id, user_id, expira_em, usado_em, cancelado_em, tentativas").eq("token_hash", await sha256Hex(t)).maybeSingle();
-  if (!cv || cv.usado_em || cv.cancelado_em || new Date(cv.expira_em).getTime() < Date.now() || cv.tentativas >= 10) return invalido();
-  await adm.from("convites_equipe").update({ tentativas: cv.tentativas + 1 }).eq("id", cv.id);
+  if (!cv || cv.usado_em || cv.cancelado_em) return falha("Este link já foi usado ou não existe. Peça um novo ao administrador.");
+  if (new Date(cv.expira_em).getTime() < Date.now()) return falha("Este link expirou. Peça um novo ao administrador.");
+  if (cv.tentativas >= 10) return falha("Tentativas demais com este link. Peça um novo ao administrador.", 429);
   const { data: conta } = await adm.auth.admin.getUserById(cv.user_id);
   const { data: perfil } = await adm.from("profiles").select("nome, status").eq("id", cv.user_id).maybeSingle();
-  if (!conta?.user || !perfil) return invalido();
+  if (!conta?.user || !perfil) return falha("Este acesso foi removido. Fale com o administrador.");
   if (perfil.status !== "ativa") return resposta({ erro: "bloqueado", mensagem: "Seu acesso a este painel foi bloqueado. Fale com o dono do painel." }, 403, origem);
+  const em = emailDigitado.trim().toLowerCase();
+  if (acao !== "convite_ver") {
+    await adm.from("convites_equipe").update({ tentativas: cv.tentativas + 1 }).eq("id", cv.id);
+    if (em && em !== (conta.user.email ?? "").toLowerCase()) return falha("Este e-mail não é o do convite. Use o e-mail em que você foi convidado.");
+  }
   const email = conta.user.email ?? "";
   if (acao === "convite_ver") return resposta({ ok: true, nome: perfil.nome, email }, 200, origem);
-  if (senha.length < 8) return resposta({ erro: "senha_curta", mensagem: "A senha precisa ter pelo menos 8 caracteres." }, 400, origem);
+  if (senha.length < 8) return resposta({ erro: "senha_curta", mensagem: "A senha precisa ter pelo menos 8 caracteres" }, 400, origem);
   const { error } = await adm.auth.admin.updateUserById(cv.user_id, { password: senha, email_confirm: true, app_metadata: { ...(conta.user.app_metadata ?? {}), senha_propria: true } });
   if (error) {
     const fraca = /weak|password/i.test(error.message);
@@ -157,7 +163,7 @@ Deno.serve(async (req) => {
   // sessão, por isso passa por aqui (a única função aberta). O banco guarda só
   // o SHA-256 do token; vale 7 dias, uso único, até 10 tentativas.
   if (corpo?.acao === "convite_ver" || corpo?.acao === "convite_aceitar") {
-    return await convite(String(corpo.acao), String(corpo?.t ?? ""), String(corpo?.senha ?? ""), origem);
+    return await convite(String(corpo.acao), String(corpo?.t ?? ""), String(corpo?.senha ?? ""), origem, String(corpo?.email ?? ""));
   }
 
   if (!login || !codigo) {

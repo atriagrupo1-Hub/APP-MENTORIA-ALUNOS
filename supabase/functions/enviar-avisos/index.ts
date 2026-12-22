@@ -20,7 +20,7 @@ const SEGREDO = Deno.env.get("AVISOS_SEGREDO") ?? "";
 
 webpush.setVapidDetails("https://souaion.com", Deno.env.get("VAPID_PUBLICA")!, Deno.env.get("VAPID_PRIVADA")!);
 
-type Pendente = { aluna_id: string; tipo: "aula" | "presente"; ref_id: string; titulo: string | null; modulo_id: string | null; modulo_titulo: string | null };
+type Pendente = { aluna_id: string; tipo: "aula" | "presente" | "resposta" | "curtida"; ref_id: string; titulo: string | null; modulo_id: string | null; modulo_titulo: string | null };
 type Aviso = { title: string; body: string; url: string; tag: string };
 
 const plural = (n: number, um: string, varios: string) => n + " " + (n === 1 ? um : varios);
@@ -39,8 +39,17 @@ function montar(itens: Pendente[]): Aviso[] {
   }
   if (pres.length === 1) out.push({ title: "Presente novo liberado", body: pres[0].titulo ?? "", url: "/?abrir=presente:" + pres[0].ref_id, tag: "presente-" + pres[0].ref_id });
   else if (pres.length > 1) out.push({ title: "Novos presentes liberados", body: plural(pres.length, "presente novo", "presentes novos") + " para você.", url: "/?abrir=presentes", tag: "presentes" });
-  // Chamada para ela tocar no aviso.
-  return out.map((a) => ({ ...a, body: a.body + "\n" + (a.tag.startsWith("presente") ? "Aperte para ouvir ou ver." : "Clique aqui para ver.") }));
+  // Chamada para tocar no aviso.
+  const final = out.map((a) => ({ ...a, body: a.body + "\n" + (a.tag.startsWith("presente") ? "Aperte para ouvir ou ver." : "Clique aqui para ver.") }));
+  // Resposta e curtida da equipe no comentário (0153): modulo_id = aula, modulo_titulo = "nome\ntexto".
+  for (const x of itens.filter((i) => i.tipo === "resposta" || i.tipo === "curtida")) {
+    const [quem, ...resto] = (x.modulo_titulo ?? "").split("\n"), txt = resto.join(" ").trim();
+    const curto = txt.length > 120 ? txt.slice(0, 117) + "…" : txt;
+    final.push(x.tipo === "resposta"
+      ? { title: (quem || "A equipe") + " respondeu seu comentário", body: (curto ? "“" + curto + "”" : "Veja a resposta.") + (x.titulo ? "\nAula: " + x.titulo : ""), url: "/?abrir=aula:" + x.modulo_id, tag: "resp-" + x.ref_id }
+      : { title: (quem || "A equipe") + " curtiu seu comentário ❤", body: (curto ? "“" + curto + "”" : "") + (x.titulo ? (curto ? "\n" : "") + "Aula: " + x.titulo : ""), url: "/?abrir=aula:" + x.modulo_id, tag: "curt-" + x.ref_id });
+  }
+  return final;
 }
 
 Deno.serve(async (req) => {

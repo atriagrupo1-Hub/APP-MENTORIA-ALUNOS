@@ -82,7 +82,7 @@ export function abrirSeletorEstilo(o: Opcoes) {
   const nomeBorda = (k: string) => ESTILOS_BORDA.find(([x]) => x === k)?.[1] || "";
   function resumoBorda(v: Visual) {
     const r: string[] = [];
-    if (v.bordaEst) r.push(v.bordaEst.estilo === "none" ? "Oculta" : `${nomeBorda(v.bordaEst.estilo)} · ${new Set(v.bordaEst.w).size === 1 ? v.bordaEst.w[0] + " px" : v.bordaEst.w.join("/") + " px"} · ${v.bordaEst.cor.toUpperCase()}`);
+    if (v.bordaEst) r.push(v.bordaEst.estilo === "none" ? "Oculta" : v.bordaEst.estilo === "custom" ? "Personalizada · " + v.bordaEst.w.join("/") + " px" : `${nomeBorda(v.bordaEst.estilo)} · ${new Set(v.bordaEst.w).size === 1 ? v.bordaEst.w[0] + " px" : v.bordaEst.w.join("/") + " px"} · ${v.bordaEst.cor.toUpperCase()}`);
     if (v.raio) r.push("cantos " + (new Set(v.raio).size === 1 ? v.raio[0] + " px" : v.raio.join("/") + " px"));
     return r.length ? r.join(" · ") : "Padrão do app";
   }
@@ -138,13 +138,13 @@ export function abrirSeletorEstilo(o: Opcoes) {
     const lados = ["Topo", "Direita", "Baixo", "Esquerda"], cantos = ["Topo esq.", "Topo dir.", "Baixo dir.", "Baixo esq."];
     const quatro = (nome: string, rot: string[], val: number[], dis = false) => `<div class="se-4">${rot.map((r, i) => `<label><input class="campo" type="number" min="0" max="${nome === "w" ? 20 : 200}" inputmode="numeric" data-sb="${nome}" data-i="${i}" value="${val[i]}"${dis ? " disabled" : ""} /><span>${r}</span></label>`).join("")}</div>`;
     const pintar = () => {
-      const b = v.bordaEst, ativo = !!b && b.estilo !== "none";
+      const b = v.bordaEst, ativo = !!b && b.estilo !== "none", pers = b?.estilo === "custom";
       el.innerHTML = `
-        <label class="se-pop-l"><span>Estilo de borda</span><select class="campo" data-sb="estilo"><option value=""${b ? "" : " selected"}>Padrão do app</option>${ESTILOS_BORDA.map(([k, n]) => `<option value="${k}"${b?.estilo === k ? " selected" : ""}>${n}</option>`).join("")}</select></label>
-        <div class="se-pop-b${ativo ? "" : " off"}">
+        <label class="se-pop-l"><span>Estilo de borda</span><select class="campo" data-sb="estilo"><option value=""${b ? "" : " selected"}>Padrão do app</option>${ESTILOS_BORDA.map(([k, n]) => `<option value="${k}"${b?.estilo === k ? " selected" : ""}>${n}</option>`).join("")}<option value="custom"${pers ? " selected" : ""}>Personalizado</option></select></label>
+        ${pers && b ? `<div class="se-pop-b se-pers"><span class="se-pop-r">Cada lado</span>${lados.map((ld, i) => `<div class="se-pers-l"><span>${ld}</span><select class="campo" data-sb="ls" data-i="${i}" aria-label="Estilo ${ld}">${ESTILOS_BORDA.map(([k, n]) => `<option value="${k}"${b.ls?.[i] === k ? " selected" : ""}>${n}</option>`).join("")}</select><input class="campo" type="number" min="0" max="20" inputmode="numeric" data-sb="w" data-i="${i}" value="${b.w[i]}" aria-label="Largura ${ld} (px)" /><button type="button" class="se-pop-bola" data-sb="cs" data-i="${i}" style="background:${b.cs?.[i] || b.cor}" aria-label="Cor ${ld}" aria-haspopup="dialog" aria-expanded="false"></button></div>`).join("")}</div>` : `<div class="se-pop-b${ativo ? "" : " off"}">
           <span class="se-pop-r">Largura (px)</span>${quatro("w", lados, b?.w || [1, 1, 1, 1], !ativo)}
           <div class="se-pop-l se-pop-cor"><span>Cor</span><span><button type="button" class="se-pop-bola" data-sb="cor" style="background:${b?.cor || "#d4af37"}" aria-label="Cor da borda" aria-haspopup="dialog" aria-expanded="false"${ativo ? "" : " disabled"}></button><input class="campo se-pop-hex" data-sb="hex" maxlength="7" spellcheck="false" value="${(b?.cor || "#d4af37").toUpperCase()}"${ativo ? "" : " disabled"} /></span></div>
-        </div>
+        </div>`}
         <span class="se-pop-r">Arredondar cantos (px)</span>${quatro("r", cantos, v.raio || [0, 0, 0, 0])}`;
     };
     const aplicarB = () => {
@@ -156,9 +156,13 @@ export function abrirSeletorEstilo(o: Opcoes) {
       const t = e.target as HTMLSelectElement;
       if (t.dataset.sb === "estilo") {
         if (!t.value) delete v.bordaEst;
-        else v.bordaEst = { estilo: t.value as BordaEst["estilo"], w: v.bordaEst?.w || [1, 1, 1, 1], cor: v.bordaEst?.cor || "#d4af37" };
+        else {
+          const ant = v.bordaEst, cor = ant?.cor || "#d4af37", base = ant && ant.estilo !== "custom" && ant.estilo !== "none" ? ant.estilo : "solid";
+          v.bordaEst = { estilo: t.value as BordaEst["estilo"], w: ant?.w || [1, 1, 1, 1], cor };
+          if (t.value === "custom") { v.bordaEst.ls = ant?.ls || [base, base, base, base]; v.bordaEst.cs = ant?.cs || [cor, cor, cor, cor]; }
+        }
         pintar(); aplicarB();
-      }
+      } else if (t.dataset.sb === "ls" && v.bordaEst?.ls) { v.bordaEst.ls[Number(t.dataset.i)] = t.value; aplicarB(); }
     });
     el.addEventListener("input", (e) => {
       const t = e.target as HTMLInputElement, sb = t.dataset.sb, i = Number(t.dataset.i);
@@ -168,6 +172,8 @@ export function abrirSeletorEstilo(o: Opcoes) {
       else if (sb === "hex" && v.bordaEst) { let x = t.value.trim(); if (!x.startsWith("#")) x = "#" + x; if (/^#[0-9a-f]{6}$/i.test(x)) { v.bordaEst.cor = x.toLowerCase(); el.querySelector<HTMLElement>(".se-pop-bola")!.style.background = v.bordaEst.cor; aplicarB(); } }
     });
     el.addEventListener("click", (e) => {
+      const bs = (e.target as HTMLElement).closest<HTMLElement>('[data-sb="cs"]');
+      if (bs && v.bordaEst?.cs) { const i = Number(bs.dataset.i); abrirQuadroCor(bs, { cor: v.bordaEst.cs[i], aoMudar: (c) => { if (!v.bordaEst?.cs) return; v.bordaEst.cs[i] = c; bs.style.background = c; aplicarB(); } }); return; }
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sb="cor"]'); if (!b || !v.bordaEst) return;
       abrirQuadroCor(b, { cor: v.bordaEst.cor, aoMudar: (c) => { if (!v.bordaEst) return; v.bordaEst.cor = c; b.style.background = c; const hx = el.querySelector<HTMLInputElement>(".se-pop-hex"); if (hx) hx.value = c.toUpperCase(); aplicarB(); } });
     });

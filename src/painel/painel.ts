@@ -16,11 +16,14 @@ import * as seg from "./seguranca";
 import { vigiarVersao, fimDaCarga } from "./versao";
 import { criarColaboradores, AREAS_GRUPOS, FUNCOES, TIPOS as TIPOS_ACESSO, type Colab as ColabInfo } from "./colaboradores";
 import { supabase } from "@/data/supabase";
+import { ENTRADA_PADRAO, EST_BASE, VIS_BASE, MC_EST_BASE, MC_VIS_BASE, TEXTOS_ENTRADA, txtEntrada, type Entrada, type EstTexto, type VisParte } from "@/data/entrada";
+import { corrigirTexto } from "./corrigirTexto";
 import { enderecoDaMentoria } from "@/enderecos";
 import * as api from "@/data/api";
 import { idDoVideo, provedorDoLink } from "@/admin/video";
 import { editarFoto, lerImagem, type Ajuste } from "./editorFoto";
 import { editarCapa } from "./editorCapa";
+import { editarLogo, confirmarRemoverLogo, escolherImagem, reduzirSeGrande, tamanhoArq } from "./editorLogo";
 import { notifDe, popNotif, INTERVALOS, SINO, type NotifCfg } from "@/data/notif";
 import { chaveMenu, comModulosDaBase, cssDaTela, cssVisual, cssFundo, ehChaveModulo, FONTES_APP, limparEstilo, partesMenu, type Visual, PARTES_AULA, PARTES_INICIO, PARTES_PERFIL, PARTES_NOTIF, type Estilo, type ParteTela } from "@/data/estilo";
 import { abrirSeletorEstilo } from "./seletor-estilo";
@@ -29,7 +32,7 @@ import { NOVIDADES } from "./novidades";
 import { abrirListaFontes, abrirQuadroCor, fecharFlutuante, hexParaHsv, hsvParaHex } from "./flutuante";
 import { TEMAS, FONTES_TITULO, FONTES_TEXTO, coresDe, carregarFonte, carregarFontes, type Aparencia, type Cores } from "@/data/aparencia";
 // Fontes da Visão geral nova (Manrope e IBM Plex Mono).
-if (typeof document !== "undefined" && !document.getElementById("fonte-vgx")) { const l = document.createElement("link"); l.id = "fonte-vgx"; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;550;600;650;700;750;800&family=IBM+Plex+Mono:wght@400;500&display=swap"; document.head.appendChild(l); }
+if (typeof document !== "undefined" && !document.getElementById("fonte-vgx")) { const l = document.createElement("link"); l.id = "fonte-vgx"; l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;550;600;650;700;750;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap"; document.head.appendChild(l); }
 
 /* ---------- tipos ---------- */
 
@@ -68,7 +71,12 @@ type Opcao = {
   estado?: "ativo" | "bloqueado" | "desativado"; aviso?: string;
 };
 type Modulo = { id: string; nome: string; num: number; semNum?: boolean; rot: string; ativo: boolean; pub: boolean; libera: string; aulas: Aula[]; criado: string; intro: string; capaH: string; capa: string; cor: string; botao: string; rascunho: boolean; publicadoEm: string; liberaModo: string; liberaDias: number | null; estilo: Estilo | null; vivo: { data: string } | null };
+/** Menu central do Início (0158). */
+type ItemMC = { id: string; rotulo: string; icone: string; visivel?: boolean; alvos?: string[] };
+type MenuCentral = { est?: Entrada["est"]; vis?: Entrada["vis"]; fora?: string[]; exibir?: boolean; max?: number; tamanho?: string; itens?: ItemMC[]; cores?: Record<string, string> | null };
 type Curso = {
+  /** Capa em pé (0156: aparece no editor do produto). */
+  capaV?: string;
   id: string; nome: string; cat: string; catAba: string; visivel: boolean; inicio: number;
   /** Bloqueado: aparece para a aluna, sem acesso (0069). */
   bloq: boolean;
@@ -91,7 +99,7 @@ type Destaque = {
   destino: "presentes" | "categoria"; categoriaId: string; categoriaNome: string; icone: string; cor: string; visivel: boolean;
 };
 /** Menu inferior da área da aluna (Configurações → Menu inferior, 0087). */
-type BotaoMenu = { id: string; rotulo: string; icone?: string; cor?: string; url?: string; visivel: boolean };
+type BotaoMenu = { id: string; rotulo: string; icone?: string; cor?: string; url?: string; visivel: boolean; alvos?: string[] };
 type MenuCfg = { botoes: BotaoMenu[] | null; estilo: string; cores: Record<string, string> | null; tamanho: string };
 /** Botão da tela Perfil da aluna (Configurações → Perfil, 0086). */
 type BotaoPerfil = { id: string; rotulo: string; desc?: string; url?: string; cor?: string; corTexto?: string; visivel: boolean };
@@ -156,7 +164,7 @@ type Dados = {
   /** Foto de cada aluna (o recorte redondo), quando tem. */
   fotos: Record<string, string>;
   /** Configurações gerais e Destaques do Início (0052). */
-  config: { novidades: boolean; marcaTitulo: string; marcaSub: string; marcaTipo: string; marcaLogo: string; topoSaud: string; topoEstilo: Record<string, string>; fraseRetorno: string; saudacao: string; comece: string; exibirDestaques: boolean; jornada: string; banner: string; bannerImg: string; bannerVideo: string; estilo: string; telas: Record<string, string>; perfBotoes: BotaoPerfil[]; menu: MenuCfg; aparencia: Aparencia | null; notif: NotifCfg; capaGuia: string; estiloAula: Estilo | null; estiloInicio: Estilo | null; estiloPerfil: Estilo | null; estiloNotif: Estilo | null; divisor: { exibir: boolean; texto: string; cor: string; linha: string; fonte: string } };
+  config: { menuCentral?: MenuCentral | null; novidades: boolean; marcaTitulo: string; marcaSub: string; marcaTipo: string; marcaLogo: string; topoSaud: string; topoEstilo: Record<string, string>; fraseRetorno: string; saudacao: string; comece: string; exibirDestaques: boolean; jornada: string; banner: string; bannerImg: string; bannerVideo: string; estilo: string; telas: Record<string, string>; perfBotoes: BotaoPerfil[]; menu: MenuCfg; aparencia: Aparencia | null; notif: NotifCfg; capaGuia: string; estiloAula: Estilo | null; estiloInicio: Estilo | null; estiloPerfil: Estilo | null; estiloNotif: Estilo | null; divisor: { exibir: boolean; texto: string; cor: string; linha: string; fonte: string } };
 
   versiculos: Versiculo[];
   destaques: Destaque[];
@@ -197,8 +205,8 @@ const IC_PESSOA_PC = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12
 function eqnFalta(f: HTMLFormElement): { etapa: string; msg: string } | null {
   const v = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
   const ep = eqnPerfilErro(f); if (ep) return { etapa: "perfil", msg: ep + " (etapa Perfil profissional)" };
-  if (!v("nomeCom")) return { etapa: "coment", msg: "Preencha o nome para comentários (etapa Perfil para comentários)." };
-  if (!v("fotoCom")) return { etapa: "coment", msg: "Envie a foto para comentários (etapa Perfil para comentários)." };
+  // Perfil dos comentários é opcional (decisão do dono, 03/12/2026); se tiver nome, de 2 a 60 letras.
+  const nc = v("nomeCom"); if (nc && (nc.length < 2 || nc.length > 60)) return { etapa: "coment", msg: "O nome para comentários precisa ter de 2 a 60 letras." };
   return null;
 }
 
@@ -206,8 +214,10 @@ function eqnFalta(f: HTMLFormElement): { etapa: string; msg: string } | null {
 function eqnPerfilErro(f: HTMLFormElement): string {
   const v = (n: string) => ((f.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
   if (!v("pnome") || !v("snome")) return "Preencha o nome e o sobrenome.";
+  { const n = (v("pnome") + " " + v("snome")).trim().length; if (n < 3 || n > 50) return "O nome deve ter entre 3 e 50 caracteres"; }
   const cl = v("celEq").replace(/\D/g, "");
-  if (cl.length < 10 || cl.length > 11) return "Preencha o celular / WhatsApp: (00) 00000-0000.";
+  if (cl.length < 10 || cl.length > 11) return "Preencha o celular / WhatsApp: (11) 98765-4321.";
+  { const r = conferirCelular(cl); if (r[0] !== "ok") return "Celular / WhatsApp: " + r[1]; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("emailEq"))) return "Preencha o e-mail profissional.";
   return "";
 }
@@ -216,8 +226,44 @@ function formatarCelular(valor: string): string {
   const d = valor.replace(/\D/g, "").slice(0, 11);
   if (d.length === 0) return "";
   if (d.length <= 2) return "(" + d;
-  if (d.length <= 7) return "(" + d.slice(0, 2) + ") " + d.slice(2);
+  if (d.length <= 6) return "(" + d.slice(0, 2) + ") " + d.slice(2);
+  if (d.length <= 10) return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6);
   return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
+}
+
+/** Máscara do celular sem atrapalhar a digitação: o cursor fica no lugar, apagar pula os separadores. */
+function mascaraCelular(t: HTMLInputElement, e: Event) {
+  const antes = Number(t.dataset.dig ?? "-1");
+  let v = t.value, pos = t.selectionStart ?? v.length;
+  let dig = v.slice(0, pos).replace(/\D/g, "").length;
+  // Apagou só um separador ( "(", ")", " ", "-" ): apaga o número antes dele.
+  if ((e as InputEvent).inputType === "deleteContentBackward" && v.replace(/\D/g, "").length === antes && dig > 0) {
+    const d = v.replace(/\D/g, ""); v = d.slice(0, dig - 1) + d.slice(dig); dig -= 1;
+  }
+  // Colou com +55 / 55 na frente: tira o código do país.
+  let d = v.replace(/\D/g, "");
+  const colou = (e as InputEvent).inputType === "insertFromPaste" || v.trim().startsWith("+");
+  if (colou && d.length > 11 && d.startsWith("55")) { const tira = Math.min(2, dig); d = d.slice(2); dig = Math.max(0, dig - tira); }
+  // Colou celular antigo, sem o 9 da frente (ex.: 45 9814-3638): põe o 9.
+  if (colou && d.length === 10 && /[6-9]/.test(d[2])) { d = d.slice(0, 2) + "9" + d.slice(2); dig = d.length; t.dataset.nove = "1"; } else if (colou) delete t.dataset.nove;
+  else if (!colou && d.length > 11 && dig > 0) { d = d.slice(0, dig - 1) + d.slice(dig); dig -= 1; } // já completo: não aceita o número a mais
+  t.value = formatarCelular(d);
+  t.dataset.dig = String(t.value.replace(/\D/g, "").length);
+  let i = 0, n = 0; while (i < t.value.length && n < Math.min(dig, 11)) { if (/\d/.test(t.value[i])) n++; i++; }
+  if (document.activeElement === t) t.setSelectionRange(i, i);
+  const st = t.closest(".eqn-cel")?.querySelector<HTMLElement>(".eqn-cel-st");
+  if (st) { const r = conferirCelular(t.value); st.className = "eqn-cel-st " + r[0]; st.textContent = r[1] + (t.dataset.nove && r[0] === "ok" ? " (o 9 da frente foi colocado)" : ""); }
+}
+const DDD_OK = new Set("11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99".split(" "));
+/** Confere o número (Brasil): DDD existe, celular tem 11 números e começa com 9. */
+function conferirCelular(v: string): [string, string] {
+  const d = v.replace(/\D/g, "");
+  if (!d) return ["", "Digite o DDD e o número. Ex.: (11) 98765-4321"];
+  if (d.length >= 2 && !DDD_OK.has(d.slice(0, 2))) return ["erro", "DDD " + d.slice(0, 2) + " não existe. Confira."];
+  if (d.length < 10) return ["", "Faltam " + (11 - d.length) + " números."];
+  if (d.length === 10) return /[6-9]/.test(d[2]) ? ["", "Falta 1 número: celular tem o 9 na frente. Ex.: (" + d.slice(0, 2) + ") 9" + d.slice(2, 6) + "-" + d.slice(6) + "."] : ["ok", "✓ Número fixo válido (WhatsApp Business)."];
+  if (d[2] !== "9") return ["erro", "Celular começa com 9 depois do DDD. Confira."];
+  return ["ok", "✓ Número válido · +55 " + formatarCelular(d)];
 }
 
 const vencida = (a: Aluna) => !!a.validade && a.validade < hoje();
@@ -355,7 +401,7 @@ let nTeste = 0;
 const idTeste = () => "00000000-0000-4000-8000-" + String(Date.now() % 1e12).padStart(12, "0").slice(0, 10) + String(++nTeste).padStart(2, "0");
 if (PREVIA && typeof window !== "undefined") {
   const SUPA = String(import.meta.env.VITE_SUPABASE_URL || "");
-  const LEITURA = /^(pode|eh_|conferir|listar|meu_|meus_|minha_|minhas_|resumo_|relatorio_|engajamento_|equipe_do_|alunas_do_|contatos_|comentarios_para|comentarios_do|curtidas_da|aulas_concluidas|atividades_|opcoes_|lixeira_listar|sinal_painel)/;
+  const LEITURA = /^(pode|eh_|conferir|listar|meu_|meus_|minha_|minhas_|resumo_|relatorio_|engajamento_|equipe_do_|alunas_do_|contatos_|comentarios_para|comentarios_do|curtidas_da|aulas_concluidas|atividades_|opcoes_|lixeira_listar|sinal_painel|tem_acesso_painel|colaboradores_lista|equipe_seguranca|equipe_sessoes_abertas|perfis_comentario_equipe|central_colaboradores|painel_engajamento)/;
   const anterior = window.fetch.bind(window);
   window.fetch = async (entrada: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
@@ -429,7 +475,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
   const equipeP = euP.then((e) => (e && e.papel !== "Suporte" ? supabase.rpc("equipe_do_painel") : null));
   const ondaA = Promise.all([
     supabase.from("categorias").select("*").order("ordem"),
-    supabase.from("produtos").select("id, titulo, categoria_id, categoria_aba_id, publicado, bloqueado_geral, libera_em, inicio, descricao, fundacao, aviso_material, ordem, criado_em, capa_path, rotulo_inicio, nome_curto, estilo, card_rotulo, card_botao, rascunho, publicado_em, libera_modo, libera_dias, tipo_conteudo").order("ordem"),
+    supabase.from("produtos").select("id, titulo, categoria_id, categoria_aba_id, publicado, bloqueado_geral, libera_em, inicio, descricao, fundacao, aviso_material, ordem, criado_em, capa_path, capa_vertical_path, rotulo_inicio, nome_curto, estilo, card_rotulo, card_botao, rascunho, publicado_em, libera_modo, libera_dias, tipo_conteudo").order("ordem"),
     supabase.from("modulos").select("id, produto_id, numero, sem_numero, titulo, ordem, bloqueado_geral, publicado, libera_em, criado_em, intro, capa_horizontal_path, capa_path, cor_destaque, estilo, rotulo, botao_texto, rascunho, publicado_em, libera_modo, libera_dias").not("produto_id", "is", null).order("ordem"),
     supabase.from("aulas").select("*").order("ordem").order("numero"),
     supabase.from("aula_midia").select("aula_id, video_ref"),
@@ -449,7 +495,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
     supabase.from("historico_acoes").select("id, aluna_id, autor_id, autor_nome, quando, texto, ref_tipo, ref_id, contexto").order("quando", { ascending: false }).limit(1000),
     supabase.from("profiles").select("id, criada_em").eq("papel", "aluna"),
     Promise.resolve(null), // as fotos chegam depois (carregarFotos), para a tela abrir antes
-    supabase.from("configuracoes").select("marca_titulo, marca_sub, frase_retorno, inicio_saudacao, exibir_destaques, produto_jornada, inicio_banner, inicio_banner_imagem, inicio_banner_video, inicio_estilo, modulos_titulo, modulos_titulo_estilo, modulos_progresso, modulos_layout, modulos_tamanho, modulos_formato, cursos_rotulo, cursos_botao, presentes_titulo, presentes_titulo_estilo, presentes_layout, presentes_estilo, perfil_titulo, perfil_saudacao, perfil_imagem, perfil_texto, perfil_layout, perfil_botoes, menu_botoes, menu_estilo, menu_cores, menu_tamanho, vers_exibir, vers_estilo, vers_posicao, vers_referencia, vers_fundo, vers_fonte, vers_tamanho, vers_cores, vers_titulo, aparencia, notif, novidades_ativas, capa_guia, inicio_divisor, marca_tipo, marca_logo, topo_saudacao, topo_estilo, inicio_comece, estilo_aula, estilo_inicio, estilo_perfil, estilo_notif, versao_geral").maybeSingle(),
+    supabase.from("configuracoes").select("marca_titulo, marca_sub, frase_retorno, inicio_saudacao, exibir_destaques, produto_jornada, inicio_banner, inicio_banner_imagem, inicio_banner_video, inicio_estilo, modulos_titulo, modulos_titulo_estilo, modulos_progresso, modulos_layout, modulos_tamanho, modulos_formato, cursos_rotulo, cursos_botao, presentes_titulo, presentes_titulo_estilo, presentes_layout, presentes_estilo, perfil_titulo, perfil_saudacao, perfil_imagem, perfil_texto, perfil_layout, perfil_botoes, menu_central, menu_botoes, menu_estilo, menu_cores, menu_tamanho, vers_exibir, vers_estilo, vers_posicao, vers_referencia, vers_fundo, vers_fonte, vers_tamanho, vers_cores, vers_titulo, aparencia, notif, novidades_ativas, capa_guia, inicio_divisor, marca_tipo, marca_logo, topo_saudacao, topo_estilo, inicio_comece, estilo_aula, estilo_inicio, estilo_perfil, estilo_notif, versao_geral").maybeSingle(),
     supabase.from("versiculos").select("id, texto, referencia, visivel").order("ordem").order("criado_em"),
     supabase.from("destaques_inicio").select("*").order("ordem").order("criado_em"),
     supabase.from("aulas_ao_vivo").select("modulo_id, data_hora"),
@@ -511,7 +557,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
     id: c.id, nome: c.titulo, cat: c.categoria_id ?? "", catAba: c.categoria_aba_id ?? "", visivel: !!c.publicado, bloq: !!c.bloqueado_geral, libera: c.libera_em ?? "", rascunho: !!c.rascunho, publicadoEm: c.publicado_em ?? "", liberaModo: c.libera_modo ?? "", liberaDias: c.libera_dias ?? null,
     inicio: c.inicio ?? 1, descricao: c.descricao ?? "", fundacao: c.fundacao ?? "",
     aviso: c.aviso_material ?? "", modulos: modsDo.get(c.id) ?? [],
-    criado: c.criado_em ?? "", capa: c.capa_path ?? "",
+    criado: c.criado_em ?? "", capa: c.capa_path ?? "", capaV: c.capa_vertical_path ?? "",
     rotuloInicio: c.rotulo_inicio ?? "", nomeCurto: c.nome_curto ?? "", estilo: limparEstilo(c.estilo), cardRotulo: c.card_rotulo ?? "", cardBotao: c.card_botao ?? "", tipo: c.tipo_conteudo ?? "",
   }));
 
@@ -619,9 +665,10 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
         perfTitulo: cd.perfil_titulo ?? "Seu perfil", perfSaud: cd.perfil_saudacao ?? "{nome_completo}", perfImagem: cd.perfil_imagem ?? "nenhum", perfTexto: cd.perfil_texto ?? "", perfLayout: cd.perfil_layout ?? "padrao",
         vExibir: cd.vers_exibir === false ? "nao" : "sim", vEstilo: cd.vers_estilo ?? "caixa", vPosicao: cd.vers_posicao ?? "mensagem", vRef: cd.vers_referencia === false ? "nao" : "sim", vFundo: cd.vers_fundo ?? "escuro", vFonte: cd.vers_fonte ?? "serifa", vTamanho: cd.vers_tamanho ?? "medio", vTitulo: typeof cd.vers_titulo === "string" ? cd.vers_titulo : "Versículo de hoje",
         vCorTexto: (cd.vers_cores as Record<string, string> | null)?.texto ?? "", vCorBorda: (cd.vers_cores as Record<string, string> | null)?.borda ?? "", vCorFundo: (cd.vers_cores as Record<string, string> | null)?.fundo ?? "" },
-      perfBotoes: Array.isArray(cd.perfil_botoes) ? (cd.perfil_botoes as BotaoPerfil[]) : [],
+      perfBotoes: Array.isArray(cd.perfil_botoes) && cd.perfil_botoes.length ? ((cd.perfil_botoes as BotaoPerfil[]).some((b) => b.id === "meus_cursos") ? (cd.perfil_botoes as BotaoPerfil[]) : [{ id: "meus_cursos", rotulo: "Meus cursos", visivel: true } as BotaoPerfil, ...(cd.perfil_botoes as BotaoPerfil[])]) : [],
       aparencia: (cd.aparencia as Aparencia | null) ?? null,
       notif: notifDe(cd.notif), novidades: cd.novidades_ativas === true, capaGuia: String(cd.capa_guia ?? ""), estiloAula: limparEstilo(cd.estilo_aula), estiloInicio: limparEstilo(cd.estilo_inicio), estiloPerfil: limparEstilo(cd.estilo_perfil), estiloNotif: limparEstilo(cd.estilo_notif), divisor: divisorDe(cd.inicio_divisor),
+      menuCentral: (cd.menu_central as MenuCentral | null) ?? null,
       menu: { botoes: Array.isArray(cd.menu_botoes) ? (cd.menu_botoes as BotaoMenu[]) : null, estilo: cd.menu_estilo ?? "padrao", cores: (cd.menu_cores as Record<string, string> | null) ?? null, tamanho: cd.menu_tamanho ?? "medio" } },
     geralRaw,
     versiculos: ((versos.data ?? []) as Record<string, string>[]).map((x) => ({ id: x.id, texto: x.texto, ref: x.referencia, visivel: (x.visivel as unknown) !== false })),
@@ -708,10 +755,15 @@ export function montar(app: HTMLElement) {
   const acesso = { modo: "email" as seg.ModoLogin, aviso: "", depois2fa: "" as "" | "novaSenha" };
   /** Convite da equipe por link (0144): #/convite?t=... */
   const convite = { t: "", nome: "", email: "", erro: "" };
+  /** Entrou com a conta da Central, mas sem acesso ao painel AION ADM (0145). */
+  let semAcesso = false;
   /** Janela "Minha segurança". */
   let segInfo: null | (seg.Situacao & { qr?: string; segredo?: string; novoFator?: string; etapa?: "intro" | "qr" | "pronto"; prefs?: boolean; exigir?: string[] }) = null;
   /** Alunos que recebem notificação no celular (têm inscrição de push); null = ainda não carregou. */
   let COM_NOTIF: Set<string> | null = null;
+  /** Curtidas dos comentários (0153): total e se eu curti. */
+  const CURT_COM = new Map<string, { n: number; eu: boolean }>();
+  const lerCurtCom = () => void supabase.rpc("curtidas_comentarios_painel").then((r) => { if (r.error) return; CURT_COM.clear(); for (const x of (r.data ?? []) as { comentario_id: string; total: number; eu: boolean }[]) CURT_COM.set(String(x.comentario_id), { n: x.total, eu: !!x.eu }); if (eu && ui.tab === "comentarios") render(); });
   const lerNotif = () => void supabase.rpc("alunos_com_notificacao").then((r) => { if (r.error) return; COM_NOTIF = new Set(((r.data ?? []) as string[]).map(String)); if (eu && (ui.tab === "inicio" || ui.tab === "central")) render(); });
   /** Etiquetas de cada aluno (0142). */
   let ETQ = new Map<string, string[]>();
@@ -731,7 +783,7 @@ export function montar(app: HTMLElement) {
     rp: null as null | { rodando: boolean; etapa: string; erro: string; res: null | { url: string; nome: string; antes: number; depois: number; paginas: number } },
     cn: null as null | { tipo: string; cat: string; rotulo: string; nome: string; desc: string; doc: null | DocIA; capa: null | CapaCn; capaPe: null | CapaCn; ia: null | { slot: SlotCn; texto: string; refs: { nome: string; url: string }[]; doc: null | { nome: string; texto: string }; gerando: boolean; pronta: string; lendo: boolean }; capaTexto: string; ebook: null | DocIA; passo: number; extr: null | { lendo: boolean; etapa: string; achou: null | ExtraidoEb; aba?: string; modo?: string; ver?: string }; itens: ItemEb[]; mods: { nome: string; aulas: { nome: string }[] }[]; partes: { nome: string }[]; hist: string[]; gerando: boolean; reduzindo: boolean; etapa: string; novaCat: boolean; novaCatNome: string; erro: string },
     tab: "inicio", curso: null as string | null, aula: null as string | null, busca: "",
-    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
+    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", mbSec: "botoes", mbPn: "", mcNovo: null as null | { nome: string; busca: string; aba?: string; sel?: string[]; para?: string }, mcSec: "botoes", mcCfg: null as null | (Required<Pick<MenuCentral, "itens">> & MenuCentral), entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
     linkEdit: null as string | null,
     cfgAntes: "",
     acSel: "android" as "android" | "iphone",
@@ -885,8 +937,45 @@ export function montar(app: HTMLElement) {
     salvarMensagens: async (m) => { const r = await supabase.from("configuracoes").select("id").limit(1).maybeSingle(); if (!r.data) throw new Error("Configurações não encontradas."); falhou(await supabase.from("configuracoes").update({ mensagens_convite: m }).eq("id", r.data.id).select("id").single()); },
     produtos: () => S.cursos.map((c) => ({ id: c.id, nome: c.nome })),
     novoMembro: () => { fotoNova = null; ui.modal = { tipo: "equipe-nova" }; render(); },
-    editarMembro: (c) => { fotoNova = null; colabEd = c; ui.modal = { tipo: "colab-editar", id: c.id }; render(); },
+    editarMembro: (c, etapa) => { fotoNova = null; colabEd = c; ui.modal = { tipo: "colab-editar", id: c.id }; render(); if (etapa && etapa !== "perfil") document.querySelector<HTMLElement>(`.eqn-cards [data-a="eqn-aba"][data-v="${etapa}"]`)?.click(); },
+    celular: (id) => (CONTATO_EQ.get(id)?.cel || "").replace(/\D/g, ""),
+    historico: () => S.historico,
+    sessoes: () => S.sessoes,
+    seg: () => SEG_EQ,
+    perfilCom: (id) => PERFIL_COM.get(id),
+    nomeAluno: (id) => (id ? S.alunas.find((x) => x.id === id)?.nome || "" : ""),
+    acessos: async (desdeIso) => { const r = await supabase.from("atividade_log").select("usuario_id, tipo, tela, criado_em").gte("criado_em", desdeIso).order("criado_em", { ascending: false }).limit(3000); if (r.error) throw new Error(motivo(r.error)); return (r.data ?? []) as { usuario_id: string; tipo: string; tela: string | null; criado_em: string }[]; },
+    conferirCel: (v) => conferirCelular(v),
+    ajuda: () => ajudaAba(),
+    fotoDe: (id) => S.fotos[id] || fotosCache[id] || "",
+    salvando: (fase) => telaSalvando(fase),
+    atualizar: async () => { if (eu) { try { S = await lerTudo(eu); } catch { /* segue */ } } void supabase.rpc("contatos_equipe").then((r) => { for (const x of (r.data ?? []) as { id: string; celular: string | null; email: string | null; observacao: string | null }[]) CONTATO_EQ.set(x.id, { cel: x.celular || "", email: x.email || "", obs: x.observacao || "" }); }); void supabase.rpc("perfis_comentario_equipe").then((r) => { for (const x of (r.data ?? []) as { id: string; nome_comentario: string | null; foto_comentario: string | null }[]) PERFIL_COM.set(x.id, { nome: x.nome_comentario || "", foto: x.foto_comentario || "" }); }); },
+    aoEntrar: (cb) => { supabase.channel("equipe-entradas").on("postgres_changes", { event: "INSERT", schema: "public", table: "atividade_log", filter: "tipo=eq.login" }, () => cb()).subscribe(); },
+    nomeTela: (id) => ([...ABAS, ...ABAS_EXTRA] as string[][]).find((x) => x[0] === id)?.[1] || ({ ficha: "Ficha do aluno", curso: "Produto", aula: "Aula", cursoNovo: "Criar produto", catAba: "Categoria", central: "Central" } as Record<string, string>)[id] || id,
   });
+  /** Histórico de acesso (0148): cada tela aberta por alguém da equipe, sem repetir a mesma em menos de 2 min. */
+  const telasGravadas = new Map<string, number>();
+  function gravarTela(tela: string) {
+    if (!eu || !/^[a-zA-Z]{2,30}$/.test(tela)) return;
+    const t = Date.now(); if (t - (telasGravadas.get(tela) || 0) < 120_000) return;
+    telasGravadas.set(tela, t);
+    void supabase.from("atividade_log").insert({ usuario_id: eu.id, tipo: "tela", tela }).then(() => {});
+  }
+  /** Meu perfil: a própria pessoa edita perfil pessoal e dos comentários (o acesso só o dono muda). */
+  async function abrirMeuPerfil(etapa: "perfil" | "coment") {
+    const r = await supabase.rpc("meu_perfil_equipe");
+    const x = r.data as Record<string, unknown> | null;
+    if (r.error || !x || !eu) { toast("Não foi possível abrir o seu perfil agora."); return; }
+    colabEd = { id: eu.id, nome: String(x.nome || eu.nome), email: String(x.email || ""), papel: String(x.papel || ""), acesso: (x.acesso as string) || null, areas: (x.areas as Record<string, string>) || {}, funcao: (x.funcao as string) || null, produtos: (x.produtos as string[]) || null, bloqueado: false, pendente: false, ultimo: null, dono: !!x.dono, eu: true };
+    fotoNova = null; ui.modal = null; CX.editar(colabEd, etapa === "coment" ? "comentarios" : "principal");
+  }
+  /** Ao entrar: quem ainda não configurou o perfil dos comentários vê um card explicando (não é obrigatório). */
+  function avisoPerfilComent() {
+    if (!eu || souPrincipal() || ui.modal) return;
+    const pc = PERFIL_COM.get(eu.id);
+    if (pc && (pc.nome || pc.foto)) return;
+    ui.modal = { tipo: "pcom-aviso" }; render();
+  }
   function toast(msg: string) {
     toastEl.textContent = msg; toastEl.hidden = false;
     clearTimeout(tToast); tToast = setTimeout(() => { toastEl.hidden = true; }, 3400);
@@ -937,12 +1026,71 @@ export function montar(app: HTMLElement) {
     S.geralRaw = vg;
     return supabase.from("configuracoes").update({ ...dir, versao_geral: vg }).not("id", "is", null).select("id");
   }
-  async function executar(fn: () => Promise<Resultado>) {
+  /** Salvando: logo do AION girando no meio da tela e, no fim, "Salvo com sucesso!". */
+  function telaSalvando(fase: "on" | "ok" | "fim") {
+    let el = document.querySelector<HTMLElement>(".sv-ov");
+    if (fase === "fim") { if (el) { el.classList.remove("on"); setTimeout(() => el!.remove(), 300); } return; }
+    if (!el) {
+      el = document.createElement("div"); el.className = "sv-ov"; el.setAttribute("role", "status");
+      el.innerHTML = `<div class="sv-caixa"><div class="versao-carga-centro sv-centro"><span class="versao-carga-anel" aria-hidden="true"></span><img src="/marca/logo-aion.png" alt="" class="versao-carga-logo sv-logo" /><span class="sv-ok" aria-hidden="true">✓</span></div><p class="sv-txt">Salvando…</p></div>`;
+      document.body.appendChild(el); requestAnimationFrame(() => el!.classList.add("on"));
+    }
+    if (fase === "ok") { el.classList.add("pronto"); el.querySelector(".sv-txt")!.textContent = "Salvo com sucesso!"; setTimeout(() => telaSalvando("fim"), 1400); }
+  }
+  /*
+   * Celular ao lado: o app do aluno de verdade (/?previa=1) numa gaveta fixa à direita.
+   * Fica fora do desenho do painel, para não recarregar a cada render; recarrega
+   * sozinho depois de cada alteração salva, e no botão ↻.
+   */
+  let celLadoAberto = false, celLado: HTMLDivElement | null = null, celVersao = "mentoria", celRelogio: ReturnType<typeof setInterval> | undefined;
+  const srcCelLado = () => "/?previa=1&interativo=1" + (celVersao === "geral" ? "&versao=geral" : "");
+  /** O celular fica no tamanho real (390×844) e só encolhe se a tela do computador não couber. */
+  function ajustarCelLado() {
+    if (!celLado) return;
+    const area = celLado.querySelector<HTMLDivElement>(".cl2-area"), ap = celLado.querySelector<HTMLDivElement>(".cl2-ap");
+    if (!area || !ap) return;
+    const k = Math.min(1, area.clientHeight / 884, area.clientWidth / 430);
+    ap.style.transform = `scale(${k})`;
+    Object.assign((ap.parentElement as HTMLElement).style, { width: 430 * k + "px", height: 884 * k + "px" });
+  }
+  function horaCel() { const el = celLado?.querySelector(".cl2-hora"); if (el) el.textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+  function alternarCelLado() {
+    celLadoAberto = !celLadoAberto;
+    document.body.classList.toggle("cl2-aberto", celLadoAberto);
+    if (!celLadoAberto) { if (celLado) celLado.hidden = true; clearInterval(celRelogio); return; }
+    if (!celLado) {
+      celLado = document.createElement("div"); celLado.className = "cl2-gaveta"; celLado.setAttribute("role", "complementary"); celLado.setAttribute("aria-label", "App no celular");
+      const sv = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+      celLado.innerHTML = `<div class="cl2-cab"><span class="cl2-tit">App do aluno · ao vivo</span><span class="cl2-esp"></span><button type="button" class="cl2-bt" data-cl2="recarregar" aria-label="Recarregar o app" title="Recarregar">${sv('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>')}</button><button type="button" class="cl2-bt" data-cl2="fechar" aria-label="Fechar o celular" title="Fechar">${sv('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+        <div class="cl2-area"><div class="cl2-caixa"><div class="cl2-ap"><i class="cl2-btn cl2-b1"></i><i class="cl2-btn cl2-b2"></i><i class="cl2-btn cl2-b3"></i><i class="cl2-btn cl2-b4"></i>
+          <div class="cl2-vidro"><div class="cl2-status"><b class="cl2-hora"></b><span class="cl2-ilha"></span><span class="cl2-ics"><svg viewBox="0 0 18 12" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx=".7"/><rect x="5" y="5.5" width="3" height="6.5" rx=".7"/><rect x="10" y="3" width="3" height="9" rx=".7"/><rect x="15" y="0" width="3" height="12" rx=".7"/></svg><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M8 11.5l2.3-2.6a3.2 3.2 0 0 0-4.6 0zM3.6 6.9a6.2 6.2 0 0 1 8.8 0l1.5-1.6a8.4 8.4 0 0 0-11.8 0zM.4 3.5a10.9 10.9 0 0 1 15.2 0L16 3A11.6 11.6 0 0 0 0 3z"/></svg><span class="cl2-bat"><i></i></span></span></div>
+          <iframe title="App do aluno no celular" src="${srcCelLado()}"></iframe><div class="cl2-home"><i></i></div></div></div></div></div>`;
+      celLado.addEventListener("click", (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-cl2]"); if (!b) return;
+        const v = b.dataset.cl2!;
+        if (v === "fechar") { alternarCelLado(); render(); return; }
+        if (v === "geral" || v === "mentoria") {
+          celVersao = v; celLado!.querySelectorAll<HTMLButtonElement>(".cl2-ver button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.cl2 === v)));
+          const fr = celLado!.querySelector("iframe"); if (fr) fr.src = srcCelLado(); return;
+        }
+        recarregarCelLado();
+      });
+      document.body.append(celLado);
+      new ResizeObserver(ajustarCelLado).observe(celLado);
+    }
+    celLado.hidden = false; ajustarCelLado(); horaCel(); celRelogio = setInterval(horaCel, 15000);
+  }
+  function recarregarCelLado() { if (celLadoAberto) celLado?.querySelector("iframe")?.contentWindow?.location.reload(); }
+  async function executar(fn: () => Promise<Resultado>, comTela = false) {
     if (ocupado) return;
     ocupado = true;
+    if (comTela) telaSalvando("on");
+    let deuCerto = false;
     try {
       const r = await fn();
-      if (typeof r === "string") toast(r);
+      deuCerto = true;
+      if (comTela) { /* a mensagem vai no meio da tela */ }
+      else if (typeof r === "string") toast(r);
       else if (r) {
         if (r.desfazer) pilha = [{ texto: r.texto, quando: new Date().toISOString(), fn: r.desfazer }, ...pilha].slice(0, LIMITE_DESFAZER);
         toast(r.msg);
@@ -952,7 +1100,9 @@ export function montar(app: HTMLElement) {
     }
     try { if (eu) S = await lerTudo(eu); } catch (e) { toast(motivo(e)); }
     ocupado = false;
+    if (deuCerto) recarregarCelLado();
     render();
+    if (comTela) telaSalvando(deuCerto ? "ok" : "fim");
     // Salvou algo com o celular da prévia à vista: ele recarrega com o que ficou gravado.
     if (celReal && celReal.style.display !== "none") recarregarCel();
   }
@@ -1088,7 +1238,13 @@ export function montar(app: HTMLElement) {
     const cfgAntes = app.querySelector<HTMLElement>(".cfg-grade > .cfg-form"), cfgId = cfgAntes?.id || "", cfgTop = cfgAntes?.scrollTop || 0, janTop = window.scrollY;
     // Tela de entrada: redesenhar não pode apagar o que a pessoa já digitou.
     const digitado = !eu ? [...app.querySelectorAll<HTMLInputElement>("form[data-f] input.campo")].map((x) => [x.closest("form")!.dataset.f + ":" + x.name, x.value] as const).filter(([, val]) => val) : [];
+    // Janela da equipe aberta: um redesenho (dados chegando) não pode apagar o que a pessoa digitou.
+    const eqForm = eu ? app.querySelector<HTMLFormElement>('form.eqn[data-f]') : null;
+    const eqChave = eqForm ? eqForm.dataset.f + "|" + (eqForm.dataset.id || "") : "";
+    const eqVals = eqForm ? [...eqForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[name]:not([type=file]):not([type=radio]):not([type=checkbox]), textarea[name]")].map((x) => [x.name, x.value] as const) : [];
     app.innerHTML = carregando ? carregandoTela() : eu ? painel() : login();
+    if (eu && !carregando && !/[?&]previa=1/.test(location.search)) gravarTela(ui.tab);
+    if (eqForm) { const nf = app.querySelector<HTMLFormElement>('form.eqn[data-f]'); if (nf && nf.dataset.f + "|" + (nf.dataset.id || "") === eqChave) for (const [nm, val] of eqVals) { const x = nf.querySelector<HTMLInputElement>(`[name="${nm}"]`); if (x && x.value !== val) { x.value = val; if (x.dataset.i === "celular") { x.dataset.dig = String(val.replace(/\D/g, "").length); const st = nf.querySelector<HTMLElement>(".eqn-cel-st"); if (st) { const r = conferirCelular(val); st.className = "eqn-cel-st " + r[0]; st.textContent = r[1]; } } } } }
     for (const [k, val] of digitado) { const [fm, nm] = k.split(":"); const x = app.querySelector<HTMLInputElement>(`form[data-f="${fm}"] input[name="${nm}"]`); if (x && !x.value) x.value = val; }
     document.body.classList.toggle("aa-trava", !!app.querySelector(".aa-painel"));
     ajustarListaLateral();
@@ -1098,7 +1254,7 @@ export function montar(app: HTMLElement) {
     ajustarCfgAltura();
     if (cfgId) { const cf = app.querySelector<HTMLElement>(".cfg-grade > .cfg-form"); if (cf && cf.id === cfgId && cfgTop) cf.scrollTop = cfgTop; if (janTop && window.scrollY !== janTop) window.scrollTo(0, janTop); }
     npSincronizar(!!eu && !carregando && (ui.tab === "cursos" || ui.tab === "layout" || ui.tab === "alunas"), ui.tab === "layout" ? "categorias" : ui.tab === "alunas" ? "alunos" : "lista", npDados, npAgir);
-    posicionarCel(); mandarPreviaCfg(); codigosDeCor(document); pintarPassosCurso(); pintarPassosCat(); pintarPassosMod(); pintarPubMod();
+    posicionarCel(); mandarPreviaCfg(); posicionarExm(); codigosDeCor(document); pintarPassosCurso(); pintarPassosCat(); pintarPassosMod(); pintarPubMod();
     aplicarAjudas(app);
     const alvo = ui.focar || fid; const veioDeFora = !!ui.focar; ui.focar = null;
     if (alvo) {
@@ -1163,7 +1319,11 @@ export function montar(app: HTMLElement) {
     const senha = (rot: string, attrs: string, mb = 14) => `<label class="grupo" style="margin-bottom:${mb}px"><span class="rotulo">${rot}</span>${seg.campoSenha(attrs + " required")}</label>`;
     const topo = (t: string, sub: string) => `<h1 style="margin:0 0 4px;font-size:24px;font-weight:700">${t}</h1><p style="margin:0 0 20px;font-size:14px;color:var(--texto-2)">${sub}</p>`;
     let corpo = "";
-    if (m === "codigo") {
+    if (semAcesso) {
+      corpo = `<div class="cartao" style="padding:22px">${topo("Sem acesso a este painel", "A sua conta não tem acesso ao AION ADM. Peça ao dono do painel ou entre em outro painel pela Central.")}
+        <a class="botao" style="display:block;width:100%;margin-top:8px;text-align:center;text-decoration:none" href="/central">Ir para a Central</a>
+        <p class="seg-rodape">${link("sair", "Sair desta conta")}</p></div>`;
+    } else if (m === "codigo") {
       corpo = `<form data-f="entrar" class="cartao" style="padding:22px">
         ${topo("Entrar com login e código", "Para quem da equipe ainda não criou e-mail e senha.")}
         ${campo("Login", `id="loginCampo" name="login" autocomplete="username" value="${h(loginSalvo())}"`)}
@@ -1238,6 +1398,7 @@ export function montar(app: HTMLElement) {
       <header class="tp">
         <div class="tp-linha">
           <button type="button" class="tp-marca" data-a="aba" data-v="inicio" aria-label="Ir para a Visão geral"><span class="tp-selo">AIŌN</span><span class="tp-rot">Administração</span></button>
+          <a class="tp-central" href="/central">Central · trocar de painel</a>
           <nav class="tp-nav" aria-label="Menu do painel">${GRUPOS_TP.map((g) => { const ids = g.abas.filter((id) => abas.some(([x]) => x === id)); if (!ids.length) return ""; const on = ids.includes(abaDaTela(ui.tab === "cursoNovo" ? "cursos" : ui.tab)); const alvo = ids.find((id) => !abaBloq(id)) || ids[0]; return `<button type="button" class="tp-item" data-a="aba" data-v="${alvo}" ${on ? 'aria-current="page"' : ""}>${g.nome}</button>`; }).join("")}</nav>
           <span class="tp-esp"></span>
           <div class="busca-geral tp-busca">
@@ -1246,6 +1407,7 @@ export function montar(app: HTMLElement) {
             <kbd class="tp-tecla" aria-hidden="true">↵</kbd>
             <div id="buscaResultados">${resultadosBusca()}</div>
           </div>
+          <button type="button" class="tp-bt tp-cel" data-a="celular" aria-pressed="${celLadoAberto}" aria-label="Ver o app no celular" title="Ver o app no celular"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></button>
           <button type="button" class="tp-bt tp-tema" data-a="tema" aria-label="Trocar para tema ${tema === "claro" ? "escuro" : "claro"}" title="Tema ${tema === "claro" ? "escuro" : "claro"}">${tema === "claro" ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>` : `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>`}</button>
           <span class="est3 tp-sino-w"><button type="button" class="tp-bt" data-a="estado-menu" data-v="sino" aria-haspopup="menu" aria-expanded="${ui.estMenu === "sino"}" aria-label="Notificações">${IC_SINO}${tarefasInicio() ? `<i class="tp-ponto">${tarefasInicio() > 99 ? "99+" : tarefasInicio()}</i>` : ""}</button>${ui.estMenu === "sino" ? `<span class="pf-pop tp-sino-pop" role="menu">
             <span class="tp-pop-tit">Para fazer agora</span>
@@ -1254,7 +1416,9 @@ export function montar(app: HTMLElement) {
           </span>` : ""}</span>
           <span class="est3 topo-perfil"><button type="button" class="topo-av-bt" data-a="estado-menu" data-v="perfil" aria-haspopup="menu" aria-expanded="${ui.estMenu === "perfil"}" aria-label="Meu perfil">${avatarEq(eu!.id, eu!.nome, eu!.cor, "topo-av")}</button>${ui.estMenu === "perfil" ? `<span class="pf-pop" role="menu">
             <span class="pf-quem">${avatarEq(eu!.id, eu!.nome, eu!.cor, "pf-av")}<span><b>${h(eu!.nome)}</b><span>${h(eu!.papel)}</span></span></span>
-            <button type="button" role="menuitem" data-a="perfil-abrir">${IC_EQ.pessoa}Perfil</button>
+            <button type="button" role="menuitem" data-a="perfil-abrir">${IC_EQ.pessoa}Meu perfil</button>
+            <button type="button" role="menuitem" data-a="meu-perfil-coment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/></svg>Perfil dos comentários</button>
+            <button type="button" role="menuitem" data-a="perfil-cor-abrir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>Cor do meu círculo</button>
             <button type="button" role="menuitem" data-a="seguranca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Minha segurança</button>
             <button type="button" role="menuitem" data-a="atualizar-dados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>Atualizar dados</button>
             <button type="button" role="menuitem" data-a="tema"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>Tema ${tema === "claro" ? "escuro" : "claro"}</button>
@@ -1275,7 +1439,7 @@ export function montar(app: HTMLElement) {
       <div class="principal">
         <div class="tp-trilha"${ui.tab === "cursos" || ui.tab === "layout" || ui.tab === "alunas" ? " hidden" : ""}>${(() => { const tela = ui.tab === "cursoNovo" ? "cursos" : ui.tab; const g = GRUPOS_TP.find((x) => x.abas.includes(abaDaTela(tela))); const nome = ([...ABAS, ...ABAS_EXTRA].find(([x]) => x === abaDaTela(tela)) || [, t])[1]; return `<span>Workspace</span><i>/</i><span>AIŌN</span><i>/</i>${g && g.nome !== nome ? `<span>${g.nome}</span><i>/</i>` : ""}<b>${h(nome)}</b>`; })()}</div>
         <div class="conteudo">
-          ${ui.tab === "cursos" || ui.tab === "layout" || ui.tab === "curso" || ui.tab === "aula" || ui.tab === "config" || ui.tab === "catAba" || ui.tab === "cursoNovo" || ui.tab === "inicio" || ui.tab === "central" || ui.tab === "alunas" || ui.tab === "engajamento" || ui.tab === "comentarios" ? "" : `<div class="cabecalho"><div class="cab-tit"><div class="cab-linha"><h1>${h(t)}</h1>${ajudaAba()}</div><p class="contagem">${h(ui.tab === "layout" ? "Organize os cursos exibidos na área da aluna." : SUB_ABA[ui.tab] || cont)}</p></div><span style="flex:1"></span>${pilha.length && ui.tab !== "layout" && ui.tab !== "cursos" ? `<button class="botao-neutro" data-a="desfazer-abrir" title="Voltar as últimas alterações">↶ Desfazer (${pilha.length})</button>` : ""}${ui.tab === "inicio" || ui.tab === "engajamento" ? seletorPeriodo() : ui.tab === "registro" ? cabRegistro() : ui.tab === "equipe" && !euPode("adicionar") ? "" : ui.tab === "layout" && !S.catsAba.length ? "" : ACAO_ABA[ui.tab] || ""}</div>`}
+          ${ui.tab === "cursos" || ui.tab === "layout" || ui.tab === "curso" || ui.tab === "aula" || ui.tab === "config" || ui.tab === "catAba" || ui.tab === "cursoNovo" || ui.tab === "inicio" || ui.tab === "central" || ui.tab === "alunas" || ui.tab === "engajamento" || ui.tab === "comentarios" || ui.tab === "equipe" ? "" : `<div class="cabecalho"><div class="cab-tit"><div class="cab-linha"><h1>${h(t)}</h1>${ajudaAba()}</div><p class="contagem">${h(ui.tab === "layout" ? "Organize os cursos exibidos na área da aluna." : SUB_ABA[ui.tab] || cont)}</p></div><span style="flex:1"></span>${pilha.length && ui.tab !== "layout" && ui.tab !== "cursos" ? `<button class="botao-neutro" data-a="desfazer-abrir" title="Voltar as últimas alterações">↶ Desfazer (${pilha.length})</button>` : ""}${ui.tab === "inicio" || ui.tab === "engajamento" ? seletorPeriodo() : ui.tab === "registro" ? cabRegistro() : ui.tab === "equipe" && !euPode("adicionar") ? "" : ui.tab === "layout" && !S.catsAba.length ? "" : ACAO_ABA[ui.tab] || ""}</div>`}
           ${veArea(abaDaTela(ui.tab)) && !editaArea(abaDaTela(ui.tab)) ? `<div class="so-ver" role="status">Seu acesso nesta tela é só para ver: alterações não são salvas.</div>` : ""}
           ${(telas[ui.tab] || telaInicio)()}
         </div>
@@ -3298,6 +3462,8 @@ export function montar(app: HTMLElement) {
   const versHoje = () => { const i = versiculoDeHoje(); return i >= 0 ? versVisiveis()[i] : null; };
   const FRASE_MODELO = "Que bom ter você de volta. Continue de onde parou e siga avançando na sua jornada.";
   const IC_CFG: Record<string, string> = {
+    mcentral: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="5" height="8" rx="1.5"/><rect x="9.5" y="8" width="5" height="8" rx="1.5"/><rect x="16" y="8" width="5" height="8" rx="1.5"/></svg>`,
+    entrada: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M9.5 8h5M9.5 11.5h5M9.5 15h5"/></svg>`,
     acesso: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/><path d="M10.5 9.2v4.6l4-2.3z"/></svg>`,
     link: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>`,
     cursos: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M10 7.8v4.4l3.8-2.2z"/><path d="M7 20h10"/></svg>`,
@@ -3314,7 +3480,7 @@ export function montar(app: HTMLElement) {
     computador: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M2 19h20"/></svg>`,
     img: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>`,
   };
-  const ABAS_CFG: [string, string][] = [["menu", "Menu inferior"], ["inicio", "Início"], ["versiculos", "Mensagem de destaque"], ["modulos", "Módulos"], ["aulas", "Aulas"], ["presentes", "Presentes"], ["perfil", "Perfil"], ["aparencia", "Aparência"], ["link", "Link do aplicativo"]];
+  const ABAS_CFG: [string, string][] = [["entrada", "Menu inicial"], ["menu", "Menu inferior"], ["mcentral", "Menu central"], ["inicio", "Início"], ["versiculos", "Mensagem de destaque"], ["modulos", "Módulos"], ["aulas", "Aulas"], ["presentes", "Presentes"], ["perfil", "Perfil"], ["aparencia", "Aparência"], ["link", "Link do aplicativo"]];
   /** A saudação do topo em duas partes: o texto antes do nome e o nome ({nome} ou {nome_completo}). */
   const partirSaud = (t: string): [string, string] => { const i = t.search(/\{nome(?:_completo)?\}/); return i < 0 ? [t.trim(), ""] : [t.slice(0, i).trim(), t.slice(i).trim()]; };
   /** Os valores do formulário do Início (ou os salvos, antes de mexer). */
@@ -3503,6 +3669,7 @@ export function montar(app: HTMLElement) {
       ${ui.catxEditar ? editarCatAba() : ""}`;
   }
   const BT_PERFIL: Record<string, [string, string]> = {
+    meus_cursos: ["Meus cursos", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>`],
     configurar: ["Configurar", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`],
     onde_parei: ["Onde parei", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`],
     sair: ["Sair da área de membros", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7V4.5H4.5v15H14V17"/><path d="M20 12H10M16.5 8.5L20 12l-3.5 3.5"/></svg>`],
@@ -3577,7 +3744,7 @@ export function montar(app: HTMLElement) {
     return `
       <div class="cfg-grade">
         <form data-f="cfg-aparencia" class="cfg-painel cfg-form" id="cfgApar">
-          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.aparencia}</span><div><h2>Aparência</h2><p>Personalize as cores, fontes, imagens e estilo visual do aplicativo da aluna.</p></div></div>
+          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.aparencia}</span><div><h2>Aparência</h2><p>Personalize as cores, fontes, imagens e estilo visual do aplicativo do aluno.</p></div></div>
           <div class="cfg-bloco">
             <h3>Tema geral ${dicaCampo(`A combinação de cores do app inteiro. O tema vale para a aluna que ainda não escolheu Claro ou Escuro no Perfil dela.`, "cfg.tema-geral")}</h3><p class="cfg-sub">Escolha o tema de cores principal do aplicativo.</p>
             <div class="cfg-temas">${Object.entries(TEMAS).map(([k, [nm, p0]]) => `<label class="cfg-tema"><input type="radio" name="aTema" value="${k}" ${A.tema === k ? "checked" : ""} /><span class="cfg-tema-cx" style="background:${p0.fundo}"><span class="cfg-tema-cel" style="border-color:${p0.primaria};background:${p0.cards}">${capa0 ? `<img src="${h(capa0)}" alt="" />` : ""}<i style="background:${p0.primaria}"></i></span></span><em>${nm}</em></label>`).join("")}</div>
@@ -3736,50 +3903,376 @@ export function montar(app: HTMLElement) {
     if (ui.menuCfg) return ui.menuCfg;
     const m = S.config.menu, base = menuBase();
     const botoes: BotaoMenu[] = [];
-    for (const b of m.botoes || []) { if (b.url) botoes.push({ ...b }); else { const x = base.find((y) => y.id === b.id); if (x) botoes.push({ ...x, ...b }); } }
+    for (const b of m.botoes || []) { if (b.url || b.alvos?.length) botoes.push({ ...b }); else { const x = base.find((y) => y.id === b.id); if (x) botoes.push({ ...x, ...b }); } }
     for (const x of base) if (!botoes.some((b) => b.id === x.id)) botoes.push(x);
     ui.menuCfg = { botoes, estilo: m.estilo, cores: { ...CORES_MENU_PADRAO, ...(m.cores || {}) }, tamanho: m.tamanho };
     return ui.menuCfg;
   }
+  /*
+   * Menu inicial (0156): a tela de entrada do app (antes do login). Logo, textos e cores;
+   * vale para as duas versões. Campo vazio = o visual de sempre.
+   */
+  let entSalvo: Entrada | null = null, entCarregando = false;
+  function entRascunho(): Entrada {
+    // Os campos já vêm preenchidos com o texto em uso; apagar um deixa ele fora do app.
+    if (!ui.entCfg) { const E: Entrada = { ...(entSalvo || {}) }; for (const k of TEXTOS_ENTRADA) E[k] = txtEntrada(E, k); ui.entCfg = E; }
+    return ui.entCfg;
+  }
+  function carregarEntrada() {
+    if (entSalvo || entCarregando) return; entCarregando = true;
+    void supabase.rpc("entrada_publica").then((r) => { entSalvo = (r.data && typeof r.data === "object" ? r.data : {}) as Entrada; entCarregando = false; ui.entCfg = null; render(); }, () => { entCarregando = false; entSalvo = {}; render(); });
+  }
+  /* Menu inicial no padrão do produto (pedido do dono, 22/12/2026): etapas com ✓, campos com "?",
+   * Corrigir texto e, na Aparência, "Aa Estilo" para cada texto e "Editar" para cada parte. */
+  const PASSOS_ENT: [string, string][] = [["logo", "Logo"], ["textos", "Textos do topo"], ["card", "Texto do card"], ["selos", "Selos"], ["aparencia", "Aparência"]];
+  /** Degradês prontos (inspirados em uiGradients / cssgradient.io, no tom do app). */
+  const DEG_PRONTOS: [string, string, string][] = [["#3a2c12", "#000000", "Ouro noturno"], ["#f3d995", "#a47a3c", "Dourado"], ["#2a2214", "#0b0a0d", "Âmbar escuro"], ["#141e30", "#243b55", "Azul profundo"], ["#0f2027", "#2c5364", "Noite azul"], ["#41295a", "#2f0743", "Roxo místico"], ["#3a1c1c", "#000000", "Vinho"], ["#ffffff", "#f1e6cc", "Luz"]];
+  const FONTES_ENT = ["Lato", "Inter", "Manrope", "Montserrat", "Poppins", "Cormorant Garamond", "Cinzel", "Playfair Display"];
+  const CORES_REC_ENT = ["#FFFFFF", "#D4B35A", "#F1E6CC", "#9A9DA3", "#000000"];
+  /** O painel Aa Estilo / Editar serve ao Menu inicial e ao Menu central: cada aba com o seu rascunho e o seu padrão. */
+  const exmCtx = () => ui.cfgAba === "mcentral"
+    ? { store: mcRascunho() as { est?: Entrada["est"]; vis?: Entrada["vis"] }, EB: MC_EST_BASE as typeof EST_BASE, VB: MC_VIS_BASE as typeof VIS_BASE, f: "cfg-mcentral" }
+    : { store: entRascunho() as { est?: Entrada["est"]; vis?: Entrada["vis"] }, EB: EST_BASE, VB: VIS_BASE, f: "cfg-entrada" };
+  const estAtual = (k: string): EstTexto => { const C = exmCtx(); return { ...C.EB[k], ...(C.store.est?.[k] || {}) } as EstTexto; };
+  const visAtual = (k: string): VisParte => { const C = exmCtx(); return { ...C.VB[k], ...(C.store.vis?.[k] || {}) } as VisParte; };
+  const svE = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const ajE = (t: string) => `<span class="exm-aj"><button type="button" class="exm-ajb" aria-label="Ajuda">?</button><span class="exm-ajt" role="tooltip">${t}</span></span>`;
+  function painelEntrada(): string {
+    const pn = ui.exmPn; if (!pn) return "";
+    const [tipo, k] = pn.split(":");
+    const topo = (t: string) => `<div class="exm-topo"><span class="exm-tt">${t}</span><span class="exm-ic"><button type="button" class="exm-icb" data-a="exm-reset" aria-label="Voltar ao padrão" title="Voltar ao padrão">${svE('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>')}</button><button type="button" class="exm-icb" data-a="exm-cancelar" aria-label="Fechar" title="Fechar">${svE('<path d="M6 6l12 12M18 6L6 18"/>')}</button></span></div>`;
+    const corL = (rot: string, campo: string, v: string, off = false) => `<div class="exm-cl${off ? " off" : ""}"><span>${rot}</span><span class="exm-cor"><input type="color" data-exm="${campo}" value="${h(v)}" aria-label="${rot}"${off ? " disabled" : ""} /><input class="campo exm-hex" data-exm="${campo}" data-exm-hex="1" value="${h(v.toUpperCase())}" maxlength="7" spellcheck="false" aria-label="${rot} em hexadecimal"${off ? " disabled" : ""} /></span></div>`;
+    const faixa = (rot: string, campo: string, v: number, min: number, max: number, un: string, base: number, off = false) => `<div class="exm-fx${off ? " off" : ""}"><span class="exm-t">${rot}</span><span class="exm-tam"><input type="range" data-exm="${campo}" min="${min}" max="${max}" value="${v}" aria-label="${rot}"${off ? " disabled" : ""} /><span class="exm-n" data-exm-n="${campo}">${v} ${un}</span><button type="button" class="exm-icb" data-a="exm-set" data-v="${campo}:${base}" aria-label="Voltar ${rot} ao padrão"${off ? " disabled" : ""}>${svE('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>')}</button></span></div>`;
+    const tgl = (on: boolean, v: string, rot: string) => `<button type="button" class="exm-tgl${on ? " on" : ""}" role="switch" aria-checked="${on}" data-a="exm-set" data-v="${v}" aria-label="${rot}"><i></i></button>`;
+    if (tipo === "txt") {
+      const e = estAtual(k), B = exmCtx().EB[k];
+      const AL: [string, string, string][] = [["left", "Esquerda", '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'], ["center", "Centro", '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'], ["right", "Direita", '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>'], ["justify", "Justificado", '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>']];
+      return `<div class="exm-pn" role="dialog" aria-label="Estilo · ${h(B.nome)}">${topo("Estilo · " + h(B.nome))}
+        <div class="exm-b"><span class="exm-t">Fonte</span><select class="campo exm-sel" data-exm="f" aria-label="Fonte">${FONTES_ENT.map((f) => `<option value="${f}" ${e.f === f ? "selected" : ""} style="font-family:'${f}'">${f}${B.f === f ? " (padrão)" : ""}</option>`).join("")}</select></div>
+        <div class="exm-b"><span class="exm-t">Estilo da fonte</span><span class="exm-ch"><button type="button" data-a="exm-set" data-v="estilo:normal" class="${!e.n && !e.i ? "on" : ""}">Normal</button><button type="button" data-a="exm-set" data-v="estilo:n" class="${e.n ? "on" : ""}"><b>Negrito</b>&nbsp;(B)</button><button type="button" data-a="exm-set" data-v="estilo:i" class="${e.i ? "on" : ""}"><i>Itálico</i>&nbsp;(I)</button></span></div>
+        <div class="exm-b"><span class="exm-t">Alinhamento</span><span class="exm-seg" role="group" aria-label="Alinhamento">${AL.map(([v, t, d]) => `<button type="button" data-a="exm-set" data-v="a:${v}" class="${e.a === v ? "on" : ""}" aria-label="${t}">${svE(d)}</button>`).join("")}</span></div>
+        ${faixa("Tamanho", "t", e.t, 9, 48, "px", B.t)}
+        <div class="exm-b"><span class="exm-t">Cor do texto</span>${corL("Cor", "c", e.c)}<span class="exm-rt">Cores recentes</span><span class="exm-rec">${CORES_REC_ENT.map((c) => `<button type="button" class="exm-rb${c.toLowerCase() === e.c.toLowerCase() ? " on" : ""}" style="background:${c}" data-a="exm-set" data-v="c:${c}" aria-label="Cor ${c}"></button>`).join("")}</span></div>
+        <div class="exm-b exm-sb"><div class="exm-shcab"><span class="exm-t">Sombra do texto <em>(opcional)</em></span>${tgl(e.sh, "sh:alternar", "Sombra do texto")}</div>
+          ${corL("Cor da sombra", "shc", e.shc, !e.sh)}${faixa("Desfoque", "shb", e.shb, 0, 20, "px", B.shb, !e.sh)}${faixa("Opacidade", "sho", e.sho, 0, 100, "%", B.sho, !e.sh)}</div>
+        <div class="exm-acoes"><button type="button" class="exm-bt ouro" data-a="exm-aplicar">Aplicar</button><button type="button" class="exm-bt" data-a="exm-cancelar">Cancelar</button></div></div>`;
+    }
+    const v = visAtual(k), B = exmCtx().VB[k];
+    if ((B as { soCor?: boolean }).soCor) return `<div class="exm-pn" role="dialog" aria-label="Visual · ${h(B.nome)}">${topo("Visual · " + h(B.nome))}<div class="exm-b"><span class="exm-t exm-tb">Cor</span>${corL("Cor", "fundo", v.fundo)}</div><div class="exm-acoes"><button type="button" class="exm-bt ouro" data-a="exm-aplicar">Aplicar</button><button type="button" class="exm-bt" data-a="exm-cancelar">Cancelar</button></div></div>`;
+    return `<div class="exm-pn" role="dialog" aria-label="Visual · ${h(B.nome)}">${topo("Visual · " + h(B.nome))}
+      <div class="exm-b"><span class="exm-t exm-tb">Cores</span>
+        <span class="exm-ch exm-ch2"><button type="button" data-a="exm-set" data-v="tipo:solido" class="${v.tipo !== "degrade" && v.tipo !== "imagem" ? "on" : ""}">Cor sólida</button><button type="button" data-a="exm-set" data-v="tipo:degrade" class="${v.tipo === "degrade" ? "on" : ""}">Degradê</button>${k === "tela" ? `<button type="button" data-a="exm-set" data-v="tipo:imagem" class="${v.tipo === "imagem" ? "on" : ""}">Imagem</button>` : ""}</span>
+        ${v.tipo === "imagem" ? `<span class="exm-rt">Tamanho exato: <b>1080 × 1920 px</b> (em pé, 9:16) · até 500 KB</span>
+        <div class="exm-img">${v.img ? `<span class="exm-img-pv" style="background-image:linear-gradient(rgba(0,0,0,${(v.esc ?? 40) / 100}),rgba(0,0,0,${(v.esc ?? 40) / 100})),url('${h(v.img)}')"></span>` : `<button type="button" class="exm-img-pv vazio" data-a="ent-fundo-trocar">${svE('<path d="M4 16v3h16v-3M12 4v11M7.5 8.5L12 4l4.5 4.5"/>')}<span>Enviar imagem</span></button>`}
+          <span class="exm-img-d">${v.img ? `<small>${h(v.imgInfo || "")}</small>` : `<small>Nenhuma imagem ainda.</small>`}<span class="exm-img-bts"><button type="button" class="ent-lgb" data-a="ent-fundo-trocar">Trocar</button><button type="button" class="ent-lgb" data-a="ent-fundo-ajustar" ${v.img ? "" : "disabled"}>Ajustar</button><button type="button" class="ent-lgb perigo" data-a="ent-fundo-remover" ${v.img ? "" : "disabled"}>Remover</button></span></span></div>
+        ${faixa("Escurecer a imagem", "esc", v.esc ?? 40, 0, 90, "%", 40)}
+        ${corL("Cor enquanto carrega", "fundo", v.fundo)}` : v.tipo === "degrade" ? `<span class="exm-deg" style="background:${(v.ang ?? 180) < 0 ? `radial-gradient(circle at 50% 25%,${v.fundo},${v.fundo2 || "#000000"} 75%)` : `linear-gradient(${v.ang ?? 180}deg,${v.fundo},${v.fundo2 || "#000000"})`}"></span>
+        ${corL("Cor 1", "fundo", v.fundo)}${corL("Cor 2", "fundo2", v.fundo2 || "#000000")}
+        <span class="exm-t">Direção</span><span class="exm-seg exm-dir" role="group" aria-label="Direção do degradê">${[[180, "↓", "De cima para baixo"], [0, "↑", "De baixo para cima"], [90, "→", "Da esquerda para a direita"], [135, "↘", "Diagonal"], [45, "↗", "Diagonal para cima"], [-1, "◎", "Do centro para fora"]].map(([a, t, r]) => `<button type="button" data-a="exm-set" data-v="ang:${a}" class="${(v.ang ?? 180) === a ? "on" : ""}" aria-label="${r}" title="${r}">${t}</button>`).join("")}</span>
+        <span class="exm-t">Prontos</span><span class="exm-rec exm-pres">${DEG_PRONTOS.map(([c1, c2, n], i) => `<button type="button" class="exm-rb exm-prb" style="background:linear-gradient(180deg,${c1},${c2})" data-a="exm-set" data-v="preset:${i}" aria-label="${n}" title="${n}"></button>`).join("")}</span>` : corL("Fundo", "fundo", v.fundo)}
+        ${k === "tela" ? "" : corL("Borda", "borda", v.borda)}</div>
+      ${k === "tela" ? "" : `${faixa("Espessura da borda", "esp", v.esp, 0, 6, "px", B.esp)}${faixa("Cantos arredondados", "raio", v.raio, 0, 40, "px", B.raio)}
+      <div class="exm-b exm-sb"><div class="exm-shcab"><span class="exm-t exm-tb">Sombra</span>${tgl(v.sh, "sh:alternar", "Sombra")}</div>
+        ${corL("Cor da sombra", "shc", v.shc, !v.sh)}${faixa("Posição horizontal", "shx", v.shx, -30, 30, "px", B.shx, !v.sh)}${faixa("Posição vertical", "shy", v.shy, -30, 30, "px", B.shy, !v.sh)}${faixa("Desfoque", "shb", v.shb, 0, 80, "px", B.shb, !v.sh)}${faixa("Opacidade", "sho", v.sho, 0, 100, "%", B.sho, !v.sh)}</div>`}
+      ${k === "botao" ? `<div class="exm-b"><span class="exm-t exm-tb">Largura</span><span class="exm-ch exm-ch2"><button type="button" data-a="exm-set" data-v="largura:cheia" class="${v.largura !== "texto" ? "on" : ""}">Largura toda</button><button type="button" data-a="exm-set" data-v="largura:texto" class="${v.largura === "texto" ? "on" : ""}">Do tamanho do texto</button></span></div>
+      <div class="exm-shcab"><span class="exm-t exm-tb">Mostrar ícone</span>${tgl(v.icone !== false, "icone:alternar", "Mostrar ícone")}</div>` : ""}
+      <div class="exm-acoes"><button type="button" class="exm-bt ouro" data-a="exm-aplicar">Aplicar</button><button type="button" class="exm-bt" data-a="exm-cancelar">Cancelar</button></div></div>`;
+  }
+  /** O painel "Aa Estilo" / "Editar" flutua ao lado do botão que o abriu, como no produto. */
+  function posicionarExm() {
+    const pn = document.querySelector<HTMLElement>(".exm-pn"), bt = document.querySelector<HTMLElement>("[data-exm-on]");
+    if (!pn || !bt) return;
+    const r = bt.getBoundingClientRect(), w = pn.offsetWidth, hh = Math.min(pn.scrollHeight, innerHeight - 24);
+    // Abre à esquerda do botão (por cima da lista), para a prévia do celular continuar à vista.
+    let left = r.left - w - 12; if (left < 12) left = Math.min(innerWidth - w - 12, r.right + 12);
+    const top = Math.max(12, Math.min(r.top, innerHeight - hh - 12));
+    Object.assign(pn.style, { left: left + "px", top: top + "px", maxHeight: innerHeight - 24 + "px" });
+  }
+  function cfgEntrada() {
+    if (!entSalvo) { carregarEntrada(); return `<div class="cfg-painel"><p class="cfg-sub">Carregando…</p></div>`; }
+    const E = entRascunho();
+    const sec = PASSOS_ENT.some(([k]) => k === ui.entSec) ? ui.entSec : "logo", iSec = PASSOS_ENT.findIndex(([k]) => k === sec);
+    const pct = Math.round(((iSec + 1) / PASSOS_ENT.length) * 100);
+    const campo = (k: keyof typeof ENTRADA_PADRAO, rot: string, ajuda: string, max = 60, corrigir = false) => { const val = (E[k] ?? "") as string; return `<div class="exm-g"><label class="exm-rot" for="ent_${k}">${rot} ${ajE(ajuda)}</label><input class="campo exm-in" id="ent_${k}" data-ent="${k}" value="${h(val)}" maxlength="${max}" placeholder="Em branco: não aparece no app" autocomplete="off" />${corrigir ? `<span class="exm-pe"><button type="button" class="exm-ia" data-a="ent-corrigir" data-v="${k}">${svE('<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M5 17l.8 2.2L8 20l-2.2.8L5 23l-.8-2.2L2 20l2.2-.8z"/>')}Corrigir texto</button><span class="exm-cont">${val.length}/${max}</span></span>` : ""}</div>`; };
+    const IC_VIS: Record<string, string> = { tela: '<rect x="4" y="3" width="16" height="18" rx="2"/>', card: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16"/>', campos: '<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 12h6"/>', botao: '<rect x="3" y="8" width="18" height="8" rx="4"/>' };
+    const valTxt: Record<string, string> = { sobre: txtEntrada(E, "sobre"), frase: txtEntrada(E, "frase1"), titulo: txtEntrada(E, "titulo"), rotulos: txtEntrada(E, "rotNome") + " · " + txtEntrada(E, "rotCodigo"), campos: txtEntrada(E, "phNome"), botao: txtEntrada(E, "botaoTexto"), nota: txtEntrada(E, "nota"), selos: [txtEntrada(E, "selo1"), txtEntrada(E, "selo2"), txtEntrada(E, "selo3")].join(" · ") };
+    const corpo: Record<string, string> = {
+      logo: `<div class="exm-cab"><h2 class="exm-tit">Logo ${ajE("A imagem que aparece no alto da tela de entrada. Sem imagem própria, o app usa a logo padrão do AIŌN.")}</h2><p class="exm-desc">A imagem do topo da tela de entrada do app.</p></div>
+            <div class="ent-slot-cab"><b>Logo</b><span>OPCIONAL · 600 × 440 PX</span></div>
+            ${E.logo === "-" ? `<button type="button" class="ent-slot vazio" data-a="ent-logo-trocar" data-ent-solta="1">${svE('<path d="M4 16v3h16v-3M12 4v11M7.5 8.5L12 4l4.5 4.5"/>')}<b>Enviar imagem</b><span>ou arraste aqui</span></button>` : `<div class="ent-slot cheio" data-ent-solta="1"><img src="${h(E.logo || "/marca-aion.png")}" alt="Logo atual" /></div>`}
+            <div class="ent-slot-bts"><button type="button" class="ent-lgb" data-a="ent-logo-trocar">Trocar</button><button type="button" class="ent-lgb" data-a="ent-logo-editar">Ajustar</button><button type="button" class="ent-lgb perigo" data-a="ent-logo-remover" ${E.logo === "-" ? 'disabled title="A tela já está sem logo"' : ""}>Remover</button></div>`,
+      textos: `<div class="exm-cab"><h2 class="exm-tit">Textos do topo</h2><p class="exm-desc">O que aparece embaixo da logo. Campo em branco não aparece no app.</p></div>
+            ${campo("sobre", "Nome da mentoria", "A linha pequena logo embaixo da logo (ex.: MENTORIA).", 40, true)}
+            ${campo("frase1", "Frase — primeira linha", "A frase grande embaixo do nome.", 60, true)}
+            ${campo("frase2", "Frase — segunda linha", "A continuação da frase. Deixe em branco para não aparecer.", 60, true)}`,
+      card: `<div class="exm-cab"><h2 class="exm-tit">Texto do card</h2><p class="exm-desc">Os textos do card de boas-vindas, onde o aluno entra com nome e código.</p></div>
+            ${campo("titulo", "Título do card", "O título no alto do card (ex.: Bem-vindo(a)).", 40, true)}
+            <div class="exm-duas">${campo("rotNome", "Rótulo do nome", "O texto em cima do campo do nome.", 30)}${campo("phNome", "Texto dentro do campo", "O texto de exemplo dentro do campo do nome, antes de digitar.", 40)}</div>
+            <div class="exm-duas">${campo("rotCodigo", "Rótulo do código", "O texto em cima do campo do código.", 30)}${campo("phCodigo", "Texto dentro do campo", "O texto de exemplo dentro do campo do código, antes de digitar.", 40)}</div>
+            ${campo("botaoTexto", "Texto do botão", "O texto do botão que entra no app.", 30, true)}
+            ${campo("nota", "Frase embaixo do botão", "A frase pequena embaixo do botão.", 80, true)}`,
+      selos: `<div class="exm-cab"><h2 class="exm-tit">Selos ${ajE("Os três selos de confiança embaixo do card.")}</h2><p class="exm-desc">Os selos de confiança embaixo do card.</p></div>
+            <div class="exm-shcab exm-linha"><span class="exm-rot">Mostrar os selos</span><button type="button" class="exm-tgl${E.selos === "nao" ? "" : " on"}" role="switch" aria-checked="${E.selos !== "nao"}" data-a="ent-selos" aria-label="Mostrar os selos"><i></i></button></div>
+            ${campo("selo1", "Selo 1", "O primeiro selo.", 24, true)}${campo("selo2", "Selo 2", "O segundo selo.", 24, true)}${campo("selo3", "Selo 3", "O terceiro selo.", 24, true)}`,
+      aparencia: `<div class="exm-cab"><h2 class="exm-tit">Aparência ${ajE("É assim que a tela de entrada aparece para o aluno. Os textos vêm das etapas anteriores e a imagem, da Logo.")}</h2><p class="exm-desc">Cores, fontes, bordas e sombras da tela de entrada.</p></div>
+            <span class="exm-sec">Informações</span>
+            ${Object.entries(EST_BASE).map(([k, b]) => `<div class="exm-item"><span class="exm-itx"><small>${h(b.nome)}</small><b>${h(valTxt[k] || "")}</b></span><button type="button" class="exm-aa" data-a="ent-est" data-v="${k}" ${ui.exmPn === "txt:" + k ? 'data-exm-on="1" aria-expanded="true"' : 'aria-expanded="false"'}><b>Aa</b> Estilo</button></div>`).join("")}
+            <span class="exm-sec">Visual</span>
+            ${Object.entries(VIS_BASE).map(([k, b]) => `<div class="exm-vit"><span class="exm-vic">${svE(IC_VIS[k] || "")}</span><span class="exm-itx"><b>${h(b.nome)}</b><small>${h(b.sub)}</small></span><button type="button" class="exm-ed" data-a="ent-vis" data-v="${k}" ${ui.exmPn === "vis:" + k ? 'data-exm-on="1" aria-expanded="true"' : 'aria-expanded="false"'}>Editar</button></div>`).join("")}`,
+    };
+    const ult = iSec === PASSOS_ENT.length - 1;
+    return `
+      <div class="cfg-grade">
+        <form data-f="cfg-entrada" class="cfg-painel cfg-form exm" id="cfgEntrada">
+          <div class="exm-topo1"><span class="exm-tt1">Menu inicial ${ajE("A tela de entrada do app, onde o aluno digita o nome e o código. Vale para as duas versões. Campo vazio usa o padrão.")}</span><span class="exm-pg">${iSec + 1} DE ${PASSOS_ENT.length} · ${pct}%</span></div>
+          <span class="exm-barra"><i style="width:${pct}%"></i></span>
+          <span class="exm-chips" role="tablist">${PASSOS_ENT.map(([k, t], i) => `<button type="button" role="tab" class="exm-chip${k === sec ? " on" : ""}${i < iSec ? " feito" : ""}" data-a="ent-sec" data-v="${k}" aria-selected="${k === sec}">${i < iSec ? "✓ " : ""}${t}</button>`).join("")}</span>
+          <div class="exm-corpo">${corpo[sec]}</div>
+          <div class="exm-rodape"><button type="button" class="exm-bt" data-a="ent-cancelar">Cancelar</button><span class="exm-esp"></span>${iSec > 0 ? `<button type="button" class="exm-bt" data-a="ent-volta">Voltar</button>` : ""}${ult ? `<button type="submit" class="exm-bt ouro">Salvar</button>` : `<button type="button" class="exm-bt ouro" data-a="ent-prox">Próximo</button>`}</div>
+          ${painelEntrada()}
+        </form>
+        ${previaCfgBox("")}
+      </div>`;
+  }
+  // Clicar fora do painel "Aa Estilo" / "Editar" fecha e mantém o que mudou (como no produto).
+  document.addEventListener("click", (e) => {
+    if (!ui.exmPn) return; const t = e.target as HTMLElement;
+    if (!t.isConnected || t.closest(".exm-pn, [data-a=\"ent-est\"], [data-a=\"ent-vis\"]")) return;
+    ui.exmPn = ""; render();
+  });
+  // Arrastar uma imagem para "Enviar imagem" do Menu inicial abre o Ajustar logo.
+  document.addEventListener("dragover", (e) => { if ((e.target as HTMLElement).closest?.("[data-ent-solta]")) e.preventDefault(); });
+  document.addEventListener("drop", (e) => {
+    if (!(e.target as HTMLElement).closest?.("[data-ent-solta]")) return; e.preventDefault();
+    const f = e.dataTransfer?.files?.[0]; if (!f || !f.type.startsWith("image/")) { toast("Solte uma imagem (PNG, JPG, WEBP ou SVG)."); return; }
+    if (f.size > 3 * 1024 * 1024) { toast("A logo pode ter até 3 MB."); return; }
+    void logoEditada(f);
+  });
+  // Digitando no Menu inicial: guarda no rascunho e atualiza a prévia na hora.
+  document.addEventListener("input", (e) => {
+    const el = e.target as HTMLInputElement; if (!el.closest?.("#cfgEntrada, #cfgMC")) return;
+    const E = entRascunho();
+    if (el.dataset.ent) {
+      const k = el.dataset.ent as keyof typeof ENTRADA_PADRAO;
+      (E as Record<string, unknown>)[k] = el.value; ui.sujo = { f: "cfg-entrada", id: "" };
+      const lb = document.querySelector(`[data-ent-val="${k}"]`); if (lb) lb.textContent = el.value + "px";
+      const ct = el.parentElement?.querySelector(".exm-cont"); if (ct) ct.textContent = el.value.length + "/" + el.maxLength;
+      mandarPreviaCfg(); return;
+    }
+    const c = el.dataset.exm; if (!c || !ui.exmPn) return;
+    let val: string | number = el.value;
+    if (el.type === "color" || el.dataset.exmHex) { val = val.trim(); if (!/^#[0-9a-f]{6}$/i.test(val)) return; el.closest(".exm-cor")?.querySelectorAll<HTMLInputElement>("input").forEach((x) => { if (x !== el) x.value = x.type === "color" ? String(val).toLowerCase() : String(val).toUpperCase(); }); }
+    else if (el.type === "range") { val = Number(val); const n = document.querySelector(`[data-exm-n="${c}"]`); if (n) n.textContent = val + " " + (/^(sho|esc)$/.test(c) ? "%" : "px"); }
+    exmSet(c, val);
+  });
+  /** Muda um valor do painel aberto (Aa Estilo ou Editar) e atualiza a prévia. */
+  function exmSet(c: string, val: string | number | boolean) {
+    const [tipo, k] = ui.exmPn.split(":"), C = exmCtx(), E = C.store;
+    const sem = <T extends object>(o: T) => { const r = { ...o } as Record<string, unknown>; delete r.nome; delete r.sel; delete r.sub; return r; };
+    if (tipo === "txt") { E.est = E.est || {}; E.est[k] = { ...sem(estAtual(k)), [c]: val }; }
+    else { E.vis = E.vis || {}; E.vis[k] = { ...sem(visAtual(k)), [c]: val }; }
+    ui.sujo = { f: C.f, id: "" }; mandarPreviaCfg();
+  }
+  /** Imagem de fundo da tela de entrada: leve (até 500 KB), ajustada em 1080 × 1920. */
+  async function fundoEditado(fonte: File | string) {
+    const f = await editarLogo(fonte, async () => { const x = await escolherImagem(); return x ? reduzirSeGrande(x, 1500) : null; }, { titulo: "Ajustar imagem de fundo", w: 1080, h: 1920, rec: "<b>1080 × 1920 px</b> · em pé (9:16) · até 500 KB", salvar: "Salvar imagem", tipo: "image/webp", nome: "fundo.webp", maxKB: 500 });
+    if (!f) return;
+    toast("Enviando a imagem…");
+    try {
+      const c = await enviarArquivo("capas", "entrada", f);
+      ui.exmPn = "vis:tela"; exmSet("tipo", "imagem"); exmSet("img", urlDaCapa(c)); exmSet("imgInfo", "1080 × 1920 px · " + tamanhoArq(f.size));
+      render(); toast("Imagem pronta. Clique em Salvar para levar ao app.");
+    } catch (err) { toast(motivo(err)); }
+  }
+  /** Editar / Trocar a logo: a janela de edição devolve um PNG, que sobe para o depósito. */
+  async function logoEditada(fonte: File | string) {
+    const E = entRascunho();
+    void E; const f = await editarLogo(fonte, escolherImagem);
+    if (!f) return;
+    toast("Enviando a logo…");
+    try { const c = await enviarArquivo("capas", "entrada", f); entRascunho().logo = urlDaCapa(c); ui.sujo = { f: "cfg-entrada", id: "" }; render(); toast("Logo pronta. Clique em Salvar alterações."); }
+    catch (err) { toast(motivo(err)); }
+  }
+  /** Ícones do Menu central (os mesmos do app). */
+  const IC_MC: Record<string, string> = {"tudo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6.6C10.4 5.4 7.9 4.8 4 4.8v13c3.9 0 6.4.6 8 1.8 1.6-1.2 4.1-1.8 8-1.8v-13c-3.9 0-6.4.6-8 1.8z\"/><path d=\"M12 6.6v13\"/></svg>", "lupa": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"M15.5 15.5L20.5 20.5\"/></svg>", "estrela": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1\"/><circle cx=\"12\" cy=\"12\" r=\"3.2\"/></svg>", "presente": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"5\" rx=\"1\"/><path d=\"M5 13v8h14v-8M12 8v13\"/><path d=\"M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z\"/></svg>", "filme": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"1.5\"/><path d=\"M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4\"/></svg>", "video": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M10 9.5v5l4.5-2.5z\" fill=\"currentColor\"/></svg>", "livro": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z\"/><path d=\"M12 6v13.5\"/></svg>", "som": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h0\"/></svg>"};
+  const NOME_IC_MC: Record<string, string> = {"tudo": "Tudo", "lupa": "Lupa", "estrela": "Estrela", "presente": "Presente", "filme": "Filme", "video": "Vídeo", "livro": "Livro", "som": "Som"};
+  /** Rascunho do Menu central: o salvo (ou o padrão) + as categorias que ainda não estão na lista. */
+  /** O nome original do que o botão abre (categoria, curso, aula, tudo ou link). */
+  function alvoMC(id: string): string {
+    if (id === "tudo") return "Tudo (abre todos os conteúdos)";
+    if (id.startsWith("link:")) return "Link: " + id.slice(5);
+    if (id.startsWith("cat:")) return "Categoria: " + (S.catsAba.find((k) => "cat:" + k.id === id)?.nome || "(apagada)");
+    if (id.startsWith("curso:")) return "Curso: " + (S.cursos.find((c) => "curso:" + c.id === id)?.nome || "(apagado)");
+    if (id.startsWith("grupo:")) { const it = (ui.mcCfg?.itens || S.config.menuCentral?.itens || []).find((x) => x.id === id); const n = it?.alvos?.length || 0; return "Vários: " + (it?.alvos || []).slice(0, 3).map((x) => alvoMC(x).replace(/^(Categoria|Curso|Aula): /, "").split(" · ")[0]).join(", ") + (n > 3 ? " e mais " + (n - 3) : ""); }
+    if (id.startsWith("aula:")) { for (const c of S.cursos) for (const m of c.modulos) for (const a of m.aulas) if ("aula:" + a.id === id) return "Aula: " + a.nome + " · " + c.nome; return "Aula (apagada)"; }
+    return "";
+  }
+  /** Quantos alunos têm acesso a um curso, módulo ou aula (pelo que foi liberado a cada um). */
+  function alunosEm(cursoIds: string[], aulaIds: string[] = []): number {
+    const cs = new Set(cursoIds), as = new Set(aulaIds), ms = new Set<string>();
+    for (const c of S.cursos) if (cs.has(c.id)) for (const m of c.modulos) { ms.add(m.id); m.aulas.forEach((a) => as.add(a.id)); }
+    const modDeAula = new Map<string, [string, string]>(); for (const c of S.cursos) for (const m of c.modulos) for (const a of m.aulas) modDeAula.set(a.id, [c.id, m.id]);
+    return S.alunas.filter((al) => al.acesso.cursos.some((x) => cs.has(x)) || al.acesso.modulos.some((x) => ms.has(x)) || al.acesso.aulas.some((x) => as.has(x)) || aulaIds.some((a) => { const cm = modDeAula.get(a); return !!cm && (al.acesso.cursos.includes(cm[0]) || al.acesso.modulos.includes(cm[1])); })).length;
+  }
+  /** "+ Adicionar botão": nome e o que o botão abre. Marca uma ou várias categorias, cursos ou aulas; a categoria já leva tudo o que tem dentro. */
+  function janelaNovoMC(): string {
+    const N = ui.mcNovo!, q = norm(N.busca || ""), aba = N.aba || "categorias", sel = new Set(N.sel || []);
+    const casa = (t: string) => !q || norm(t).includes(q);
+    const tipoDe = (c: Curso) => (c.cardRotulo && c.cardRotulo.length <= 16 ? c.cardRotulo : c.tipo === "ebook" ? "E-book" : c.tipo === "audio" ? "Áudio" : "Curso");
+    const cursosDaCat = (cid: string) => S.catItens.filter((x) => x.cat === cid && x.tipo === "curso").map((x) => S.cursos.find((c) => c.id === x.item)).filter((c): c is Curso => !!c);
+    const cats = catsMC();
+    // Já incluído por algo marcado acima (a categoria leva os cursos; o curso leva as aulas).
+    const cursoPor = new Map<string, string>(); for (const k of cats) if (sel.has("cat:" + k.id)) for (const c of cursosDaCat(k.id)) cursoPor.set(c.id, k.nome);
+    for (const c of S.cursos) if (sel.has("curso:" + c.id) && !cursoPor.has(c.id)) cursoPor.set(c.id, "");
+    const nAulas = (c: Curso) => c.modulos.reduce((t, m) => t + m.aulas.length, 0);
+    const CHK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+    type Op = { id: string; t: string; sub: string; tag: string; inc?: string };
+    let ops: Op[] = [];
+    if (aba === "categorias") ops = cats.filter((k) => casa(k.nome)).map((k) => { const cs = cursosDaCat(k.id); return { id: "cat:" + k.id, t: k.nome, sub: `${p(cs.length, "conteúdo", "conteúdos")} · ${p(alunosEm(cs.map((c) => c.id)), "aluno", "alunos")}`, tag: "Categoria" }; });
+    else if (aba === "cursos") ops = S.cursos.filter((c) => casa(c.nome)).map((c) => { const k = cursoPor.get(c.id); return { id: "curso:" + c.id, t: c.nome, sub: `${p(nAulas(c), "aula", "aulas")} · ${p(alunosEm([c.id]), "aluno", "alunos")}`, tag: tipoDe(c), inc: k ? "Incluído em " + k : undefined }; });
+    else for (const c of S.cursos) for (const m of c.modulos) for (const a of m.aulas) { if (!casa(a.nome) && !casa(c.nome)) continue; const k = cursoPor.has(c.id) ? (cursoPor.get(c.id) || c.nome) : ""; ops.push({ id: "aula:" + a.id, t: a.nome, sub: `${c.nome} · ${p(alunosEm([], [a.id]), "aluno", "alunos")}`, tag: a.tipo === "pdf" ? "E-book" : a.tipo === "audio" ? "Áudio" : "Aula", inc: k ? "Incluída em " + k : undefined }); }
+    const livres = ops.filter((o) => !o.inc), todasOn = livres.length > 0 && livres.every((o) => sel.has(o.id));
+    const linha = (o: Op) => { const on = sel.has(o.id) || !!o.inc; return `<button type="button" class="mcn-op${on ? " on" : ""}${o.inc ? " inc" : ""}" data-a="mcn-marca" data-v="${h(o.id)}" role="checkbox" aria-checked="${on}"${o.inc ? " disabled" : ""}><i class="mcn-cx">${on ? CHK : ""}</i><span><b>${h(o.t)}</b><small>${h(o.inc || o.sub)}</small></span><em class="mcn-tag">${h(o.tag)}</em></button>`; };
+    const ABAS: [string, string, number][] = [["categorias", "Categorias", cats.length], ["cursos", "Cursos e acervos", S.cursos.length], ["aulas", "Aulas", S.cursos.reduce((t, c) => t + nAulas(c), 0)]];
+    const marc = [...sel];
+    return `<div class="mcn-fundo"><div class="mcn-jan" role="dialog" aria-modal="true" aria-labelledby="mcnT" data-mcn-jan="1">
+      <div class="mcn-cab"><div><h3 id="mcnT">Adicionar botão</h3><p class="mcn-exp">Marque o que o botão abre. Ao marcar uma categoria, vai tudo o que tem nela; ao marcar um curso, todas as aulas dele.</p></div><button type="button" class="exm-icb" data-a="mcn-fechar" aria-label="Fechar">${svE('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+      <label class="exm-g"><span class="exm-rot">Nome do botão</span><input class="campo exm-in" data-mcn-nome value="${h(N.nome)}" maxlength="${N.para === "mb" ? 18 : 30}" placeholder="Nome que aparece no app" /></label>
+      <span class="exm-chips mcn-abas" role="tablist">${ABAS.map(([k, t, n]) => `<button type="button" role="tab" class="exm-chip${aba === k ? " on" : ""}" data-a="mcn-aba" data-v="${k}" aria-selected="${aba === k}">${t} <small>${n}</small></button>`).join("")}</span>
+      <div class="mcn-barra"><input class="campo exm-in" data-mcn-busca value="${h(N.busca || "")}" placeholder="Buscar pelo nome" /><button type="button" class="exm-bt mcn-todas${todasOn ? " on" : ""}" data-a="mcn-todas"${livres.length ? "" : " disabled"}>${todasOn ? "Desmarcar todas" : "Selecionar todas"}</button></div>
+      <div class="mcn-lista" role="group">${ops.map(linha).join("") || `<p class="cfg-sub" style="padding:10px">Nada encontrado.</p>`}</div>
+      <div class="mcn-sel">${marc.length ? `<b>${p(marc.length, "item marcado", "itens marcados")}</b> · ${h(marc.slice(0, 3).map((x) => alvoMC(x).replace(/^(Categoria|Curso|Aula): /, "").split(" · ")[0]).join(", "))}${marc.length > 3 ? " e mais " + (marc.length - 3) : ""} <button type="button" class="mcn-limpa" data-a="mcn-limpa">Limpar</button>` : "Nada marcado ainda."}</div>
+      <div class="mcn-pe"><button type="button" class="exm-bt" data-a="mcn-fechar">Cancelar</button><button type="button" class="exm-bt ouro" data-a="mcn-criar">Criar botão</button></div>
+    </div></div>`;
+  }
+  function catsMC() {
+    const qt = new Map<string, number>(); S.catsAba.forEach((k) => qt.set(k.aba, (qt.get(k.aba) || 0) + 1));
+    const abaP = [...qt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+    return S.catsAba.filter((k) => k.aba === abaP && !k.rascunho && k.pub);
+  }
+  function mcRascunho(): Required<Pick<MenuCentral, "itens">> & MenuCentral {
+    if (ui.mcCfg) return ui.mcCfg;
+    const sv = S.config.menuCentral || {};
+    // Só as categorias que o app mostra: as dos Presentes (a aba com mais categorias), publicadas e fora de rascunho.
+    const catsOk = catsMC();
+    const fora = new Set(Array.isArray(sv.fora) ? sv.fora : []);
+    const padrao: ItemMC[] = [{ id: "tudo", rotulo: "Tudo", icone: "tudo", visivel: true }].concat(catsOk.filter((k) => !fora.has("cat:" + k.id)).map((k) => ({ id: "cat:" + k.id, rotulo: k.nome, icone: "", visivel: true })));
+    const itens = (Array.isArray(sv.itens) ? sv.itens : padrao).filter((x) => (x.id === "tudo" || x.id.startsWith("link:") || catsOk.some((k) => "cat:" + k.id === x.id)) && !fora.has(x.id)).map((x) => ({ ...x }));
+    for (const x of padrao) if (!itens.some((y) => y.id === x.id)) itens.push(x);
+    ui.mcCfg = { exibir: sv.exibir !== false, max: Number(sv.max) || 0, tamanho: sv.tamanho || "medio", itens, cores: { ...(sv.cores || {}) }, fora: [...fora], est: { ...(sv.est || {}) }, vis: { ...(sv.vis || {}) } };
+    return ui.mcCfg;
+  }
+  const PASSOS_MC: [string, string][] = [["botoes", "Botões"], ["aparencia", "Aparência"]];
+  function cfgMenuCentral() {
+    const M = mcRascunho();
+    const nomeDe = (x: ItemMC) => alvoMC(x.id);
+    const sec = PASSOS_MC.some(([k]) => k === ui.mcSec) ? ui.mcSec : "botoes", iSec = PASSOS_MC.findIndex(([k]) => k === sec), pct = Math.round(((iSec + 1) / PASSOS_MC.length) * 100), ult = iSec === PASSOS_MC.length - 1;
+    const IC_VIS2: Record<string, string> = { card: '<rect x="4" y="5" width="16" height="14" rx="2"/>', icone: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>' };
+    const corpoBotoes = `<div class="exm-cab"><h2 class="exm-tit">Botões</h2><p class="exm-desc">Quais botões aparecem, o nome, o ícone e a ordem.</p></div>
+          <div class="cfg-bloco">
+            <div class="cfg-blcab"><div><h3>Botões do menu ${dicaCampo("Cada botão abre uma categoria, um curso, uma aula, todos os conteúdos (Tudo) ou um link. Arraste para mudar a ordem.", "cfg.mc-botoes")}</h3><p class="cfg-sub">Arraste para mudar a ordem dos botões.</p></div><button type="button" class="al-botao-ouro pequeno" data-a="mcn-abrir">${IC_EQ.mais}Adicionar botão</button></div>
+            <div class="cfg-ordem">${M.itens.map((b, i) => { const lk = b.id.startsWith("link:"); return `
+              <div class="cfg-orl mcx-l" draggable="true" data-arrasta="mc:${i}">
+                <span class="cfg-alca" title="Arraste para mudar a ordem">${IC_ABAC.alca}</span>
+                <span class="cfg-n">${i + 1}</span>
+                <span class="mcx-txt"><input class="campo" value="${h(b.rotulo)}" maxlength="30" data-mc-rot="${i}" aria-label="Nome do botão ${i + 1}" />${lk ? `<input class="campo mcx-url" value="${h(b.id.slice(5))}" placeholder="https://…" data-mc-url="${i}" aria-label="Link do botão ${i + 1}" />` : `<small>${h(nomeDe(b))}</small>`}</span>
+                <span class="est3"><button type="button" class="cfg-icbt mcx-ic" data-a="estado-menu" data-v="mcic:${i}" title="Ícone" aria-label="Ícone do botão ${i + 1}">${IC_MC[b.icone] || (b.id === "tudo" ? IC_MC.tudo : IC_MC.estrela)}</button>${ui.estMenu === "mcic:" + i ? `<span class="est3-menu cfg-icmenu" role="menu">${b.id.startsWith("cat:") ? `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:">Ícone da categoria</button>` : ""}${Object.keys(IC_MC).map((k) => `<button type="button" role="menuitem" data-a="mc-ic" data-v="${i}:${k}" title="${NOME_IC_MC[k] || k}">${IC_MC[k]}</button>`).join("")}</span>` : ""}</span>
+                <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mc-vis" data-v="${i}" aria-pressed="${b.visivel !== false}"><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
+                <button type="button" class="cfg-lixo" data-a="mc-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}" title="Excluir do menu">${IC_MOD.lixo}</button>
+              </div>`; }).join("")}</div>
+            ${ui.mcNovo && ui.mcNovo.para !== "mb" ? janelaNovoMC() : ""}
+          </div>
+`;
+    const corpoAparencia = `<div class="exm-cab"><h2 class="exm-tit">Aparência ${ajE("É assim que os botões do menu central aparecem no Início do app.")}</h2><p class="exm-desc">Cores, fontes, bordas e sombras dos botões.</p></div>
+          <div class="cfg-bloco">
+            <div class="mcx-linha"><span><b>Mostrar o menu central</b><em>Desligado, a fileira some do Início.</em></span><button type="button" class="mcx-tgl${M.exibir !== false ? " on" : ""}" role="switch" aria-checked="${M.exibir !== false}" data-a="mc-exibir" aria-label="Mostrar o menu central"><i></i></button></div>
+          </div>
+          <div class="cfg-bloco">
+            <h3>Quantidade de cards ${dicaCampo("Quantos botões aparecem na fileira (os primeiros visíveis da lista). O resto fica escondido.", "cfg.mc-qtd")}</h3>
+            <select class="campo mcx-sel" data-mc-max aria-label="Quantidade de cards">${[0, 3, 4, 5, 6, 7, 8, 10, 12].map((n) => `<option value="${n}" ${(M.max || 0) === n ? "selected" : ""}>${n ? n + " cards" : "Todos"}</option>`).join("")}</select>
+            <h3 style="margin-top:18px">Tamanho dos cards</h3>
+            <div class="cfg-tams">${[["pequeno", "Pequeno"], ["medio", "Médio"], ["grande", "Grande"]].map(([k, t]) => `<label class="cfg-tam"><input type="radio" name="mcTam" value="${k}" ${M.tamanho === k ? "checked" : ""} /><span>${t}</span></label>`).join("")}</div>
+          </div>
+            <span class="exm-sec">Informações</span>
+            ${Object.entries(MC_EST_BASE).map(([k, b]) => `<div class="exm-item"><span class="exm-itx"><small>${h(b.nome)}</small><b>${h(M.itens.filter((x) => x.visivel !== false).slice(0, 3).map((x) => x.rotulo).join(" · "))}</b></span><button type="button" class="exm-aa" data-a="ent-est" data-v="${k}" ${ui.exmPn === "txt:" + k ? 'data-exm-on="1" aria-expanded="true"' : 'aria-expanded="false"'}><b>Aa</b> Estilo</button></div>`).join("")}
+            <span class="exm-sec">Visual</span>
+            ${Object.entries(MC_VIS_BASE).map(([k, b]) => `<div class="exm-vit"><span class="exm-vic">${svE(IC_VIS2[k] || "")}</span><span class="exm-itx"><b>${h(b.nome)}</b><small>${h(b.sub)}</small></span><button type="button" class="exm-ed" data-a="ent-vis" data-v="${k}" ${ui.exmPn === "vis:" + k ? 'data-exm-on="1" aria-expanded="true"' : 'aria-expanded="false"'}>Editar</button></div>`).join("")}`;
+    return `
+      <div class="cfg-grade">
+        <form data-f="cfg-mcentral" class="cfg-painel cfg-form exm" id="cfgMC">
+          <div class="exm-topo1"><span class="exm-tt1">Menu central ${ajE("Os atalhos do Início do app, entre o versículo e \"Sua mentoria\". Vai para o app quando você clica em Salvar.")}</span><span class="exm-pg">${iSec + 1} DE ${PASSOS_MC.length} · ${pct}%</span></div>
+          <span class="exm-barra"><i style="width:${pct}%"></i></span>
+          <span class="exm-chips" role="tablist">${PASSOS_MC.map(([k, t], i) => `<button type="button" role="tab" class="exm-chip${k === sec ? " on" : ""}${i < iSec ? " feito" : ""}" data-a="mc-sec" data-v="${k}" aria-selected="${k === sec}">${i < iSec ? "✓ " : ""}${t}</button>`).join("")}</span>
+          <div class="exm-corpo">${sec === "aparencia" ? corpoAparencia : corpoBotoes}</div>
+          <div class="exm-rodape"><button type="button" class="exm-bt" data-a="mc-cancelar">Cancelar</button><span class="exm-esp"></span>${iSec > 0 ? `<button type="button" class="exm-bt" data-a="mc-sec" data-v="${PASSOS_MC[iSec - 1][0]}">Voltar</button>` : ""}${ult ? `<button type="submit" class="exm-bt ouro">Salvar</button>` : `<button type="button" class="exm-bt ouro" data-a="mc-sec" data-v="${PASSOS_MC[iSec + 1][0]}">Próximo</button>`}</div>
+          ${sec === "aparencia" ? painelEntrada() : ""}
+        </form>
+        ${previaCfgBox("")}
+      </div>`;
+  }
+  // Janela "Novo botão": nome, busca (redesenha a lista) e endereço do link.
+  document.addEventListener("input", (e) => {
+    const el = e.target as HTMLInputElement; if (!ui.mcNovo || !el.closest?.("[data-mcn-jan]")) return;
+    if ("mcnNome" in el.dataset) ui.mcNovo.nome = el.value;
+    else if ("mcnBusca" in el.dataset) { ui.mcNovo.busca = el.value; const pos = el.selectionStart; render(); const n = document.querySelector<HTMLInputElement>("[data-mcn-busca]"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+  });
+  // Digitando no Menu central: rascunho + prévia na hora.
+  document.addEventListener("input", (e) => {
+    const el = e.target as HTMLInputElement | HTMLSelectElement; if (!el.closest?.("#cfgMC")) return;
+    const M = mcRascunho(), d = (el as HTMLElement).dataset;
+    if (d.mcRot) M.itens[Number(d.mcRot)].rotulo = el.value;
+    else if (d.mcUrl) M.itens[Number(d.mcUrl)].id = "link:" + el.value.trim();
+    else if ("mcMax" in d) M.max = Number(el.value) || 0;
+    else if (d.mcCor) { const v = el.value.trim(); if (v && !/^#[0-9a-f]{6}$/i.test(v)) return; M.cores = { ...(M.cores || {}) }; if (v) M.cores[d.mcCor] = v.toLowerCase(); else delete M.cores[d.mcCor]; el.closest(".mcx-cor")?.querySelectorAll<HTMLInputElement>("input").forEach((x) => { if (x !== el && v) x.value = x.type === "color" ? v.toLowerCase() : v.toUpperCase(); }); }
+    else if ((el as HTMLInputElement).name === "mcTam") M.tamanho = el.value;
+    else return;
+    ui.sujo = { f: "cfg-mcentral", id: "" }; mandarPreviaCfg();
+  });
+  document.addEventListener("change", (e) => { const el = e.target as HTMLInputElement; if (el.closest?.("#cfgMC") && el.name === "mcTam") { mcRascunho().tamanho = el.value; ui.sujo = { f: "cfg-mcentral", id: "" }; mandarPreviaCfg(); } });
   const FIXOS_MENU = new Set(["inicio", "perfil"]);
   function cfgMenu() {
     const M = menuRascunho();
+    const PASSOS: [string, string][] = [["botoes", "Botões"], ["aparencia", "Aparência"]];
+    const sec = PASSOS.some(([k]) => k === ui.mbSec) ? ui.mbSec : "botoes", iSec = PASSOS.findIndex(([k]) => k === sec), pct = Math.round(((iSec + 1) / PASSOS.length) * 100), ult = iSec === PASSOS.length - 1;
     return `
       <div class="cfg-grade">
-        <form data-f="cfg-menu" class="cfg-painel cfg-form" id="cfgMenu">
-          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.menu}</span><div><h2>Menu inferior</h2><p>Configure os botões que aparecem na barra inferior do aplicativo da aluna.</p></div></div>
-          <div class="cfg-info">${IC_EQ.info}<span>Aqui você define quais botões aparecem no menu inferior, o nome, o ícone, a cor e a ordem. As alterações aparecem na área da aluna quando você clica em Salvar alterações.</span></div>
+        <form data-f="cfg-menu" class="cfg-painel cfg-form exm" id="cfgMenu">
+          <div class="exm-topo1"><span class="exm-tt1">Menu inferior ${dicaCampo("Os botões da barra de baixo do app (no computador, no alto). Na etapa Aparência ficam o estilo, as cores e o tamanho. Vai para o app quando você clica em Salvar.", "cfg.menu-inferior")}</span><span class="exm-pg">${iSec + 1} DE ${PASSOS.length} · ${pct}%</span></div>
+          <span class="exm-barra"><i style="width:${pct}%"></i></span>
+          <span class="exm-chips" role="tablist">${PASSOS.map(([k, t], i) => `<button type="button" role="tab" class="exm-chip${k === sec ? " on" : ""}${i < iSec ? " feito" : ""}" data-a="mb-sec" data-v="${k}" aria-selected="${k === sec}">${i < iSec ? "✓ " : ""}${t}</button>`).join("")}</span>
+          <div class="exm-corpo">${sec === "botoes" ? `<div class="exm-cab"><h2 class="exm-tit">Botões</h2><p class="exm-desc">Quais botões aparecem, o nome, o ícone e a ordem.</p></div>
           <div class="cfg-bloco">
-            <div class="cfg-blcab"><div><h3>Botões do menu ${dicaCampo(`Os botões da barra de baixo do app (no computador, no alto). Dá para mudar o nome, o ícone, a cor quando está ativo, esconder e arrastar para mudar a ordem. Início e Perfil ficam sempre. "Adicionar botão" cria um botão que abre um link.`, "cfg.bot-es-do-menu")}</h3><p class="cfg-sub">Arraste para mudar a ordem dos botões.</p></div><button type="button" class="al-botao-ouro pequeno" data-a="mb-editar" data-v="novo">${IC_EQ.mais}Adicionar botão</button></div>
-            <div class="cfg-mbtodos">
-              <span class="cfg-aul-tx"><b>Todos os botões</b></span>
-              ${botaoEstiloTexto("est:mbtodos", "Texto de todos os botões do menu")}
-            </div>
+            <div class="cfg-blcab"><div><h3>Botões do menu ${dicaCampo(`Os botões da barra de baixo do app (no computador, no alto). Dá para mudar o nome, o ícone, a cor quando está ativo, esconder e arrastar para mudar a ordem. Início e Perfil ficam sempre. "Adicionar botão" cria um botão que abre um link.`, "cfg.bot-es-do-menu")}</h3><p class="cfg-sub">Arraste para mudar a ordem dos botões.</p></div><button type="button" class="al-botao-ouro pequeno" data-a="mcn-abrir" data-v="mb">${IC_EQ.mais}Adicionar botão</button></div>
             <div class="cfg-ordem">${M.botoes.map((b, i) => { const fixo = FIXOS_MENU.has(b.id); return `
               <div class="cfg-orl cfg-mbl" draggable="true" data-arrasta="mb:${i}">
                 <span class="cfg-alca" title="Arraste para mudar a ordem">${IC_ABAC.alca}</span>
                 <span class="cfg-n">${i + 1}</span>
                 <span class="cfg-mbic">${IC_APP[b.icone || "inicio"] || IC_APP.inicio}</span>
-                <input class="campo cfg-mbrot" value="${h(b.rotulo)}" maxlength="18" data-mb-rot="${i}" aria-label="Nome do botão ${i + 1}" />
+                <span class="cfg-mbcol"><input class="campo cfg-mbrot" value="${h(b.rotulo)}" maxlength="18" data-mb-rot="${i}" aria-label="Nome do botão ${i + 1}" />${b.alvos?.length ? `<small class="cfg-mbalvo">${h(b.alvos.length === 1 ? alvoMC(b.alvos[0]) : "Vários: " + b.alvos.slice(0, 3).map((x) => alvoMC(x).replace(/^(Categoria|Curso|Aula): /, "").split(" · ")[0]).join(", ") + (b.alvos.length > 3 ? " e mais " + (b.alvos.length - 3) : ""))}</small>` : ""}</span>
                 <span class="est3"><button type="button" class="cfg-icbt" data-a="estado-menu" data-v="mbic:${i}" title="Ícone" aria-label="Ícone do botão">${IC_APP[b.icone || "inicio"] || IC_APP.inicio}</button>${ui.estMenu === "mbic:" + i ? `<span class="est3-menu cfg-icmenu" role="menu">${Object.keys(IC_APP).map((k) => `<button type="button" role="menuitem" data-a="mb-icone" data-id="${i}" data-v="${k}" title="${NOME_IC_APP[k]}" aria-label="${NOME_IC_APP[k]}">${IC_APP[k]}</button>`).join("")}</span>` : ""}</span>
-                ${botaoEstiloTexto("est:" + chaveMenu(b.id), "Botão " + b.rotulo)}
                 <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mb-vis" data-v="${i}" aria-pressed="${b.visivel !== false}" ${fixo ? 'disabled title="Início e Perfil ficam sempre no menu"' : ""}><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
-                ${b.url ? `<button type="button" class="cfg-lixo" data-a="mb-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}">${IC_MOD.lixo}</button>` : `<span class="cfg-lixo vazio" title="Botão do app: use Visível para esconder"></span>`}
+                ${b.url || b.alvos ? `<button type="button" class="cfg-lixo" data-a="mb-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}">${IC_MOD.lixo}</button>` : `<span class="cfg-lixo vazio" title="Botão do app: use Visível para esconder"></span>`}
               </div>`; }).join("")}</div>
-            <div class="cfg-ordem cfg-mbbarra">${linhasEstilo("inicio", PARTES_INICIO.filter((x) => x.k === "menu" || x.k === "mbaberto"))}</div>
           </div>
-          <div class="cfg-bloco">
-            <h3>Estilo do menu ${dicaCampo(`O visual da barra de baixo do app: escura, clara, com moldura (flutuando com borda) ou minimalista (transparente).`, "cfg.estilo-do-menu")}</h3><p class="cfg-sub">Escolha o estilo visual da barra inferior.</p>
+          ${ui.mcNovo?.para === "mb" ? janelaNovoMC() : ""}
+` : `<div class="exm-cab"><h2 class="exm-tit">Aparência ${ajE("É assim que o menu de baixo aparece no app. Toque em Estilo ou Editar; a prévia ao lado muda na hora.")}</h2><p class="exm-desc">Cores, fontes, bordas e sombras do menu de baixo.</p></div>
+            <span class="exm-sec">Informações</span>
+            <div class="exm-item"><span class="exm-itx"><small>Texto dos botões</small><b>${h(M.botoes.filter((b) => b.visivel !== false).map((b) => b.rotulo).join(" · "))}</b></span>${botaoEstiloTexto("est:mbtodos", "Texto de todos os botões do menu").replace('class="cfg-est-bt"', 'class="exm-aa"').replace("<b>Aa</b>Estilo", "<b>Aa</b> Estilo")}</div>
+            ${M.botoes.filter((b) => b.visivel !== false).map((b) => `<div class="exm-item"><span class="exm-itx"><small>Botão</small><b>${h(b.rotulo)}</b></span>${botaoEstiloTexto("est:" + chaveMenu(b.id), "Botão " + b.rotulo).replace('class="cfg-est-bt"', 'class="exm-aa"').replace("<b>Aa</b>Estilo", "<b>Aa</b> Estilo")}</div>`).join("")}
+            <span class="exm-sec">Visual</span>
+            ${([["menu", "Menu de baixo", "Fundo, contorno e sombra da barra de baixo", '<rect x="3" y="14" width="18" height="6" rx="2"/>', "estilo-tela", "inicio:menu"], ["mbaberto", "Botão aberto do menu", "Fundo, linha e cantos do botão da tela aberta", '<rect x="4" y="13" width="7" height="7" rx="2"/>', "estilo-tela", "inicio:mbaberto"], ["estilo", "Estilo do menu", "Padrão, Claro, Com moldura ou Minimalista", '<rect x="3" y="5" width="8" height="6" rx="1.5"/><rect x="13" y="5" width="8" height="6" rx="1.5"/><rect x="3" y="13" width="8" height="6" rx="1.5"/><rect x="13" y="13" width="8" height="6" rx="1.5"/>', "mbx-pn", "estilo"], ["cores", "Cores", "Fundo, ícone inativo, ícone ativo e texto", '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z"/>', "mbx-pn", "cores"], ["tam", "Tamanho dos ícones", "Pequeno, Médio ou Grande", '<path d="M4 18L9 6l5 12M6 14h6M15 18l3-7 3 7"/>', "mbx-pn", "tam"]] as const).map(([k, t, d, ic, ac, v]) => `<div class="exm-vit"><span class="exm-vic">${svE(ic)}</span><span class="exm-itx"><b>${t}</b><small>${d}</small></span><button type="button" class="exm-ed" data-a="${ac}" data-v="${v}" ${ui.mbPn === k ? 'data-exm-on="1" aria-expanded="true"' : 'aria-expanded="false"'}>Editar</button></div>`).join("")}
+            ${ui.mbPn ? `<div class="exm-pn exm-pn-larga" role="dialog" aria-label="Visual · menu"><div class="exm-topo"><span class="exm-tt">Visual · ${ui.mbPn === "estilo" ? "Estilo do menu" : ui.mbPn === "cores" ? "Cores" : "Tamanho dos ícones"}</span><span class="exm-ic"><button type="button" class="exm-icb" data-a="mbx-pn" data-v="" aria-label="Fechar" title="Fechar">${svE('<path d="M6 6l12 12M18 6L6 18"/>')}</button></span></div>
+              <div class="exm-b mbx-in">${ui.mbPn === "estilo" ? `            <h3>Estilo do menu ${dicaCampo(`O visual da barra de baixo do app: escura, clara, com moldura (flutuando com borda) ou minimalista (transparente).`, "cfg.estilo-do-menu")}</h3><p class="cfg-sub">Escolha o estilo visual da barra inferior.</p>
             <div class="cfg-estilos cfg-e4">${[["padrao", "Padrão (escuro)"], ["claro", "Claro"], ["moldura", "Com moldura"], ["minimalista", "Minimalista"]].map(([k, t]) => `<label class="cfg-est"><input type="radio" name="mbEstilo" value="${k}" ${M.estilo === k ? "checked" : ""} /><span class="cfg-est-cx cfg-mbest mbe-${k}">${["inicio", "modulos", "presentes", "perfil"].map((x, j) => `<i class="${j === 0 ? "on" : ""}">${IC_APP[x]}</i>`).join("")}</span><em>${t}</em></label>`).join("")}</div>
-          </div>
-          <div class="cfg-bloco cfg-mbcores">
-            <div><h3>Cores ${dicaCampo(`As cores da barra de baixo: o fundo, o ícone dos botões não selecionados, o do botão selecionado e o texto.`, "cfg.cores")}</h3><p class="cfg-sub">Personalize as cores da barra inferior.</p>
+` : ui.mbPn === "cores" ? `            <div><h3>Cores ${dicaCampo(`As cores da barra de baixo: o fundo, o ícone dos botões não selecionados, o do botão selecionado e o texto.`, "cfg.cores")}</h3><p class="cfg-sub">Personalize as cores da barra inferior.</p>
               <div class="cfg-cores4">${[["fundo", "Fundo"], ["inativo", "Ícone inativo"], ["ativo", "Ícone ativo"], ["texto", "Texto"]].map(([k, t]) => `<div class="cfg-c"><span>${t}</span><button type="button" class="cfg-est-bt cfg-mbcor" data-a="fonte-cor" data-v="mbcor:${k}" aria-haspopup="dialog" aria-expanded="false" aria-label="${t}: escolher a cor"><i data-fc-am="mbcor:${k}" style="background:${h(M.cores[k])}"></i><b data-mbcod="${k}">${h(M.cores[k].toUpperCase())}</b></button></div>`).join("")}</div>
             </div>
-            <div><h3>Tamanho dos ícones ${dicaCampo(`O tamanho dos ícones da barra de baixo do app.`, "cfg.tamanho-dos-cones")}</h3><p class="cfg-sub">Ajuste o tamanho dos ícones do menu.</p>
+` : `            <div><h3>Tamanho dos ícones ${dicaCampo(`O tamanho dos ícones da barra de baixo do app.`, "cfg.tamanho-dos-cones")}</h3><p class="cfg-sub">Ajuste o tamanho dos ícones do menu.</p>
               <div class="cfg-tams">${[["pequeno", "Pequeno"], ["medio", "Médio"], ["grande", "Grande"]].map(([k, t]) => `<label class="cfg-tam"><input type="radio" name="mbTamanho" value="${k}" ${M.tamanho === k ? "checked" : ""} /><span>${t}</span></label>`).join("")}</div>
             </div>
-          </div>
+`}</div>
+              <div class="exm-acoes"><button type="button" class="exm-bt ouro" data-a="mbx-pn" data-v="">Aplicar</button><button type="button" class="exm-bt" data-a="mbx-pn" data-v="">Fechar</button></div></div>` : ""}`}</div>
+          <div class="exm-rodape"><button type="button" class="exm-bt" data-a="mb-cancelar">Cancelar</button><span class="exm-esp"></span>${iSec > 0 ? `<button type="button" class="exm-bt" data-a="mb-sec" data-v="${PASSOS[iSec - 1][0]}">Voltar</button>` : ""}${ult ? `<button type="submit" class="exm-bt ouro">Salvar</button>` : `<button type="button" class="exm-bt ouro" data-a="mb-sec" data-v="${PASSOS[iSec + 1][0]}">Próximo</button>`}</div>
         </form>
         ${previaCfgBox(previaMenu())}
       </div>`;
@@ -3911,6 +4404,10 @@ export function montar(app: HTMLElement) {
       corpo = aba === "modulos" ? cfgModulos() : cfgPresentes();
     } else if (aba === "perfil") {
       corpo = cfgPerfil();
+    } else if (aba === "entrada") {
+      corpo = cfgEntrada();
+    } else if (aba === "mcentral") {
+      corpo = cfgMenuCentral();
     } else if (aba === "menu") {
       corpo = cfgMenu();
     } else if (aba === "aulas") {
@@ -3938,9 +4435,9 @@ export function montar(app: HTMLElement) {
     return `
     <section class="tela ativa cfg2">
       <div class="cfg-versao" role="group" aria-label="Versão do app">
-        <span class="cfg-versao-seg">${([["mentoria", "Versão mentoria", "Para quem tem a mentoria"], ["geral", "Versão geral", "Para quem só tem outros produtos"]] as const).map(([k, t, d]) => `<button type="button" data-a="cfg-versao" data-v="${k}" aria-pressed="${versaoCfg === k}" title="${d}">${k === "mentoria" ? IC_CFG.modulos : IC_CFG.inicio}${t}</button>`).join("")}</span>
+        <span class="cfg-versao-seg">${([["mentoria", "Versão mentoria", "A versão do app (a única desde 22/12/2026)"]] as const).map(([k, t, d]) => `<button type="button" data-a="cfg-versao" data-v="${k}" aria-pressed="${versaoCfg === k}" title="${d}">${k === "mentoria" ? IC_CFG.modulos : IC_CFG.inicio}${t}</button>`).join("")}</span>
         <span class="cfg-versao-seg cfg-acesso-seg"><button type="button" data-a="cfg-aba" data-v="acesso" aria-pressed="${aba === "acesso"}" title="Vídeos que ensinam a acessar o app"><b>${IC_CFG.acesso}Acesso do aluno</b></button></span>
-        <span class="cfg-versao-rot">Qual versão do app você está configurando ${dicaCampo(`O app tem duas versões. A versão mentoria é a de quem tem acesso à mentoria (a de sempre). A versão geral é a de quem só tem outros produtos: sem Módulos e sem “Sua mentoria”, com o Início mostrando os conteúdos dela. Quem decide é o acesso da aluna: dar a mentoria para ela em Alunas muda o app dela para a versão mentoria; tirar, volta para a geral. Cada versão tem as suas cores, textos, menu, Perfil e aparência.`, "cfg.versoes")}</span>
+        <span class="cfg-versao-rot">Configurações do app</span>
         <span class="cfg-versao-dir">${pilha.length ? `<button class="botao-neutro" data-a="desfazer-abrir" title="Voltar as últimas alterações">↶ Desfazer (${pilha.length})</button>` : ""}${ACAO_ABA.config}</span>
       </div>
       <div class="cfg-abas" role="tablist">${ABAS_CFG.filter(([k]) => versaoCfg !== "geral" || (k !== "modulos" && k !== "aulas")).map(([k, t]) => `<button type="button" role="tab" data-a="cfg-aba" data-v="${k}" aria-selected="${aba === k}">${IC_CFG[k]}${t}</button>`).join("")}${ehDono() && Object.values(S.ajudas).some((x) => x.removida) ? `<button type="button" class="link cfg-aj-rest" data-a="ajudas-restaurar">Restaurar interrogações removidas (${Object.values(S.ajudas).filter((x) => x.removida).length})</button>` : ""}</div>
@@ -4178,7 +4675,7 @@ export function montar(app: HTMLElement) {
       mods[c.nome] = c.modulos.map((m) => ({ id: m.id, rot: m.rot, num: String(m.num), nome: m.nome, desc: m.intro, bt: m.botao || "Ver aulas", capa: capaSite(m.capaH || m.capa) || null, capaOrig: null, criado: m.criado ? br(diaDe(m.criado)) : "", st: stAula(m.rascunho, m.pub, !m.ativo, m.libera), lib: m.libera ? br(diaDe(m.libera)) : (m.publicadoEm ? br(diaDe(m.publicadoEm)) : ""), libCfg: npCfg(m.liberaModo, m.liberaDias, m.libera),
         aulas: m.aulas.map((a) => ({ id: a.id, t: a.tipo === "pdf" ? "ebook" : a.tipo, nome: a.nome, desc: a.texto || "", mats: a.extras.map((x) => ({ t: x.tipo, nome: x.nome || x.tipo })), url: "", link: a.video || "", prog: 0, dim: "", libCfg: a.acesso === "bloqueada" ? { tipo: "tranc" } : npCfg(a.liberaModo, a.liberaDias, a.libera), st: stAula(a.rascunho, a.pub, a.acesso === "bloqueada", a.libera), dur: Math.round((a.duracao || 0) / 60), lib: a.libera ? br(diaDe(a.libera)) : (a.liberadaEm ? br(diaDe(a.liberadaEm)) : ""), capa: capaSite(a.capa) || "" })) }));
       return { id: c.id, tipo: npTipo(c.tipo), nome: c.nome, cat: catsDe(c)[0]?.nome || "", mod: c.modulos.length, aul: aulas.length, alu: al.length, cri: c.criado ? br(diaDe(c.criado)) : "—", lib: c.publicadoEm ? br(diaDe(c.publicadoEm)) : "—", st: c.rascunho ? "Não publicado" : !c.visivel ? "Oculto" : c.bloq ? "Bloqueado" : "Publicado", preco: 0,
-        pub: c.rascunho ? "Não publicado" : "Publicado", libSt: libSt(c.visivel, c.bloq, c.libera), capaUrl: capaSite(c.capa) || "", hrs: String(Math.floor(seg / 3600)).padStart(2, "0") + "h " + String(Math.round((seg % 3600) / 60)).padStart(2, "0") + "min", libQ: lib,
+        pub: c.rascunho ? "Não publicado" : "Publicado", libSt: libSt(c.visivel, c.bloq, c.libera), capaUrl: capaSite(c.capa) || "", capaVUrl: capaSite(c.capaV || "") || "", rot: c.cardRotulo, bt: c.cardBotao, hrs: String(Math.floor(seg / 3600)).padStart(2, "0") + "h " + String(Math.round((seg % 3600) / 60)).padStart(2, "0") + "min", libQ: lib,
         ult: u ? (u.mod != null ? "Módulo " + u.mod + " – " : "") + (u.num != null ? "Aula " + u.num : u.titulo) : "", eng: al.length ? Math.round(al.reduce((t, x) => t + x.pct, 0) / al.length) : 0, desc: c.descricao || "" };
     });
     const cats = S.catsAba.map((x) => {
@@ -4256,7 +4753,7 @@ export function montar(app: HTMLElement) {
     await registrar(null, "Criou a categoria " + n, ["catx", r.data!.id]);
     return { id: r.data!.id, aba, nome: n } as CatAba;
   }
-  type NpCurso = { tipo: string; cat: string; rotulo: string; nome: string; desc: string; botao: string; capaH: string | null; capaV: string | null };
+  type NpCurso = { capaHOff?: boolean; capaVOff?: boolean; tipo: string; cat: string; rotulo: string; nome: string; desc: string; botao: string; capaH: string | null; capaV: string | null };
   type NpLibCfg = { tipo: string; dias?: number; data?: string; hora?: string } | null;
   type NpAula = { id: string; dup?: string; t: string; nome: string; desc: string; link: string; file: File | null; capa: string | null; lib: NpLibCfg; mats: { t: string; titulo: string; texto: string; file: File | null }[] };
   type NpMod = { rot: string; num: string; nome: string; desc: string; bt: string; capa: string | null; lib: NpLibCfg; aulas?: NpAula[] };
@@ -4379,6 +4876,8 @@ export function montar(app: HTMLElement) {
         const campos: Record<string, unknown> = { titulo: dd.nome, card_rotulo: dd.rotulo, descricao: dd.desc || null, card_botao: dd.botao || null, tipo_conteudo: dd.tipo };
         if (ebook ? emPe : deitada) campos.capa_path = ebook ? emPe : deitada;
         if (!ebook && emPe) campos.capa_vertical_path = emPe;
+        // Editando: capa removida no editor sai também do banco.
+        if (m.tipo === "curso-editar") { if (ebook ? dd.capaVOff : dd.capaHOff) campos.capa_path = null; if (!ebook && dd.capaVOff) campos.capa_vertical_path = null; }
         if (xa) { campos.categoria_id = xa.aba; campos.categoria_aba_id = xa.id; }
         if (m.tipo === "curso-editar" && idC) {
           falhou(await supabase.from("produtos").update(campos).eq("id", idC).select("id").single());
@@ -5645,14 +6144,21 @@ ${ehModTeste(m) ? blocoPubMod(c, m) : `      <footer class="cs-ed-pe">
     lixo = null;
     void (async () => { const r = await supabase.rpc("lixeira_listar"); lixo = r.error ? [] : (r.data as ItemLixo[]); if (r.error) toast(motivo(r.error)); if (ui.tab === "lixeira") render(); })();
   }
+  const lixoSel = new Set<string>();
   function telaLixeira() {
     if (lixo === null) return `<section class="tela ativa lx"><div class="vazio">Carregando a lixeira…</div></section>`;
     const TIPO: Record<string, string> = { categoria: "Categoria", curso: "Curso", modulo: "Módulo", aula: "Aula" };
     const resta = (q: string) => { const d = 30 - Math.floor((Date.now() - new Date(q).getTime()) / 864e5); return d <= 1 ? "sai amanhã" : "sai em " + d + " dias"; };
+    for (const k of [...lixoSel]) if (!lixo.some((x) => String(x.lote) === k)) lixoSel.delete(k);
+    const nSel = lixoSel.size, todos = !!lixo.length && nSel === lixo.length;
+    const ck = (on: boolean, mix = false) => `<span class="lx-ck${on ? " on" : mix ? " mix" : ""}" aria-hidden="true">${on ? "✓" : mix ? "–" : ""}</span>`;
     return `
     <section class="tela ativa lx">
+      ${lixo.length ? `<div class="lx-barra"><button type="button" class="lx-todos" data-a="lixo-sel-tudo" role="checkbox" aria-checked="${todos ? "true" : nSel ? "mixed" : "false"}">${ck(todos, nSel > 0)}<span>${nSel ? `${nSel} selecionado${nSel === 1 ? "" : "s"}` : `Selecionar tudo (${lixo.length})`}</span></button>
+        ${nSel ? `<span class="lx-bts"><button type="button" class="al-botao-ouro" data-a="lixo-restaurar-sel">Restaurar ${nSel === 1 ? "selecionado" : "selecionados"}</button><button type="button" class="al-botao lx-del" data-a="lixo-excluir-sel">Excluir de vez</button></span>` : ""}</div>` : ""}
       ${lixo.length ? `<div class="lx-lista">${lixo.map((x) => `
-        <article class="lx-item">
+        <article class="lx-item${lixoSel.has(String(x.lote)) ? " sel" : ""}">
+          <button type="button" class="lx-selbt" data-a="lixo-sel" data-v="${x.lote}" role="checkbox" aria-checked="${lixoSel.has(String(x.lote))}" aria-label="Selecionar ${h(x.titulo)}">${ck(lixoSel.has(String(x.lote)))}</button>
           <span class="lx-tipo">${TIPO[x.tipo] || x.tipo}</span>
           <div class="lx-txt"><b>${h(x.titulo)}</b><span>Apagado em ${dataHoraCurta(x.apagado_em)}${x.autor ? " por " + h(x.autor) : ""} · ${p(x.itens, "item guardado", "itens guardados")} · <em>${resta(x.apagado_em)}</em></span></div>
           <span class="lx-bts"><button type="button" class="al-botao-ouro" data-a="lixo-restaurar" data-v="${x.lote}">Restaurar</button><button type="button" class="al-botao lx-del" data-a="lixo-excluir" data-v="${x.lote}">Excluir de vez</button></span>
@@ -6495,7 +7001,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     const respondendo = ui.respondendo === k.id;
     const kb = `<span class="est3 kb cm-kb"><button type="button" class="cm-pontos" data-a="estado-menu" data-v="kb-cm:${k.id}" aria-haspopup="menu" aria-expanded="${ui.estMenu === "kb-cm:" + k.id}" aria-label="Mais opções">${IC_COM.pontos}</button>${ui.estMenu === "kb-cm:" + k.id ? `<span class="est3-menu kb-menu" role="menu">
         <button type="button" role="menuitem" data-a="abrir-aula" data-id="${k.aula}">Abrir a aula</button>
-        ${k.autoraId && S.alunas.some((a) => a.id === k.autoraId) ? `<button type="button" role="menuitem" data-a="ficha" data-id="${k.autoraId}">Ver a ficha da aluna</button>` : ""}
+        ${k.autoraId && S.alunas.some((a) => a.id === k.autoraId) ? `<button type="button" role="menuitem" data-a="ficha" data-id="${k.autoraId}">Ver a ficha do aluno</button>` : ""}
       </span>` : ""}</span>`;
     return `
       <article class="cm-card ${cls}${ui.comAlvo === k.id ? " com-alvo" : ""}" id="com-${k.id}">
@@ -6510,6 +7016,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         ${k.resposta && !respondendo ? `<div class="cm-resp"><div class="cm-resp-cab"><b>Resposta da equipe</b>${k.respAutor ? `<span class="cm-resp-autor">${h(k.respAutor)}</span>` : ""}${k.respQuando ? `<span>${h(k.respQuando)}</span>` : ""}${k.respPendente ? `<span class="cm-est c-mod">Aparece quando o comentário for aprovado</span>` : ""}</div><p>${h(k.resposta)}</p></div>` : ""}
         ${k.estado === "removido" ? `<div class="cm-acoes"><button type="button" class="cm-bt" data-a="com-restaurar" data-id="${k.id}">${IC_COM.voltar}Restaurar…</button></div>` : `
         <div class="cm-acoes">
+          ${(() => { const c = CURT_COM.get(k.id) || { n: 0, eu: false }; return `<button type="button" class="cm-curtir${c.eu ? " on" : ""}" data-a="com-curtir" data-id="${k.id}" aria-pressed="${c.eu}" aria-label="${c.eu ? "Descurtir" : "Curtir"}" title="${c.eu ? "Descurtir" : "Curtir"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 10.6 19C5.4 14.4 2 11.3 2 7.6 2 4.6 4.4 2.3 7.3 2.3c1.7 0 3.3.8 4.7 2.1 1.4-1.3 3-2.1 4.7-2.1 2.9 0 5.3 2.3 5.3 5.3 0 3.7-3.4 6.8-8.6 11.4z"/></svg>${c.n ? `<span>${c.n}</span>` : ""}</button>`; })()}
           ${k.estado !== "publicado" ? `<button type="button" class="cm-bt ouro" data-a="com-publicar" data-id="${k.id}">${IC_COM.ok}Aprovar</button>` : ""}
           <button type="button" class="cm-bt" data-a="com-responder" data-id="${k.id}">${IC_COM.balao}${k.resposta ? "Editar resposta" : "Responder"}</button>
           ${k.estado !== "oculto" ? `<button type="button" class="cm-bt" data-a="com-ocultar" data-id="${k.id}">${IC_COM.olhoX}Ocultar</button>` : ""}
@@ -6518,9 +7025,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         ${respondendo ? `
         <form data-f="com-resposta" data-id="${k.id}" class="cm-editor">
           <label class="cm-editor-cab" for="respostaCampo">Sua resposta</label>
-          <textarea id="respostaCampo" class="campo cm-resposta" name="resposta" rows="4" maxlength="600" placeholder="Digite sua resposta para a aluna..." required>${h(k.resposta)}</textarea>
+          <textarea id="respostaCampo" class="campo cm-resposta" name="resposta" rows="4" maxlength="600" placeholder="Digite sua resposta para o aluno..." required>${h(k.resposta)}</textarea>
           <div class="cm-editor-pe">
-            ${k.estado !== "publicado" ? `<label class="cm-aprovar"><input type="checkbox" name="aprovar" checked /><span>Aprovar o comentário e publicar a resposta<em>Desmarcado: a resposta fica guardada e só aparece para a aluna quando o comentário for aprovado.</em></span></label>` : `<span class="cm-aprovar-info">A resposta aparece para a aluna assim que for enviada.</span>`}
+            ${k.estado !== "publicado" ? `<label class="cm-aprovar"><input type="checkbox" name="aprovar" checked /><span>Aprovar o comentário e publicar a resposta<em>Desmarcado: a resposta fica guardada e só aparece para o aluno quando o comentário for aprovado.</em></span></label>` : `<span class="cm-aprovar-info">A resposta aparece para a aluna assim que for enviada.</span>`}
             <span class="cm-editor-bts"><button type="button" class="cm-bt" data-a="com-responder-cancelar">Cancelar</button><button class="cm-bt ouro">${IC_COM.enviar}Enviar resposta</button></span>
           </div>
         </form>` : ""}
@@ -6559,7 +7066,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     return `
     <section class="tela ativa cm">
       <div class="vgx-cab cm-topo">
-        <div><span class="vgx-sobre">Comunidade</span><h1>Comentários</h1><p>Acompanhe as conversas, responda às alunas e organize a moderação.</p></div>
+        <div><span class="vgx-sobre">Comunidade</span><h1>Comentários</h1><p>Acompanhe as conversas, responda aos alunos e organize a moderação.</p></div>
         <div class="vgx-dir">${pilha.length ? `<button class="cm-bt" data-a="desfazer-abrir" title="Voltar as últimas alterações">↶ Desfazer (${pilha.length})</button>` : ""}${ACAO_ABA.comentarios || ""}</div>
       </div>
       <div class="cm-abas" role="group" aria-label="Comentários">
@@ -6812,6 +7319,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     else if (aba === "perfil") Object.assign(msg, { estiloNotif: ui.prevEst.notif === undefined ? S.config.estiloNotif : ui.prevEst.notif, estiloPerfil: ui.prevEst.perfil === undefined ? S.config.estiloPerfil : ui.prevEst.perfil, foco: (PARTES_PERFIL.find((x) => x.k === ui.prevEst.foco)?.sel.split(",")[0] || "").trim(), ir: ui.pvNotif ? "inicio" : "perfil", pop: ui.pvNotif, notif: notifDoForm(t), perfil: { titulo: (t.perfTitulo || "").trim(), saudacao: (t.perfSaud || "").trim(), imagem: t.perfImagem, texto: (t.perfTexto || "").trim(), layout: t.perfLayout, botoes: S.config.perfBotoes } });
     else if (aba === "menu") { const M = menuRascunho(); Object.assign(msg, { estiloInicio: ui.prevEst.inicio === undefined ? S.config.estiloInicio : ui.prevEst.inicio, menu: { botoes: M.botoes.map((b) => ({ ...b, rotulo: b.rotulo.trim() || "Botão" })), estilo: M.estilo, cores: M.cores, tamanho: M.tamanho } }); }
     else if (aba === "aparencia") Object.assign(msg, { apar: aparRascunho() });
+    else if (aba === "entrada") Object.assign(msg, { ir: "entrada", entrada: entRascunho() });
+    else if (aba === "mcentral") Object.assign(msg, { ir: "inicio", menuCentral: mcRascunho() });
     else if (aba === "aulas") { const pt = PARTES_AULA.find((x) => x.k === ui.prevEst.foco); Object.assign(msg, { ir: "aula-exemplo", estiloAula: ui.prevEst.aula === undefined ? S.config.estiloAula : ui.prevEst.aula, foco: pt ? pt.sel.split(",")[0].trim() : "", abaAula: pt?.aba || "" }); }
     else return;
     try { fr.contentWindow?.postMessage(JSON.parse(JSON.stringify(msg)), location.origin); } catch { /* nunca trava o painel por causa da prévia */ }
@@ -6855,7 +7364,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   }
   function codigosDeCor(raiz: ParentNode = document) {
     raiz.querySelectorAll<HTMLInputElement>('input[type="color"]').forEach((inp) => {
-      if (inp.closest(".se-caixa")) return;
+      if (inp.closest(".se-caixa, .exm-pn, .el-fundo, .mcx-cor")) return;
       if (codigoDe(inp)) { atualizarCodigoCor(inp); return; }
       const ancora = inp.closest(".cfg-hex") || inp.closest("label") || inp;
       const caixa = document.createElement("span"); caixa.className = "cor-cod";
@@ -7221,7 +7730,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   function recarregarCel() { const fr = celReal?.querySelector("iframe"); if (fr) { celPronto = false; fr.contentWindow?.location.reload(); } }
   window.addEventListener("resize", () => posicionarCel());
   // Rolar a página (ou o painel) leva a prévia junto com o celular.
-  document.addEventListener("scroll", () => { if (celReal && celReal.style.display !== "none") posicionarCel(); }, { capture: true, passive: true });
+  document.addEventListener("scroll", () => { if (celReal && celReal.style.display !== "none") posicionarCel(); posicionarExm(); }, { capture: true, passive: true });
 
   /** Redesenha só a prévia do app em Configurações → Início (o formulário continua como está). */
   function atualizarPreviaCfg() {
@@ -7675,7 +8184,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <label class="grupo" style="margin-top:10px"><span class="rotulo">Senha atual (para trocar o e-mail)</span>${seg.campoSenha('name="senha_atual" autocomplete="current-password"')}</label>
           <div class="rodape-modal" style="margin-top:12px"><button class="botao" ${ocupado ? "disabled" : ""}>Salvar e-mail</button></div>
         </form>`)}
-        ${cartao("Alterar senha", "", `<form data-f="trocar-senha" novalidate>${senhaDupla("Nova senha", "Repita a nova senha")}
+        ${cartao("Alterar senha", "", `<form data-f="trocar-senha" novalidate><label class="grupo"><span class="rotulo">Senha atual</span>${seg.campoSenha('name="senha_atual" autocomplete="current-password"')}</label><div style="margin-top:10px"></div>${senhaDupla("Nova senha", "Repita a nova senha")}
           <div class="rodape-modal" style="margin-top:12px"><button class="botao" ${ocupado ? "disabled" : ""}>${ocupado ? "Salvando…" : "Alterar senha"}</button></div></form>`)}
         ${cartao("Autenticação em dois fatores (2FA)", selo(!!x.fator2fa, "Ativada", "Desativada"), `
           <p class="explica">${x.fator2fa ? "Sua conta está com a autenticação em dois fatores ativada." : "A autenticação em dois fatores está desativada. Ative para aumentar a segurança da sua conta."}</p>
@@ -7761,7 +8270,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       corpo = `
       <form data-f="${nova ? "equipe-add" : ed ? "colab-editar" : "equipe-editar"}" ${eid ? `data-id="${eid}"` : ""} class="eq-form eqn${comPapel ? "" : " eqn-fixo"}" data-papel-fixo="${papelAtual}" novalidate>
         ${cabModal(nova ? ICONE_MENU.alunas : IC_EQ.lapis, nova ? "Adicionar membro da equipe" : "Editar " + nomeAt, nova ? "Cadastre um novo membro da sua equipe." : "Edite cada etapa e clique em Salvar.")}
-        ${v2 ? `<div class="eqn-cards" role="tablist">${abasEq.map(([k, t], n) => `<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i><span>${t}</span></button>`).join("")}</div>` : ""}<div class="eqn-passos" role="tablist"${nova ? " hidden" : ""}>${abasEq.map(([k, t], n) => `${n ? `<span class="eqn-passo-l" aria-hidden="true"></span>` : ""}<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i>${t}</button>`).join("")}</div>
+        ${v2 ? `<div class="eqn-cards" role="tablist">${abasEq.map(([k, t], n) => `<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i><span>${t}</span></button>`).join("")}</div>` : ""}<div class="eqn-passos" role="tablist"${v2 ? " hidden" : ""}>${abasEq.map(([k, t], n) => `${n ? `<span class="eqn-passo-l" aria-hidden="true"></span>` : ""}<button type="button" role="tab" data-a="eqn-aba" data-v="${k}" aria-selected="${n === 0}"><i>${n + 1}</i>${t}</button>`).join("")}</div>
         <div class="eqn-pn eqn-perfil" data-eqn-p="perfil">
           <div class="eqn-pf-foto"><span class="eqn-pf-rot">Foto do perfil <i class="eqn-opc">(opcional)</i></span>
             <button type="button" class="eqn-circ eqn-circ2" id="eqnFoto" data-a="eqn-foto" aria-label="Adicionar ou alterar foto">${fotoAtual ? `<img src="${fotoAtual}" alt="" />` : IC_EQ.pessoa}</button>
@@ -7772,7 +8281,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <div class="eqn-pf-campos">
             <label class="eq-campo"><span>Nome <b class="eqn-obr">*</b></span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="pnome" data-eqn-nome value="${h(nomeAt.trim().split(/\s+/)[0] || "")}" placeholder="Ex.: Joana" autocomplete="off" ${semNome ? "readonly" : ""} /></span></label>
             <label class="eq-campo"><span>Sobrenome <b class="eqn-obr">*</b></span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="snome" data-eqn-nome value="${h(nomeAt.trim().split(/\s+/).slice(1).join(" "))}" placeholder="Ex.: Silva" autocomplete="off" ${semNome ? "readonly" : ""} /></span></label>
-            <label class="eq-campo"><span>Celular / WhatsApp <b class="eqn-obr">*</b></span><span class="eqn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.6 18.6z"/><path d="M9 8.8c.2-.6.7-.7 1-.6l.6 1.5-.6.8c.5 1 1.3 1.8 2.4 2.4l.8-.6 1.5.6c.1.4 0 .9-.6 1.1-2.7.6-5.7-2.4-5.1-5.2z"/></svg><input class="campo" name="celEq" data-i="celular" type="tel" inputmode="numeric" maxlength="15" value="${h(ct?.cel ? formatarCelular(ct.cel) : "")}" placeholder="(00) 00000-0000" autocomplete="off" /></span></label>
+            <div class="eq-campo eqn-cel"><label for="celEq"><span>Celular / WhatsApp <b class="eqn-obr">*</b></span></label><span class="eqn-cel-l"><span class="eqn-cel-pais" title="Brasil">🇧🇷 +55</span><span class="eqn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.6 18.6z"/><path d="M9 8.8c.2-.6.7-.7 1-.6l.6 1.5-.6.8c.5 1 1.3 1.8 2.4 2.4l.8-.6 1.5.6c.1.4 0 .9-.6 1.1-2.7.6-5.7-2.4-5.1-5.2z"/></svg><input class="campo" id="celEq" name="celEq" data-i="celular" data-dig="${(ct?.cel || "").replace(/\D/g, "").length}" type="tel" inputmode="numeric" maxlength="16" value="${h(ct?.cel ? formatarCelular(ct.cel) : "")}" placeholder="(11) 98765-4321" autocomplete="off" /></span></span><small class="eqn-cel-st ${ct?.cel ? conferirCelular(ct.cel)[0] : ""}" aria-live="polite">${h(conferirCelular(ct?.cel || "")[1])}</small></div>
             <label class="eq-campo"><span>E-mail profissional <b class="eqn-obr">*</b></span><span class="eqn-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg><input class="campo" name="emailEq" type="email" inputmode="email" data-eqn-nome value="${h(ct?.email || "")}" placeholder="Ex.: joana@aion.com.br" autocomplete="off" /></span></label>
           </div>
           <div class="eqn-pv"><span class="eqn-pv-t">${IC_PF_OLHO}Prévia do perfil</span>
@@ -7801,9 +8310,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <div class="eqn-com-av"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10h.01M12 10h.01M16 10h.01M8.5 13.5h7"/></svg><p>Quando esta pessoa responde um comentário, os alunos veem este nome e esta foto no aplicativo, na área de membros. Vazio usa o nome oficial e a foto do perfil.</p></div>
           <div class="eqn-com-g">
             <div class="eqn-com-esq">
-              <label class="eq-campo"><span>Nome para comentários ${ajuda("É o nome que aparece no aplicativo dos alunos, na área de membros, quando a pessoa responde um comentário.")}</span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="nomeCom" data-eqn-com value="${h(pc?.nome || "")}" maxlength="60" placeholder="Ex.: Instrutor João" autocomplete="off" /></span></label>
+              <label class="eq-campo"><span>Nome para comentários <em class="eqn-opc">(opcional)</em> ${ajuda("É o nome que aparece no aplicativo dos alunos, na área de membros, quando a pessoa responde um comentário.")}</span><span class="eqn-ic">${IC_EQ.pessoa}<input class="campo" name="nomeCom" data-eqn-com value="${h(pc?.nome || "")}" maxlength="60" placeholder="Ex.: Instrutor João" autocomplete="off" /></span></label>
               <div class="eqn-sug"><span>Sugestões de nomes:</span><div>${SUG_COM.map((x) => `<button type="button" data-a="eqn-sug" data-v="${x}">${x}</button>`).join("")}</div></div>
-              <div class="eqn-com-foto"><span class="eqn-com-rot">Foto para comentários <b class="eqn-obr">*</b> ${ajuda("A foto que aparece ao lado das respostas dos comentários, no aplicativo dos alunos.")}</span>
+              <div class="eqn-com-foto"><span class="eqn-com-rot">Foto para comentários <em class="eqn-opc">(opcional)</em> ${ajuda("A foto que aparece ao lado das respostas dos comentários, no aplicativo dos alunos.")}</span>
                 <div class="eqn-foto"><span class="eqn-circ" id="eqnFotoCom">${fotoCom ? `<img src="${fotoCom}" alt="" />` : IC_EQ.pessoa}</span>
                   <div><button type="button" class="eqn-enviar" data-a="eqn-foto-com">${IC_PF.up}${fotoCom ? "Trocar foto" : "Enviar foto"}</button>${fotoCom ? `<button type="button" class="eqn-tirar" data-a="eqn-foto-com-tirar">Tirar foto</button>` : ""}<small>JPG, PNG ou WEBP. Fica quadrada (1:1). Dá para dar zoom, mover e centralizar.</small></div></div>
                 <a class="eqn-google" data-eqn-google href="${h(googleFotos(pc?.nome || ""))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span data-eqn-gtx>${pc?.nome ? `Ver fotos no Google para “${h(pc.nome)}”` : "Ver fotos no Google para o nome escolhido"}</span></a>
@@ -7814,7 +8323,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           </div>
         </div>
         ${v2 ? `<div class="eqn-pn eqn-acx" data-eqn-p="acx" hidden>
-          ${travado ? `<p class="cx-nota">${ce!.dono ? "O acesso do dono não muda: ele vê e edita tudo." : "O seu próprio acesso não pode ser mudado por você."}</p>` : ""}
+          ${travado ? `<p class="cx-nota">${ce!.dono ? "O acesso do dono não muda: ele vê e edita tudo." : "O seu acesso é definido pelo dono do painel; só ele pode mudar."}</p>` : ""}
+          ${ce?.eu ? `<div class="eqn-login"><div><b>E-mail de entrada e senha</b><span>Para trocar o e-mail com que você entra no painel ou a sua senha, use Minha segurança.</span></div><button type="button" class="eqn-enviar" data-a="seguranca">Abrir Minha segurança</button></div>` : ""}
           <div class="eqn-acx-ctl"${travado ? " hidden" : ""}>
           ${nova ? `<div class="cx-modo" role="group" aria-label="Como convidar"><button type="button" data-a="eqn-modo" data-v="link" aria-pressed="true">Convidar por link</button><button type="button" data-a="eqn-modo" data-v="email" aria-pressed="false">Convidar por e-mail</button><input type="hidden" name="modoEq" value="link" /></div>` : ""}
           <div class="eqn-acx-quem"><span><small>Nome</small><b data-eqn-acx-nome>—</b></span><span><small>E-mail</small><b data-eqn-acx-email>—</b></span></div>
@@ -7828,7 +8338,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
             <p class="cx-nota">Colaboradores e Histórico de acesso são só do dono. Minha conta e Minha segurança ficam para todos.</p></div>
           <p class="cx-rot">Produtos que a pessoa enxerga</p>
           <div class="cx-modo"><button type="button" data-a="eqn-prod" data-v="1" aria-pressed="${prodTodosAt}">Todos os produtos</button><button type="button" data-a="eqn-prod" data-v="0" aria-pressed="${!prodTodosAt}">Escolher produtos</button><input type="hidden" name="prodTodos" value="${prodTodosAt ? "1" : "0"}" /></div>
-          <div class="cx-prods" data-eqn-prods${prodTodosAt ? " hidden" : ""}>${S.cursos.map((c) => `<label><input type="checkbox" name="prodEq" value="${c.id}"${ce?.produtos?.includes(c.id) ? " checked" : ""} /> ${h(c.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>
+          <div class="cx-prods" data-eqn-prods${prodTodosAt ? " hidden" : ""}>${S.cursos.length ? `<label class="cx-prods-todos"><input type="checkbox" data-eqn-prodtodos${S.cursos.every((c) => ce?.produtos?.includes(c.id)) ? " checked" : ""} /> <b>Selecionar todos</b></label>` : ""}${S.cursos.map((c) => `<label><input type="checkbox" name="prodEq" value="${c.id}"${ce?.produtos?.includes(c.id) ? " checked" : ""} /> ${h(c.nome)}</label>`).join("") || `<p class="cx-nota">Nenhum produto cadastrado.</p>`}</div>
           </div>
         </div>` : ""}
         <div class="eq-mbts"><button type="button" class="al-botao" data-a="fechar">Cancelar</button><span style="flex:1"></span><button type="button" class="al-botao eqn-proxb" data-a="eqn-prox">Próximo →</button><button class="al-botao-ouro" data-eqn-salvar ${nova ? "hidden" : ""}>${IC_EQ.mais}${nova ? "Criar e copiar acesso" : "Salvar"}</button></div>
@@ -7867,6 +8377,15 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
           <span class="pbt-cores"><label class="cfg-ncor"><input type="color" name="cor" value="${h(b.cor || "#d4b170")}" /><span>Fundo</span></label><label class="cfg-ncor"><input type="color" name="corTexto" value="${h(b.corTexto || "#1a1206")}" /><span>Texto</span></label></span></div>
         <div class="eq-mbts"><button type="button" class="al-botao" data-a="fechar">Cancelar</button><button class="al-botao-ouro">${IC_EQ.mais}Salvar</button></div>
       </form>`;
+    } else if (m.tipo === "pcom-aviso") {
+      const IC_BAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>`;
+      corpo = `${cabModal(IC_BAL, "Configure o seu perfil dos comentários", "")}
+        <div class="pca">
+          <p class="pca-txt">Olá, ${h(primeiroNome(eu!.nome))}! Quando você responde um comentário, os alunos veem no aplicativo o <b>nome</b> e a <b>foto</b> deste perfil, ao lado da resposta.</p>
+          <div class="pca-ex"><span class="pca-av">${IC_EQ.pessoa}</span><div><b>Instrutor João</b><small>Resposta da equipe · agora</small><p>Que bom que gostou da aula! Qualquer dúvida, é só chamar.</p></div></div>
+          <ul class="pca-lista"><li>Escolha um nome para os alunos (ex.: “Instrutor João”, “Suporte AION”).</li><li>Envie uma foto quadrada, de rosto ou da marca.</li><li>Sem configurar, as respostas aparecem com o seu nome do cadastro.</li></ul>
+        </div>
+        <div class="rodape-modal"><button type="button" class="botao" data-a="meu-perfil-coment">Configurar agora</button><button type="button" class="botao-neutro grande" data-a="fechar">Agora não</button></div>`;
     } else if (m.tipo === "perfil") {
       const cor = ui.perfCor, [c1, c2] = (cor || "#e9d9b8").split(","), temFoto = !!S.fotos[eu!.id];
       const CORES = ["#e9d9b8", "#c9a25c", "#13284a", "#2f7a3a", "#7a2f3f", "#5b3f8a", "#1d6a7a", "#3a3833", "#c9a25c,#13284a", "#7a2f3f,#c9a25c"];
@@ -7946,6 +8465,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         if (d.v === "lixeira") carregarLixeira();
         window.scrollTo(0, 0);
         break;
+      case "celular": alternarCelLado(); render(); return;
       case "tema": {
         tema = tema === "claro" ? "escuro" : "claro"; try { localStorage.setItem(KT, tema); } catch { /* sem armazenamento */ }
         // A tela inteira passa de um tema para o outro de uma vez, num esmaecer suave.
@@ -7957,7 +8477,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       }
       case "login-modo":
         ui.erroLogin = ""; acesso.aviso = "";
-        if (d.v === "sair") { acesso.depois2fa = ""; acesso.modo = "email"; void api.sair().finally(() => render()); return; }
+        if (d.v === "sair") { semAcesso = false; acesso.depois2fa = ""; acesso.modo = "email"; void api.sair().finally(() => render()); return; }
         acesso.modo = d.v as seg.ModoLogin; ui.focar = d.v === "codigo" ? "loginCampo" : "emailCampo";
         break;
       case "seguranca":
@@ -8911,6 +9431,20 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         break;
       }
       case "mods-sel-limpar": ui.modSel.clear(); break;
+      case "lixo-sel": { const k = String(d.v); if (lixoSel.has(k)) lixoSel.delete(k); else lixoSel.add(k); break; }
+      case "lixo-sel-tudo": { if (lixo && lixoSel.size === lixo.length) lixoSel.clear(); else (lixo || []).forEach((x) => lixoSel.add(String(x.lote))); break; }
+      case "lixo-restaurar-sel": case "lixo-excluir-sel": {
+        const sel = (lixo || []).filter((x) => lixoSel.has(String(x.lote))); if (!sel.length) return;
+        const exc = a === "lixo-excluir-sel", n = sel.length, nomes = sel.slice(0, 3).map((x) => x.titulo).join(", ") + (n > 3 ? " e mais " + (n - 3) : "");
+        confirmar(exc ? { titulo: "Excluir de vez " + p(n, "item", "itens") + "?", texto: nomes + ". Saem da lixeira e não dá mais para restaurar.", palavra: "EXCLUIR", rotulo: "Excluir de vez" } : { titulo: "Restaurar " + p(n, "item", "itens") + "?", texto: nomes + ". Volta tudo o que foi apagado junto, no mesmo lugar de antes." }, async () => {
+          let ok = 0;
+          for (const x of sel) { try { await rpc(exc ? "lixeira_excluir" : "lixeira_restaurar", { p_lote: x.lote }); ok++; } catch { /* segue com os outros */ } }
+          await registrar(null, (exc ? "Excluiu de vez da lixeira: " : "Restaurou da lixeira: ") + sel.map((x) => x.titulo).join(", ").slice(0, 400));
+          lixoSel.clear(); carregarLixeira();
+          return ok === n ? p(n, exc ? "item excluído de vez." : "item restaurado.", exc ? "itens excluídos de vez." : "itens restaurados.") : `${ok} de ${n} concluídos; tente de novo os que faltaram.`;
+        });
+        break;
+      }
       case "lixo-restaurar": {
         const x = lixo?.find((y) => String(y.lote) === d.v); if (!x) return;
         confirmar({ titulo: "Restaurar " + x.titulo + "?", texto: "Volta tudo o que foi apagado junto (" + p(x.itens, "item", "itens") + "), no mesmo lugar de antes." }, async () => {
@@ -9222,6 +9756,15 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         a2.click(); toast(p(l.length, "comentário exportado", "comentários exportados") + "."); return;
       }
       case "com-vista": ui.comVista = d.v === "lista" ? "lista" : "grade"; break;
+      case "com-curtir": {
+        const id = String(d.id); const c = CURT_COM.get(id) || { n: 0, eu: false };
+        const novo = { n: Math.max(0, c.n + (c.eu ? -1 : 1)), eu: !c.eu }; CURT_COM.set(id, novo); render();
+        void supabase.rpc("alternar_curtida_comentario", { p_comentario: id }).then((r) => {
+          if (r.error) { CURT_COM.set(id, c); toast("Não deu para curtir agora. Tente de novo."); render(); return; }
+          if (!!r.data !== novo.eu) { CURT_COM.set(id, { n: Math.max(0, novo.n + (r.data ? 1 : -1)), eu: !!r.data }); render(); }
+        });
+        return;
+      }
       case "com-publicar": case "com-ocultar": {
         const k = S.comentarios.find((x) => x.id === d.id)!;
         const novo = a === "com-publicar" ? "publicado" : "oculto";
@@ -9551,6 +10094,52 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "apar-img-tirar": { const A = aparRascunho(); delete (A as Record<string, unknown>)[d.v]; delete previas["apar-" + d.v]; ui.sujo = { f: "cfg-aparencia", id: "" }; break; }
       case "mb-icone": { ui.estMenu = ""; const M = menuRascunho(); const b = M.botoes[Number(d.id)]; if (b) b.icone = d.v; ui.sujo = { f: "cfg-menu", id: "" }; break; }
       case "mb-vis": { const M = menuRascunho(); const b = M.botoes[Number(d.v)]; if (b && !FIXOS_MENU.has(b.id)) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-menu", id: "" }; break; }
+      case "ent-logo-editar": { const l = entRascunho().logo; if (l === "-") { toast("Sem logo. Use Trocar para escolher uma."); return; } void logoEditada(l || "/marca-aion.png"); return; }
+      case "ent-logo-trocar": void escolherImagem().then(async (f) => { if (!f) return; const r = await reduzirSeGrande(f, 1500); if (r) void logoEditada(r); }); return;
+      case "ent-logo-remover": void confirmarRemoverLogo(entRascunho().logo ? "A tela de entrada volta a usar a logo padrão do AIŌN." : "A tela de entrada fica sem logo. Para pôr uma de novo, use Trocar.").then((ok) => { if (!ok) return; const E = entRascunho(); if (E.logo) delete E.logo; else E.logo = "-"; ui.sujo = { f: "cfg-entrada", id: "" }; render(); }); return;
+      case "ent-fundo-trocar": void escolherImagem().then(async (f) => { if (!f) return; const r = await reduzirSeGrande(f, 1500); if (r) void fundoEditado(r); }); return;
+      case "ent-fundo-ajustar": { const im = visAtual("tela").img; if (im) void fundoEditado(im); return; }
+      case "ent-fundo-remover": void confirmarRemoverLogo("A tela de entrada volta para a cor de fundo.", "Remover a imagem?").then((ok) => { if (!ok) return; ui.exmPn = "vis:tela"; exmSet("img", ""); exmSet("imgInfo", ""); exmSet("tipo", "solido"); render(); }); return;
+      case "mcn-abrir": ui.mcNovo = { nome: "", busca: "", sel: [], para: d.v === "mb" ? "mb" : "" }; ui.focar = null; break;
+      case "mcn-fechar": ui.mcNovo = null; break;
+      case "mcn-aba": if (ui.mcNovo) { ui.mcNovo.aba = d.v; ui.mcNovo.busca = ""; } break;
+      case "mcn-limpa": if (ui.mcNovo) ui.mcNovo.sel = []; break;
+      case "mcn-marca": if (ui.mcNovo) { const A = new Set(ui.mcNovo.sel || []); if (A.has(d.v)) A.delete(d.v); else A.add(d.v); ui.mcNovo.sel = [...A]; } break;
+      case "mcn-todas": if (ui.mcNovo) { const ids = [...document.querySelectorAll<HTMLButtonElement>(".mcn-lista [data-a='mcn-marca']:not([disabled])")].map((b) => b.dataset.v || ""); const A = new Set(ui.mcNovo.sel || []); const tudo = ids.every((x) => A.has(x)); ids.forEach((x) => (tudo ? A.delete(x) : A.add(x))); ui.mcNovo.sel = [...A]; } break;
+      case "mcn-criar": { const N = ui.mcNovo; if (!N) return; const sel = N.sel || []; if (!sel.length) { toast("Marque a que o botão vai ficar vinculado."); return; }
+        const lim = N.para === "mb" ? 18 : 30, nome = (N.nome.trim() || (sel.length === 1 ? alvoMC(sel[0]).replace(/^(Categoria|Curso|Aula): /, "").split(" · ")[0] : "")).slice(0, lim); if (!nome) { toast("Escreva o nome do botão."); return; }
+        if (N.para === "mb") { const MB = menuRascunho(); MB.botoes.push({ id: "alvo-" + Date.now().toString(36), rotulo: nome, icone: "presentes", visivel: true, alvos: sel }); ui.mcNovo = null; ui.sujo = { f: "cfg-menu", id: "" }; toast("Botão criado. Clique em Salvar alterações."); break; }
+        const id = sel.length === 1 ? sel[0] : "grupo:" + Date.now().toString(36);
+        const M = mcRascunho(); M.itens.push({ id, rotulo: nome, icone: "", visivel: true, ...(sel.length > 1 ? { alvos: sel } : {}) }); M.fora = (M.fora || []).filter((x) => x !== id); ui.mcNovo = null; ui.sujo = { f: "cfg-mcentral", id: "" }; toast("Botão criado. Clique em Salvar."); break; }
+      case "mc-sec": ui.mcSec = d.v; ui.exmPn = ""; break;
+      case "mb-sec": ui.mbSec = d.v; ui.mbPn = ""; break;
+      case "mbx-pn": ui.mbPn = ui.mbPn === d.v ? "" : d.v; break;
+      case "mb-cancelar": ui.menuCfg = null; ui.sujo = null; toast("Alterações descartadas."); break;
+      case "mc-cancelar": ui.mcCfg = null; ui.exmPn = ""; ui.sujo = null; toast("Alterações descartadas."); break;
+      case "mc-exibir": { const M = mcRascunho(); M.exibir = M.exibir === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-vis": { const M = mcRascunho(), b = M.itens[Number(d.v)]; if (b) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-remover": { const M = mcRascunho(), [x] = M.itens.splice(Number(d.v), 1); if (x && !x.id.startsWith("link:")) M.fora = [...new Set([...(M.fora || []), x.id])]; ui.sujo = { f: "cfg-mcentral", id: "" }; toast("Excluído do menu. Clique em Salvar alterações."); break; }
+      case "mc-novo": { const M = mcRascunho(), id = d.v; if (!M.itens.some((x) => x.id === id)) M.itens.push({ id, rotulo: id === "tudo" ? "Tudo" : S.catsAba.find((k) => "cat:" + k.id === id)?.nome || "Botão", icone: id === "tudo" ? "tudo" : "", visivel: true }); M.fora = (M.fora || []).filter((x) => x !== id); ui.estMenu = ""; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-add": { ui.estMenu = ""; const M = mcRascunho(); M.itens.push({ id: "link:https://", rotulo: "Novo link", icone: "estrela", visivel: true }); ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-ic": { const [i, k] = d.v.split(":"); const M = mcRascunho(), b = M.itens[Number(i)]; if (b) b.icone = k || ""; ui.estMenu = ""; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "mc-cores-padrao": { mcRascunho().cores = {}; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
+      case "ent-sec": ui.entSec = d.v; ui.exmPn = ""; break;
+      case "ent-prox": case "ent-volta": { const i = Math.max(0, PASSOS_ENT.findIndex(([k]) => k === ui.entSec)); ui.entSec = PASSOS_ENT[Math.min(PASSOS_ENT.length - 1, Math.max(0, i + (a === "ent-prox" ? 1 : -1)))][0]; ui.exmPn = ""; break; }
+      case "ent-cancelar": ui.entCfg = null; ui.exmPn = ""; ui.sujo = null; toast("Alterações descartadas."); break;
+      case "ent-selos": { const E = entRascunho(); E.selos = E.selos === "nao" ? "sim" : "nao"; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
+      case "ent-corrigir": { const E = entRascunho() as Record<string, string>, k = d.v, o = (E[k] ?? "").trim(); if (!o) { toast("Escreva o texto primeiro."); return; } let n = corrigirTexto(o); if (!/[.!?…]$/.test(o)) n = n.replace(/[.]$/, ""); if (o === o.toUpperCase()) n = n.toUpperCase(); E[k] = n; ui.sujo = { f: "cfg-entrada", id: "" }; toast(n === o ? "O texto já está certo." : "Texto corrigido."); break; }
+      case "ent-est": case "ent-vis": { const id = (a === "ent-est" ? "txt:" : "vis:") + d.v; if (ui.exmPn === id) { ui.exmPn = ""; break; } const E = exmCtx().store; ui.exmPn = id; ui.exmAntes = JSON.stringify(a === "ent-est" ? E.est?.[d.v] ?? null : E.vis?.[d.v] ?? null); break; }
+      case "exm-aplicar": ui.exmPn = ""; break;
+      case "exm-cancelar": case "exm-reset": { const [tipo, k] = ui.exmPn.split(":"), C = exmCtx(), E = C.store, alvo = tipo === "txt" ? (E.est = E.est || {}) : (E.vis = E.vis || {}); const antes = a === "exm-cancelar" ? JSON.parse(ui.exmAntes || "null") : null; if (antes) (alvo as Record<string, unknown>)[k] = antes; else delete (alvo as Record<string, unknown>)[k]; if (a === "exm-cancelar") ui.exmPn = ""; ui.sujo = { f: C.f, id: "" }; break; }
+      case "exm-set": { const [c, v] = d.v.split(/:(.*)/s); const [tipo, k] = ui.exmPn.split(":");
+        if (c === "estilo") { exmSet("n", v === "n" ? !estAtual(k).n : false); exmSet("i", v === "i" ? !estAtual(k).i : false); }
+        else if (c === "sh" || c === "icone") exmSet(c, tipo === "txt" ? !estAtual(k)[c as "sh"] : c === "icone" ? visAtual(k).icone === false : !visAtual(k).sh);
+        else if (c === "preset") { const pr = DEG_PRONTOS[Number(v)]; if (pr) { exmSet("tipo", "degrade"); exmSet("fundo", pr[0]); exmSet("fundo2", pr[1]); } }
+        else if (c === "tipo" && v === "degrade" && !visAtual(k).fundo2) { exmSet("tipo", v); exmSet("fundo2", "#000000"); exmSet("ang", 180); }
+        else exmSet(c, /^-?\d+$/.test(v) ? Number(v) : v);
+        break; }
+      case "ent-limpar": { const E = entRascunho(); delete (E as Record<string, string>)[d.v]; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
+      case "ent-padrao": { ui.entCfg = {}; ui.sujo = { f: "cfg-entrada", id: "" }; break; }
       case "mb-remover": { const M = menuRascunho(); M.botoes.splice(Number(d.v), 1); ui.sujo = { f: "cfg-menu", id: "" }; break; }
       case "mb-editar": ui.modal = { tipo: "mb", id: d.v }; break;
       case "pcat-vis": {
@@ -9563,7 +10152,11 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "cfg-logo-img": arquivoLogo.click(); return;
       case "cfg-logo-tirar": { const f = document.querySelector<HTMLFormElement>("#cfgInicio"); const x = f?.querySelector<HTMLInputElement>('input[name="marcaLogo"]'); if (x) { x.value = ""; delete previas["cfg-logo"]; ui.sujo = { f: "cfg-inicio", id: "" }; const pv = f?.querySelector("[data-logo-prev]"); if (pv) pv.innerHTML = "<em>Nenhuma logo enviada</em>"; el.remove(); atualizarPreviaCfg(); } return; }
       case "cfg-banner-tirar": { const f = document.querySelector<HTMLFormElement>("#cfgInicio"); const x = f?.querySelector<HTMLInputElement>('input[name="bannerImg"]'); if (x) { x.value = ""; delete previas["cfg-banner"]; ui.sujo = { f: "cfg-inicio", id: "" }; atualizarPreviaCfg(); el.remove(); } return; }
-      case "perfil-abrir": {
+      case "perfil-abrir": case "meu-perfil-coment": {
+        ui.estMenu = ""; ui.modal = null;
+        void abrirMeuPerfil(a === "meu-perfil-coment" ? "coment" : "perfil"); return;
+      }
+      case "perfil-cor-abrir": {
         ui.estMenu = ""; ui.perfCor = eu!.cor || ""; ui.perfVerCod = false; ui.perfCod = ""; ui.modal = { tipo: "perfil" };
         void supabase.from("credenciais").select("codigo").eq("aluna_id", eu!.id).maybeSingle().then((r) => { ui.perfCod = r.data?.codigo ?? ""; });
         break;
@@ -9740,7 +10333,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
             }
           } else if (f === "esqueci-senha") {
             erro = await seg.enviarLinkDeSenha(v("email"));
-            if (!erro) acesso.aviso = "Se este e-mail for de alguém da equipe, o link chega em alguns minutos. Confira também a caixa de spam.";
+            if (!erro) acesso.aviso = "Se este e-mail tiver uma conta, você vai receber um link para criar uma nova senha. Confira também a caixa de spam.";
           } else if (f === "confirmar-2fa") {
             erro = await seg.confirmar2fa(v("codigo"));
             if (!erro) {
@@ -9770,13 +10363,14 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         if ((f === "criar-login" || f === "trocar-email") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("email"))) { toast("O e-mail deve ser válido."); return; }
         if (f === "trocar-email" && v("email").toLowerCase() === (segInfo?.email || "").toLowerCase()) { toast("Este já é o seu e-mail de entrada."); return; }
         if (f === "trocar-email" && !campoV("senha_atual")) { toast("Digite sua senha atual para trocar o e-mail."); return; }
+        if (f === "trocar-senha" && !campoV("senha_atual")) { toast("Digite sua senha atual."); return; }
         if (f === "ativar-2fa" && v("codigo").length !== 6) { toast("Digite os 6 números do aplicativo."); return; }
         const marcadas = [...form.querySelectorAll<HTMLInputElement>('input[name="acao"]:checked')].map((x) => x.value);
         // Sem redesenhar enquanto salva: se der erro, o que a pessoa digitou continua nos campos.
         ocupado = true; const btSalvar = form.querySelector<HTMLButtonElement>("button.botao"); if (btSalvar) btSalvar.disabled = true;
         void (async () => {
           const erro = f === "criar-login" ? await seg.criarLogin(v("email"), senha)
-            : f === "trocar-senha" ? await seg.trocarSenha(senha)
+            : f === "trocar-senha" ? await seg.trocarSenhaComAtual(senha, campoV("senha_atual"))
             : f === "trocar-email" ? await seg.trocarEmail(v("email"), campoV("senha_atual"))
             : f === "seg-prefs" ? await seg.salvarPrefs2fa(marcadas)
             : await seg.ativar2fa(segInfo?.novoFator ?? "", v("codigo"));
@@ -10023,10 +10617,31 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         });
         return;
       }
+      case "cfg-mcentral": {
+        const M = mcRascunho();
+        const itens = M.itens.filter((x) => !x.id.startsWith("link:") || /^https?:\/\/\S+$/.test(x.id.slice(5))).map((x) => ({ id: x.id, rotulo: x.rotulo.trim(), icone: x.icone || "", visivel: x.visivel !== false }));
+        const salvar = { est: M.est && Object.keys(M.est).length ? M.est : undefined, vis: M.vis && Object.keys(M.vis).length ? M.vis : undefined, fora: M.fora || [], exibir: M.exibir !== false, max: M.max || 0, tamanho: M.tamanho || "medio", itens, cores: M.cores && Object.keys(M.cores).length ? M.cores : null };
+        void executar(async () => { falhou(await cfgUpdate({ menu_central: salvar })); await registrar(null, "Mudou o menu central do Início do app"); ui.mcCfg = null; ui.sujo = null; return "Menu central salvo."; });
+        return;
+      }
+      case "cfg-entrada": {
+        const E = entRascunho(), limpo: Entrada = {};
+        for (const [k, val] of Object.entries(E)) { if (!(k in ENTRADA_PADRAO) || typeof val !== "string") continue; const t = val.trim(); if (t || (TEXTOS_ENTRADA as readonly string[]).includes(k)) (limpo as Record<string, string>)[k] = t.slice(0, 300); }
+        // Estilos dos textos e visual das partes: só os que existem no padrão.
+        const so = <T,>(o: Record<string, T> | undefined, base: Record<string, unknown>) => { const r: Record<string, T> = {}; for (const [k, v] of Object.entries(o || {})) if (k in base && v && typeof v === "object") r[k] = v; return Object.keys(r).length ? r : undefined; };
+        const est = so(E.est, EST_BASE), vis = so(E.vis, VIS_BASE); if (est) limpo.est = est; if (vis) limpo.vis = vis;
+        void executar(async () => {
+          falhou(await supabase.from("configuracoes").update({ entrada: limpo }).not("id", "is", null).select("id"));
+          await registrar(null, "Mudou o menu inicial (tela de entrada) do app");
+          entSalvo = limpo; ui.entCfg = null; ui.sujo = null;
+          return "Menu inicial salvo.";
+        });
+        return;
+      }
       case "cfg-menu": {
         const M = menuRascunho();
         if (M.botoes.filter((b) => b.visivel !== false).length > 6) { toast("O menu cabe até 6 botões visíveis."); return; }
-        const botoes = M.botoes.map((b) => ({ id: b.id, rotulo: b.rotulo.trim() || "Botão", icone: b.icone, ...(b.cor ? { cor: b.cor } : {}), ...(b.url ? { url: b.url } : {}), visivel: b.visivel !== false }));
+        const botoes = M.botoes.map((b) => ({ id: b.id, rotulo: b.rotulo.trim() || "Botão", icone: b.icone, ...(b.cor ? { cor: b.cor } : {}), ...(b.url ? { url: b.url } : {}), ...(b.alvos?.length ? { alvos: b.alvos } : {}), visivel: b.visivel !== false }));
         const cores = JSON.stringify(M.cores) === JSON.stringify(CORES_MENU_PADRAO) ? null : M.cores;
         void executar(async () => {
           falhou(await cfgUpdate({ menu_botoes: botoes, menu_estilo: M.estilo, menu_cores: cores, menu_tamanho: M.tamanho }));
@@ -10344,7 +10959,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         const codigo = form.elements.namedItem("codigo") ? v("codigo").trim() : "";
         const perms = permsDoForm(form), permsSup = permsSupDoForm(form);
         if (nome.length < 2 || (form.elements.namedItem("snome") && !v("snome"))) { toast("Preencha o nome e o sobrenome."); return; }
-        { const cl = v("celEq").replace(/\D/g, ""); if (cl && (cl.length < 10 || cl.length > 11)) { toast("Confira o celular: (00) 00000-0000."); return; } const em = v("emailEq"); if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast("Confira o e-mail."); return; } }
+        { const cl = v("celEq").replace(/\D/g, ""); if (cl && conferirCelular(cl)[0] !== "ok") { toast("Celular / WhatsApp: " + conferirCelular(cl)[1]); return; } const em = v("emailEq"); if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast("Confira o e-mail."); return; } }
         if (codigo && !/^\d{4,6}$/.test(codigo)) { toast("O código tem de 4 a 6 números."); return; }
         if (S.equipe.some((x) => x.login === login && x.id !== e.id)) { toast("Esse login já está na equipe."); return; }
         const antes = { nome: e.nome, login: e.login, papel: e.papel === "Administrador" ? "admin" : e.papel === "Dono" ? "dono" : "suporte", codigo: e.codigo ?? "" };
@@ -10362,7 +10977,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         return;
       }
       case "colab-editar": {
-        const ce = colabEd; if (!ce || ce.id !== id) { toast("Abra de novo o Editar dados."); return; }
+        // Os dados de quem está sendo editado: da janela aberta ou, se se perderam, de novo da lista.
+        const ce: ColabInfo | null = colabEd && colabEd.id === id ? colabEd : CX.porId(id) || (eu && id === eu.id ? { id, nome: eu.nome, email: "", papel: "", acesso: eu.acesso || null, areas: eu.areas || {}, funcao: null, produtos: null, bloqueado: false, pendente: false, ultimo: null, dono: souPrincipal(), eu: true } : null);
+        if (!ce) { toast("Não encontrei esta pessoa na lista. Feche e abra de novo."); return; }
         { const fa = eqnFalta(form); if (fa) { toast(fa.msg); form.querySelector<HTMLElement>(`[data-a="eqn-aba"][data-v="${fa.etapa}"]`)?.click(); return; } }
         const nome = (v("pnome") + " " + v("snome")).trim(), travado = ce.dono || ce.eu;
         const tipo = v("tipoEq") || "personalizado", funcao = v("funcaoEq") === "__outro" ? v("funcaoOutro").slice(0, 40) : v("funcaoEq");
@@ -10371,7 +10988,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         const prods = v("prodTodos") === "1" ? null : [...form.querySelectorAll<HTMLInputElement>('input[name="prodEq"]:checked')].map((x) => x.value);
         if (!travado && prods && !prods.length) { toast("Escolha pelo menos um produto, ou marque Todos os produtos (etapa Acesso)."); form.querySelector<HTMLElement>('[data-a="eqn-aba"][data-v="acx"]')?.click(); return; }
         void executar(async () => {
-          if (nome !== ce.nome) await chamarFuncao("colaboradores", { acao: "salvar_nome", id, nome });
+          if (nome !== ce.nome) { if (ce.eu) { await rpc("salvar_meu_nome", { p_nome: nome }); if (eu) eu.nome = nome; } else await chamarFuncao("colaboradores", { acao: "salvar_nome", id, nome }); }
+          // O e-mail profissional é também o e-mail de entrada: o dono corrige o de quem é da equipe.
+          if (!ce.eu && v("emailEq") && v("emailEq").toLowerCase() !== (ce.email || "").toLowerCase()) await chamarFuncao("colaboradores", { acao: "salvar_email", id, email: v("emailEq") });
           { const ca = CONTATO_EQ.get(id), cel = v("celEq").replace(/\D/g, ""); if (cel !== (ca?.cel || "") || v("emailEq").toLowerCase() !== (ca?.email || "") || v("obsEq") !== (ca?.obs || "")) { await rpc("salvar_contato_colaborador", { p_id: id, p_celular: cel, p_email: v("emailEq"), p_obs: v("obsEq") }); CONTATO_EQ.set(id, { cel, email: v("emailEq").toLowerCase(), obs: v("obsEq") }); } }
           { const nc = v("nomeCom"), fc = v("fotoCom"), pa = PERFIL_COM.get(id); if (nc !== (pa?.nome || "") || fc !== (pa?.foto || "")) { await rpc("salvar_perfil_comentario", { p_id: id, p_nome: nc, p_foto: fc || null }); PERFIL_COM.set(id, { nome: nc, foto: fc }); } }
           if (fotoNova) { const fp = fotoNova; fotoNova = null; await rpc("salvar_foto_aluna", { p_aluna: id, p_foto: fp.foto, p_original: fp.original, p_ajuste: fp.ajuste }); fotosCache[id] = fp.foto; S.fotos[id] = fp.foto; }
@@ -10379,10 +10998,11 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
             if ((funcao || "") !== (ce.funcao || "")) await chamarFuncao("colaboradores", { acao: "salvar_funcao", id, funcao: funcao || null });
             await chamarFuncao("colaboradores", { acao: "salvar_acesso", id, acesso: tipo, areas, produtos: prods });
           }
-          await registrar(null, "Editou os dados de " + nome + " na equipe", ["equipe", id]);
+          await registrar(null, ce.eu ? "Editou o próprio perfil" : "Editou os dados de " + nome + " na equipe", ["equipe", id]);
           ui.modal = null; colabEd = null; ui.sujo = null; CX.recarregar();
-          return { msg: "Dados de " + nome + " salvos.", texto: "edição de " + nome + " na equipe" };
-        });
+          { const pe = S.equipe.find((x) => x.id === id); if (pe) pe.nome = nome; }
+          return { msg: ce.eu ? "Seu perfil foi salvo." : "Dados de " + nome + " salvos.", texto: "edição de " + nome + " na equipe" };
+        }, true);
         return;
       }
       case "equipe-add": {
@@ -10468,7 +11088,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- alterações não salvas ---------- */
   const NAO_RASTREIA = new Set(["entrar", "confirmar", "lote"]);
   const CANCELA = new Set(["pm-cancelar", "fechar", "cancelar-edicao", "curso-cancelar", "aula-add-cancelar", "com-responder-cancelar", "voltar-sem-salvar"]);
-  const LIVRE = new Set(["pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
+  const LIVRE = new Set(["mcn-aba", "mbx-pn", "mb-sec", "mb-cancelar", "mcn-abrir", "mcn-fechar", "mcn-marca", "mcn-todas", "mcn-limpa", "mcn-criar", "mc-novo", "mc-sec", "mc-cancelar", "mc-exibir", "mc-vis", "mc-remover", "mc-add", "mc-ic", "mc-cores-padrao", "ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
   function marcarSujo(t: HTMLElement) {
     const fm = t.closest?.<HTMLFormElement>("form[data-f]");
     if (fm && !NAO_RASTREIA.has(fm.dataset.f!)) ui.sujo = { f: fm.dataset.f!, id: fm.dataset.id || "" };
@@ -10662,7 +11282,9 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
     if (t.hasAttribute("data-com-busca")) { ui.comBusca = t.value; ui.comPag = 1; render(); return; }
     if (t.hasAttribute("data-cur-al-busca")) { ui.curAlBusca = t.value; ui.csPag = 1; render(); return; }
     if (t.dataset.contaMax) { const em = t.parentElement?.querySelector(".cs-conta"); if (em) em.textContent = t.value.length + "/" + t.dataset.contaMax; }
-    if (t.dataset.i === "celular") { t.value = formatarCelular(t.value); return; }
+    if (t.dataset.i === "celular") { mascaraCelular(t, e); return; }
+    if (t.hasAttribute("data-eqn-prodtodos")) { t.closest("[data-eqn-prods]")?.querySelectorAll<HTMLInputElement>('input[name="prodEq"]').forEach((x) => { x.checked = t.checked; }); return; }
+    if (t.name === "prodEq") { const box = t.closest("[data-eqn-prods]"); const tt = box?.querySelector<HTMLInputElement>("[data-eqn-prodtodos]"); if (box && tt) tt.checked = [...box.querySelectorAll<HTMLInputElement>('input[name="prodEq"]')].every((x) => x.checked); }
     if (t.id === "confirmaPalavra") (document.getElementById("confirmaBotao") as HTMLButtonElement).disabled = t.value.trim().toUpperCase() !== t.dataset.palavra;
   });
   // A lista de categorias do curso fecha ao clicar fora dela.
@@ -11047,6 +11669,11 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       if (a1 >= 0 && b1 >= 0 && a1 !== b1) { const nova = S.versiculos.slice(); const [k] = nova.splice(a1, 1); nova.splice(b1, 0, k); void executar(async () => { for (let i = 0; i < nova.length; i++) falhou(await supabase.from("versiculos").update({ ordem: i + 1 }).eq("id", nova[i].id).select("id").single()); return "Ordem dos versículos salva."; }); } else render();
       return;
     }
+    if (ui.arrasto.startsWith("mc:") && t.dataset.arrasta?.startsWith("mc:")) {
+      const de = Number(ui.arrasto.slice(3)), para = Number(t.dataset.arrasta.slice(3)); ui.arrasto = null;
+      if (de !== para) { const M = mcRascunho(); const [k] = M.itens.splice(de, 1); M.itens.splice(para, 0, k); ui.sujo = { f: "cfg-mcentral", id: "" }; }
+      render(); return;
+    }
     if (ui.arrasto.startsWith("mb:") && t.dataset.arrasta?.startsWith("mb:")) {
       const de = Number(ui.arrasto.slice(3)), para = Number(t.dataset.arrasta.slice(3)); ui.arrasto = null;
       if (de !== para) { const M = menuRascunho(); const [k] = M.botoes.splice(de, 1); M.botoes.splice(para, 0, k); ui.sujo = { f: "cfg-menu", id: "" }; }
@@ -11119,6 +11746,13 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       const dadosP = lerTudo(euP);
       dadosP.catch(() => {});
       eu = await euP;
+      // Central (0145): a conta é a mesma de todos os painéis; sem o AION ADM, não entra aqui (e não sai da Central).
+      if (eu) {
+        const { data: tem } = await supabase.rpc("tem_acesso_painel", { p_slug: "aion-adm", p_nivel: "ver" });
+        if (tem !== true) { eu = null; semAcesso = true; return; }
+        semAcesso = false;
+        void supabase.rpc("registrar_entrada_painel", { p_slug: "aion-adm" }).then(() => {});
+      }
       if (!eu) {
         if (acabouDeEntrar) ui.erroLogin = "Este acesso não é da equipe do painel.";
         await api.sair();
@@ -11133,10 +11767,10 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       try { if (ui.tab === "cursoNovo" || sessionStorage.getItem("aion-cn-aberto") === "1") await voltarRascCn(); } catch { /* ignora */ }
       cnPronto = true;
       void supabase.rpc("contatos_equipe").then((r) => { if (r.error) return; for (const x of (r.data ?? []) as { id: string; celular: string | null; email: string | null; observacao: string | null }[]) CONTATO_EQ.set(x.id, { cel: x.celular || "", email: x.email || "", obs: x.observacao || "" }); });
-      void supabase.rpc("perfis_comentario_equipe").then((r) => { if (r.error) return; for (const x of (r.data ?? []) as { id: string; nome_comentario: string | null; foto_comentario: string | null }[]) PERFIL_COM.set(x.id, { nome: x.nome_comentario || "", foto: x.foto_comentario || "" }); });
+      void supabase.rpc("perfis_comentario_equipe").then((r) => { if (r.error) return; setTimeout(avisoPerfilComent, 600); for (const x of (r.data ?? []) as { id: string; nome_comentario: string | null; foto_comentario: string | null }[]) PERFIL_COM.set(x.id, { nome: x.nome_comentario || "", foto: x.foto_comentario || "" }); });
       void supabase.from("profiles").select("cor_perfil").eq("id", eu.id).maybeSingle().then((r) => { if (eu && r.data?.cor_perfil) { eu.cor = r.data.cor_perfil; render(); } });
       ligarSinal();
-      seg.esquecerPrefs(); lerSegEq(); lerNotif(); lerEtq();
+      seg.esquecerPrefs(); lerSegEq(); lerNotif(); lerCurtCom(); lerEtq();
       void carregarFotos().then((ok) => { if (ok && eu) { S.fotos = fotosCache; render(); } });
       if (ui.primeiraVez) {
         ui.primeiraVez = false;
