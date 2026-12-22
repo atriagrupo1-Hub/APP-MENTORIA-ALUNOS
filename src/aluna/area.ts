@@ -424,7 +424,7 @@ export function montar(raiz: HTMLElement) {
     }).join("")}</nav>`;
   }
   const navPres = () => { const a = abaAtual(); return a ? "aba:" + a.id : "presentes"; };
-  const navAtual = () => { const t = ({ modulo: S.origemMod || "inicio", aula: S.origemMod || "inicio", presente: "presentes", opcao: "presentes", categoria: "presentes", cursoPres: "presentes", leitor: "presentes", jornada: (S.jornadaDe && S.jornadaDe.tela) || "perfil" })[S.tela] || S.tela; return t === "presentes" ? navPres() : t; };
+  const navAtual = () => { const t = ({ modulo: S.origemMod || "inicio", aula: S.origemMod || "inicio", presente: "presentes", opcao: "presentes", categoria: "presentes", cursoPres: "presentes", leitor: "presentes", jornada: (S.jornadaDe && S.jornadaDe.tela) || "perfil", meuEspaco: "perfil" })[S.tela] || S.tela; return t === "presentes" ? navPres() : t; };
   const NOME_ORIGEM = { inicio: "Início", modulos: "Módulos", perfil: "Perfil", presentes: "Presentes" };
   const avTopo = () => (S.foto ? `<img src="${S.foto}" alt="" />` : h((S.nome || "?").trim().charAt(0).toUpperCase()));
   const avCom = (nome, cor, foto, pq) => foto
@@ -458,7 +458,7 @@ export function montar(raiz: HTMLElement) {
     if (!S.entrou && S.saiu) { document.body.classList.add("sem-nav"); app.innerHTML = telaSaiu(); return; }
     if (!S.entrou || (PREVIA && S.previaEntrada)) { document.body.classList.add("sem-nav"); app.innerHTML = telaEntrada(); return; }
     document.body.classList.remove("sem-nav");
-    const telas = { meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor, mcGrupo: telaMcGrupo };
+    const telas = { meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor, mcGrupo: telaMcGrupo, meuEspaco: telaMeuEspaco };
     if (!telas[S.tela]) S.tela = "inicio";
     const n = navAtual();
     app.innerHTML = `
@@ -1993,17 +1993,21 @@ export function montar(raiz: HTMLElement) {
   }
   /** Ícones e ações dos botões do Perfil (Configurações → Perfil no painel). */
   const IC_PERFIL = {
+    meus_cursos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>',
     configurar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     onde_parei: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     sair: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 7V4.5H4.5v15H14V17"/><path d="M20 12H10M16.5 8.5L20 12l-3.5 3.5"/></svg>',
     link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5L11 13M17 13.5v5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/></svg>',
   };
-  const ACAO_PERFIL = { configurar: "abrir-config", onde_parei: "jornada", sair: "sair" };
+  const ACAO_PERFIL = { meus_cursos: "meu-espaco", configurar: "abrir-config", onde_parei: "jornada", sair: "sair" };
   function perfilConfigurado() {
     const P = (D && D.inicio && D.inicio.perfil) || { titulo: "Seu perfil", saudacao: "{nome_completo}", imagem: "nenhum", texto: "", layout: "padrao", botoes: [] };
     const primeiro = (S.nome || "").trim().split(/\s+/)[0] || "";
     const saud = (P.saudacao ?? "{nome_completo}").replace(/\{nome_completo\}/g, S.nome || "").replace(/\{nome\}/g, primeiro);
-    const bts = (P.botoes && P.botoes.length ? P.botoes : [{ id: "configurar", rotulo: "Configurar", visivel: true }, { id: "onde_parei", rotulo: "Onde parei", visivel: true }, { id: "sair", rotulo: "Sair da área de membros", visivel: true }]).filter((b) => b.visivel !== false);
+    const bts0 = (P.botoes && P.botoes.length ? P.botoes : [{ id: "configurar", rotulo: "Configurar", visivel: true }, { id: "onde_parei", rotulo: "Onde parei", visivel: true }, { id: "sair", rotulo: "Sair da área de membros", visivel: true }]);
+    // "Meus cursos" (Meu espaço) fica sempre no Perfil; sem posição salva, é o primeiro.
+    const bts = (bts0.some((b) => b.id === "meus_cursos") ? bts0 : [{ id: "meus_cursos", rotulo: "Meus cursos", visivel: true }, ...bts0]).filter((b) => b.visivel !== false);
+    if (!ME.carregado && !ME.carregando) void carregarMeuEspaco();
     const foto = P.imagem === "foto" ? `<div class="pf-foto-al"><button class="pf-foto-circ" data-a="escolher-foto" aria-label="Trocar sua foto">${S.foto ? `<img src="${h(S.foto)}" alt="" />` : `<span>${h((S.nome || "?").trim()[0] || "?")}</span>`}<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></button></div>`
       : P.imagem === "icone" ? `<div class="pf-foto-al"><span class="pf-foto-circ pf-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></svg></span></div>` : "";
     return `
@@ -2015,10 +2019,118 @@ export function montar(raiz: HTMLElement) {
           const dentro = `${ic}<span>${h(b.rotulo)}</span><b aria-hidden="true">›</b>`;
           const cor = (b.cor ? "background:" + h(b.cor) + ";" : "") + (b.corTexto ? "color:" + h(b.corTexto) + ";" : ""), st = cor ? ` style="${cor}"` : "";
           if (b.id === "notificacoes") return S.notifOn ? "" : `<div class="np-card"${st}><span class="np-csino">${SINO}</span><span class="np-ctxt"><b>${h(b.rotulo)}</b><em>Desativados. Ative para saber quando liberar.</em></span><button class="np-cbt" data-a="notif-ativar">Ativar</button></div>`;
+          if (b.id === "meus_cursos") { const L = meusCursos(), nv = L.filter((x) => x.novo).length; return `<button class="pf-al-bt pf-meus" data-a="meu-espaco"${st}>${ic}<span>${h(b.rotulo)}<em>${p(L.length, "conteúdo", "conteúdos")}${nv ? " · " + p(nv, "novo", "novos") : ""}</em></span><b aria-hidden="true">›</b>${nv ? `<i class="pf-novo">${nv} ${nv > 1 ? "NOVOS" : "NOVO"}</i>` : ""}</button>`; }
           return b.url ? `<a class="pf-al-bt" href="${h(b.url)}" target="_blank" rel="noopener"${st}>${dentro}</a>` : ACAO_PERFIL[b.id] ? `<button class="pf-al-bt${b.id === "sair" ? " sair" : ""}" data-a="${ACAO_PERFIL[b.id]}"${st}>${dentro}</button>` : "";
         }).join("")}</div>
         ${P.texto ? `<p class="pf-al-txt">${h(P.texto)}</p>` : ""}
       </div>`;
+  }
+  /* ---------- Meu espaço (Perfil → Meus cursos): o que o aluno tem e o que ele comentou ---------- */
+  // Só leitura do banco: datas das liberações dele (acessos) e os comentários dele (0159). Nada fica guardado no navegador.
+  const ME = { carregado: false, carregando: false, datas: new Map(), coments: null, aba: "cursos", fil: "recentes", filC: "recentes" };
+  async function carregarMeuEspaco(forcar) {
+    if (ME.carregando || (ME.carregado && !forcar)) return;
+    ME.carregando = true;
+    try {
+      const { data: ses } = await supabase.auth.getSession(); const uid = ses && ses.session && ses.session.user && ses.session.user.id;
+      const [ac, cm] = await Promise.all([
+        uid ? supabase.from("acessos").select("produto_id, categoria_id, modulo_id, aula_id, presente_id, concedido_em, abre_em").eq("aluna_id", uid) : Promise.resolve({ data: [] }),
+        supabase.rpc("meu_espaco_comentarios"),
+      ]);
+      const dt = new Map(), agora = Date.now();
+      for (const a of ac.data || []) {
+        const t = Math.max(Date.parse(a.concedido_em || "") || 0, a.abre_em && Date.parse(a.abre_em) <= agora ? Date.parse(a.abre_em) : 0);
+        for (const k of [a.produto_id, a.categoria_id, a.modulo_id, a.aula_id, a.presente_id]) if (k && t > (dt.get(k) || 0)) dt.set(k, t);
+      }
+      ME.datas = dt;
+      // Uma linha por comentário, com as respostas juntas.
+      const porId = new Map();
+      for (const c of cm.data || []) {
+        let x = porId.get(c.id); if (!x) { x = { id: c.id, aula: c.aula_id, texto: c.texto, em: c.criado_em, pendente: c.status !== "publicado", curtido: !!c.curtido_equipe, resp: [] }; porId.set(c.id, x); }
+        if (c.resposta_id) x.resp.push({ texto: c.resposta_texto, em: c.resposta_em, nome: c.resposta_nome || "Equipe", equipe: !!c.resposta_equipe, foto: c.resposta_foto });
+      }
+      ME.coments = [...porId.values()];
+      ME.carregado = true;
+    } catch { ME.coments = ME.coments || []; } finally { ME.carregando = false; }
+    if (S.tela === "perfil" || S.tela === "meuEspaco") render();
+  }
+  const DIA = 86400000;
+  /** Tudo o que o aluno tem liberado: a mentoria e cada curso/e-book, com progresso e quando chegou. */
+  function meusCursos() {
+    const L = [], datas = ME.datas;
+    const quando = (ids) => ids.reduce((m, k) => Math.max(m, datas.get(k) || 0), 0);
+    const mods = MODS();
+    if (mods.some((md) => md.aulas.some((a) => aulaAdmin(a.id)))) {
+      const aulas = mods.flatMap((md) => md.aulas.filter((a) => aulaAdmin(a.id)));
+      const feitas = aulas.filter((a) => feitaId(a.id)).length;
+      L.push({ tipo: "mentoria", id: "mentoria", nome: ((D && D.jornada) || {}).nome || "Sua mentoria", ebook: false, total: aulas.length, feitas, em: quando([...mods.map((m) => m.id), ...aulas.map((a) => a.id)]) });
+    }
+    const vistos = new Set();
+    for (const x of cursosGeral()) {
+      if (!cursoLiberado(x.curso) || vistos.has(x.curso.id)) continue; vistos.add(x.curso.id);
+      const it = x.curso.itens.filter((t) => aulaAdmin(t.id)), feitas = it.filter((t) => feitaId(t.id)).length;
+      L.push({ tipo: "curso", id: x.curso.id, x, nome: x.curso.nome, ebook: ehEbook(x.curso) || (it.length > 0 && it.every((t) => t.tipoMidia === "pdf")), total: it.length, feitas, em: quando([x.curso.id, x.c && x.c.id, ...x.curso.itens.map((t) => t.id)].filter(Boolean)) });
+    }
+    for (const y of L) y.novo = !!y.em && Date.now() - y.em < 7 * DIA && y.feitas === 0;
+    return L.sort((a, b) => (b.novo - a.novo) || (b.em - a.em));
+  }
+  function cardMeu(y) {
+    const pct = y.total ? Math.round((y.feitas / y.total) * 100) : 0;
+    const selo = y.novo ? `<span class="me-selo">✦ Acabou de ser liberado</span>` : "";
+    const est = y.ebook ? (y.feitas ? "Leitura começada" : "Para ler quando quiser") : pct >= 100 ? "Concluído" : pct > 0 ? pct + "% concluído" : "Ainda não começou";
+    const barra = !y.ebook && pct > 0 ? `<div class="me-barra" aria-hidden="true"><i style="width:${pct}%"></i></div>` : "";
+    if (y.tipo === "mentoria") {
+      const c = continuar(), md = c ? MODS()[c.m] : MODS()[0], jr = (D && D.jornada) || {};
+      const abre = c ? `data-a="aula" data-m="${c.m}" data-i="${c.a}"` : `data-a="ir" data-v="modulos"`;
+      return `<section class="ex-card ex-banner mh-card me-card" aria-label="${h(y.nome)}">${selo}
+          <button class="ex-img ex-img-banner" ${abre} aria-label="Abrir ${h(y.nome)}">${img(md && md.capaH, y.nome)}</button>
+          <div class="ex-info">
+            <p class="ex-rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>${h(jr.rotulo || "Sua mentoria")}</p>
+            <h2 class="serif">${h(y.nome)}</h2>
+            ${c && md ? `<p class="ex-desc">${h(md.rot)} ${md.num} · ${h(lA(md, c.a))}</p>` : ""}
+            ${barra}<p class="me-est">${h(est)}</p>
+            <button class="ex-botao" ${abre}>${pct > 0 ? "Continuar" : "Começar"}</button>
+            <button class="me-mods" data-a="ir" data-v="modulos">Ver todos os módulos</button>
+          </div>
+        </section>`;
+    }
+    const card = cardCursoGeral(y.x);
+    return card.replace('<section class="ex-card ex-banner mh-card"', `<section class="ex-card ex-banner mh-card me-card"`).replace(/(aria-label="[^"]*">)/, "$1" + selo).replace('<button class="ex-botao"', `${barra}<p class="me-est">${h(est)}</p><button class="ex-botao"`);
+  }
+  /** Onde fica uma aula (mentoria ou presente) e como abrir. */
+  function ondeAula(id) {
+    let r = null;
+    MODS().forEach((md, m) => md.aulas.forEach((a, i) => { if (!r && a.id === id) r = { onde: md.rot + " " + md.num + " · " + titulo(a.titulo), attr: `data-a="aula" data-m="${m}" data-i="${i}"` }; }));
+    if (!r) CATS().forEach((c, ci) => c.cursos.forEach((cu, i) => cu.itens.forEach((t, j) => { if (!r && t.id === id) r = { onde: cu.nome + " · " + (t.titulo || ""), attr: `data-a="presente" data-v="${ci}-${i}-${j}"` }; })));
+    return r;
+  }
+  const quandoMe = (iso) => { const d = Date.now() - Date.parse(iso || ""); if (!(d >= 0)) return ""; const dias = Math.floor(d / DIA); return dias < 1 ? "hoje" : dias === 1 ? "ontem" : dias < 7 ? "há " + dias + " dias" : dias < 14 ? "há 1 semana" : dias < 60 ? "há " + Math.floor(dias / 7) + " semanas" : new Date(iso).toLocaleDateString("pt-BR"); };
+  function telaMeuEspaco() {
+    if (!ME.carregado) void carregarMeuEspaco();
+    const chips = (k, atual, ops) => `<div class="me-fil" role="group">${ops.map(([v, t]) => `<button data-a="${k}" data-v="${v}" aria-pressed="${atual === v}">${t}</button>`).join("")}</div>`;
+    let corpo = "";
+    if (ME.aba === "cursos") {
+      const L = meusCursos().filter((y) => ME.fil === "andamento" ? !y.ebook && y.feitas > 0 && y.feitas < y.total : ME.fil === "concluidos" ? !y.ebook && y.total > 0 && y.feitas >= y.total : ME.fil === "ebooks" ? y.ebook : true);
+      corpo = chips("me-fil", ME.fil, [["recentes", "Recentes"], ["andamento", "Em andamento"], ["concluidos", "Concluídos"], ["ebooks", "E-books"]])
+        + (L.length ? `<div class="me-lista">${L.map(cardMeu).join("")}</div>` : `<div class="vazio">${ME.fil === "recentes" ? "Nenhum conteúdo liberado ainda. Assim que liberar, ele aparece aqui." : "Nada aqui por enquanto."}</div>`);
+    } else {
+      const C = (ME.coments || []).filter((c) => ME.filC === "resposta" ? c.resp.length : ME.filC === "aguardando" ? !c.resp.length : true);
+      corpo = chips("me-filc", ME.filC, [["recentes", "Recentes"], ["resposta", "Com resposta"], ["aguardando", "Aguardando"]])
+        + (!ME.coments ? `<div class="vazio">Carregando…</div>` : C.length ? `<div class="me-cms">${C.map((c) => { const o = ondeAula(c.aula); return `<article class="me-cm">
+            ${c.resp.length ? `<span class="me-tag">Respondido</span>` : ""}
+            ${o ? `<button class="me-onde" ${o.attr}>${h(o.onde)} ›</button>` : ""}
+            <p class="me-txt">${h(c.texto)}</p>
+            <p class="me-q">${h(quandoMe(c.em))}${c.pendente ? " · aguardando aprovação" : c.resp.length ? "" : " · aguardando resposta"}${c.curtido ? " · ♥ curtido pela equipe" : ""}</p>
+            ${c.resp.map((r) => `<div class="me-resp"><b>${h(r.nome)}${r.equipe ? `<span class="me-verif" aria-label="Verificado">✓</span>` : ""}</b><p>${h(r.texto)}</p><small>${h(quandoMe(r.em))}</small></div>`).join("")}
+          </article>`; }).join("")}</div>` : `<div class="vazio">${ME.filC === "recentes" ? "Você ainda não comentou. Os seus comentários e as respostas da equipe aparecem aqui." : "Nada aqui por enquanto."}</div>`);
+    }
+    return `
+    <div class="pagina me">
+      <div class="barra-aula"><button class="voltar voltar-btn" data-a="ir" data-v="perfil" aria-label="Voltar para o Perfil">${ICONES.seta_esq}Voltar</button></div>
+      <h1 class="todos-mod serif">Meu espaço</h1>
+      <div class="me-abas" role="tablist">${[["cursos", "Meus cursos"], ["coments", "Comentários"]].map(([k, t]) => `<button role="tab" data-a="me-aba" data-v="${k}" aria-selected="${ME.aba === k}">${t}</button>`).join("")}</div>
+      ${corpo}
+    </div>`;
   }
   function telaPerfil() {
     document.documentElement.classList.toggle("trava-rolagem", !!S.config);
@@ -2348,6 +2460,10 @@ export function montar(raiz: HTMLElement) {
       case "leitor-zoom": { const atual = S.leitorZoom == null ? 1 : S.leitorZoom; S.leitorZoom = Math.max(0, Math.min(ZOOMS.length - 1, atual + Number(d.v))); aplicarZoomLeitor(); return; }
       case "fechar-leitor": { const o = S.leitorDe || {}; S.leitorDe = null; S.presente = o.presente || S.presente; S.tela = "presente"; render(); window.scrollTo({ top: o.y || 0 }); return; }
       case "ver-curso": S.verCurso = S.verCurso || {}; S.verCurso[d.v] = !S.verCurso[d.v]; break;
+      case "meu-espaco": S.tela = "meuEspaco"; ME.aba = "cursos"; void carregarMeuEspaco(true); scrollTo(0, 0); break;
+      case "me-aba": ME.aba = d.v; break;
+      case "me-fil": ME.fil = d.v; break;
+      case "me-filc": ME.filC = d.v; break;
       case "mc-grupo": S.mcGrupo = d.v; S.tela = "mcGrupo"; scrollTo(0, 0); break;
       case "curso-pres": { const [ci, i] = d.v.split("-").map(Number); if (!CATS()[ci]?.cursos[i]) return;
         if (CATS()[ci].cursos[i].sub != null) { pararVideo(); S.perfilDe = null; S.cat = CATS()[ci].cursos[i].sub; S.tela = "categoria"; topo(); break; }

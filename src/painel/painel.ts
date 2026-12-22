@@ -665,7 +665,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
         perfTitulo: cd.perfil_titulo ?? "Seu perfil", perfSaud: cd.perfil_saudacao ?? "{nome_completo}", perfImagem: cd.perfil_imagem ?? "nenhum", perfTexto: cd.perfil_texto ?? "", perfLayout: cd.perfil_layout ?? "padrao",
         vExibir: cd.vers_exibir === false ? "nao" : "sim", vEstilo: cd.vers_estilo ?? "caixa", vPosicao: cd.vers_posicao ?? "mensagem", vRef: cd.vers_referencia === false ? "nao" : "sim", vFundo: cd.vers_fundo ?? "escuro", vFonte: cd.vers_fonte ?? "serifa", vTamanho: cd.vers_tamanho ?? "medio", vTitulo: typeof cd.vers_titulo === "string" ? cd.vers_titulo : "Versículo de hoje",
         vCorTexto: (cd.vers_cores as Record<string, string> | null)?.texto ?? "", vCorBorda: (cd.vers_cores as Record<string, string> | null)?.borda ?? "", vCorFundo: (cd.vers_cores as Record<string, string> | null)?.fundo ?? "" },
-      perfBotoes: Array.isArray(cd.perfil_botoes) ? (cd.perfil_botoes as BotaoPerfil[]) : [],
+      perfBotoes: Array.isArray(cd.perfil_botoes) && cd.perfil_botoes.length ? ((cd.perfil_botoes as BotaoPerfil[]).some((b) => b.id === "meus_cursos") ? (cd.perfil_botoes as BotaoPerfil[]) : [{ id: "meus_cursos", rotulo: "Meus cursos", visivel: true } as BotaoPerfil, ...(cd.perfil_botoes as BotaoPerfil[])]) : [],
       aparencia: (cd.aparencia as Aparencia | null) ?? null,
       notif: notifDe(cd.notif), novidades: cd.novidades_ativas === true, capaGuia: String(cd.capa_guia ?? ""), estiloAula: limparEstilo(cd.estilo_aula), estiloInicio: limparEstilo(cd.estilo_inicio), estiloPerfil: limparEstilo(cd.estilo_perfil), estiloNotif: limparEstilo(cd.estilo_notif), divisor: divisorDe(cd.inicio_divisor),
       menuCentral: (cd.menu_central as MenuCentral | null) ?? null,
@@ -3669,6 +3669,7 @@ export function montar(app: HTMLElement) {
       ${ui.catxEditar ? editarCatAba() : ""}`;
   }
   const BT_PERFIL: Record<string, [string, string]> = {
+    meus_cursos: ["Meus cursos", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>`],
     configurar: ["Configurar", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`],
     onde_parei: ["Onde parei", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`],
     sair: ["Sair da área de membros", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7V4.5H4.5v15H14V17"/><path d="M20 12H10M16.5 8.5L20 12l-3.5 3.5"/></svg>`],
