@@ -452,7 +452,7 @@ export function montar(raiz: HTMLElement) {
     if (!S.entrou && S.saiu) { document.body.classList.add("sem-nav"); app.innerHTML = telaSaiu(); return; }
     if (!S.entrou || (PREVIA && S.previaEntrada)) { document.body.classList.add("sem-nav"); app.innerHTML = telaEntrada(); return; }
     document.body.classList.remove("sem-nav");
-    const telas = { meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor };
+    const telas = { meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor, mcGrupo: telaMcGrupo };
     if (!telas[S.tela]) S.tela = "inicio";
     const n = navAtual();
     app.innerHTML = `
@@ -841,6 +841,33 @@ export function montar(raiz: HTMLElement) {
    * Menu central (Experiência do aluno → Menu central, 0158): a fileira de atalhos do Início,
    * entre o versículo e "Sua mentoria". Sem configuração: "Tudo" + as categorias dos Presentes.
    */
+  /** O que um item do Menu central abre: categoria, curso ou aula (o mesmo que o aluno teria nas outras telas). */
+  function alvoMC(idS, cats) {
+    cats = cats || PRESENTES().filter((x) => x.curso.catAbaId);
+    const ICS = { ...ICONE_DESTAQUE, tudo: IG.tudo };
+    if (idS.startsWith("curso:")) { const pid = idS.slice(6); let r = null;
+      CATS().forEach((c, ci) => c.cursos.forEach((cu, i) => { if (!r && cu.id === pid) r = { attr: ehEbook(cu) ? `data-a="ebook" data-v="${ci}-${i}"` : `data-a="curso-pres" data-v="${ci}-${i}"`, nome: cu.nome, ic: ICS.video }; }));
+      if (!r && MODS().length) r = { attr: `data-a="ir" data-v="modulos"`, nome: "Curso", ic: ICS.video };
+      return r; }
+    if (idS.startsWith("aula:")) { const aid = idS.slice(5); let r = null;
+      CATS().forEach((c, ci) => c.cursos.forEach((cu, i) => cu.itens.forEach((t, j) => { if (!r && t.id === aid) r = { attr: `data-a="presente" data-v="${ci}-${i}-${j}"`, nome: t.titulo || t.nome || "Aula", ic: ICS.video }; })));
+      MODS().forEach((md, m) => md.aulas.forEach((x, i) => { if (!r && x.id === aid) r = { attr: `data-a="aula" data-m="${m}" data-i="${i}"`, nome: x.titulo || "Aula", ic: ICS.video }; }));
+      return r; }
+    const x = cats.find((y) => "cat:" + y.curso.catAbaId === idS); if (!x) return null;
+    return { attr: `${ehEbook(x.curso) ? `data-a="ebook"` : `data-a="curso-pres"`} data-v="${x.ci}-${x.i}"`, nome: x.curso.nome, ic: icPresente(x.c, x.curso) };
+  }
+  /** Tela de um botão do Menu central com vários itens marcados. */
+  function telaMcGrupo() {
+    const MC = (D && D.inicio && D.inicio.menuCentral) || {};
+    const it = (MC.itens || []).find((x) => x.id === S.mcGrupo);
+    const itens = it ? (it.alvos || []).map((x) => alvoMC(x)).filter(Boolean) : [];
+    return `
+    <div class="pagina">
+      <div class="barra-aula"><button class="voltar voltar-btn" data-a="ir" data-v="inicio" aria-label="Voltar para o Início">${ICONES.seta_esq}Voltar</button></div>
+      <h1 class="todos-mod serif">${h((it && it.rotulo) || "Conteúdos")}</h1>
+      ${itens.length ? `<div class="mcg-lista">${itens.map((a) => `<button class="mcg-it" ${a.attr}><i>${a.ic || IG.tudo}</i><span>${h(a.nome)}</span><em aria-hidden="true">›</em></button>`).join("")}</div>` : `<div class="vazio">Em breve, conteúdos aqui.</div>`}
+    </div>`;
+  }
   function menuCentral() {
     const MC = (D && D.inicio && D.inicio.menuCentral) || {};
     if (MC.exibir === false) return "";
@@ -857,17 +884,10 @@ export function montar(raiz: HTMLElement) {
       const nome = (it.rotulo || "").trim();
       if (it.id === "tudo") { bts.push(`<button data-a="ir" data-v="presentes"><i>${ICS[it.icone] || IG.tudo}</i><span>${h(nome || "Tudo")}</span></button>`); continue; }
       if (String(it.id).startsWith("link:")) { const u = String(it.id).slice(5); if (/^https?:\/\//.test(u)) bts.push(`<a href="${h(u)}" target="_blank" rel="noopener"><i>${ICS[it.icone] || ICS.estrela}</i><span>${h(nome || "Link")}</span></a>`); continue; }
-      const idS = String(it.id), ic2 = (pd) => ICS[it.icone] || ICS[pd];
-      if (idS.startsWith("curso:")) { const pid = idS.slice(6); let alvo = "";
-        CATS().forEach((c, ci) => c.cursos.forEach((cu, i) => { if (!alvo && cu.id === pid) alvo = ehEbook(cu) ? `data-a="ebook" data-v="${ci}-${i}"` : `data-a="curso-pres" data-v="${ci}-${i}"`; }));
-        if (!alvo && MODS().length) alvo = `data-a="ir" data-v="modulos"`;
-        if (alvo) bts.push(`<button ${alvo}><i>${ic2("video")}</i><span>${h(nome || "Curso")}</span></button>`); continue; }
-      if (idS.startsWith("aula:")) { const aid = idS.slice(5); let alvo = "";
-        CATS().forEach((c, ci) => c.cursos.forEach((cu, i) => cu.itens.forEach((t, j) => { if (!alvo && t.id === aid) alvo = `data-a="presente" data-v="${ci}-${i}-${j}"`; })));
-        MODS().forEach((md, m) => md.aulas.forEach((x, i) => { if (!alvo && x.id === aid) alvo = `data-a="aula" data-m="${m}" data-i="${i}"`; }));
-        if (alvo) bts.push(`<button ${alvo}><i>${ic2("video")}</i><span>${h(nome || "Aula")}</span></button>`); continue; }
-      const x = cats.find((y) => "cat:" + y.curso.catAbaId === it.id); if (!x) continue;
-      bts.push(`<button ${ehEbook(x.curso) ? `data-a="ebook"` : `data-a="curso-pres"`} data-v="${x.ci}-${x.i}"><i>${ICS[it.icone] || icPresente(x.c, x.curso) || IG.tudo}</i><span>${h(nome || x.curso.nome)}</span></button>`);
+      const idS = String(it.id);
+      if (idS.startsWith("grupo:")) { const ok = (it.alvos || []).filter((x) => alvoMC(x, cats)); if (ok.length) bts.push(`<button data-a="mc-grupo" data-v="${h(idS)}"><i>${ICS[it.icone] || IG.tudo}</i><span>${h(nome || "Conteúdos")}</span></button>`); continue; }
+      const a = alvoMC(idS, cats); if (!a) continue;
+      bts.push(`<button ${a.attr}><i>${ICS[it.icone] || a.ic || IG.tudo}</i><span>${h(nome || a.nome)}</span></button>`);
     }
     if (!bts.length) return "";
     const c = MC.cores || {}, ok = (v) => (/^#[0-9a-f]{6}$/i.test(v || "") ? v : "");
@@ -2322,6 +2342,7 @@ export function montar(raiz: HTMLElement) {
       case "leitor-zoom": { const atual = S.leitorZoom == null ? 1 : S.leitorZoom; S.leitorZoom = Math.max(0, Math.min(ZOOMS.length - 1, atual + Number(d.v))); aplicarZoomLeitor(); return; }
       case "fechar-leitor": { const o = S.leitorDe || {}; S.leitorDe = null; S.presente = o.presente || S.presente; S.tela = "presente"; render(); window.scrollTo({ top: o.y || 0 }); return; }
       case "ver-curso": S.verCurso = S.verCurso || {}; S.verCurso[d.v] = !S.verCurso[d.v]; break;
+      case "mc-grupo": S.mcGrupo = d.v; S.tela = "mcGrupo"; scrollTo(0, 0); break;
       case "curso-pres": { const [ci, i] = d.v.split("-").map(Number); if (!CATS()[ci]?.cursos[i]) return;
         if (CATS()[ci].cursos[i].sub != null) { pararVideo(); S.perfilDe = null; S.cat = CATS()[ci].cursos[i].sub; S.tela = "categoria"; topo(); break; }
         if (!cursoLiberado(CATS()[ci].cursos[i])) { aviso(CATS()[ci].cursos[i].nome + ": libera em breve."); return; } pararVideo(); S.perfilDe = null; S.cursoPres = d.v; S.tela = "cursoPres"; topo(); break; }

@@ -11,7 +11,8 @@
 /** Fundo: cor lisa ou degradê; `aa`/`ba` = opacidade de cada cor (0–100, sem = 100). */
 export type Fundo = { t: "cor" | "degrade"; a: string; b?: string; ang?: number; aa?: number; ba?: number };
 export const ESTILOS_BORDA = [["none", "Oculto"], ["solid", "Sólido"], ["dotted", "Pontilhado"], ["dashed", "Tracejado"], ["double", "Duplo"], ["groove", "Ranhurado"], ["ridge", "Cume"], ["inset", "Inserir"], ["outset", "Saliente"]] as const;
-export type BordaEst = { estilo: (typeof ESTILOS_BORDA)[number][0]; w: [number, number, number, number]; cor: string };
+/** `custom` (Personalizado): cada lado com seu estilo (`ls`) e sua cor (`cs`), na ordem topo, direita, baixo, esquerda. */
+export type BordaEst = { estilo: (typeof ESTILOS_BORDA)[number][0] | "custom"; w: [number, number, number, number]; cor: string; ls?: string[]; cs?: string[] };
 export type SombraCx = { cor: string; a: number; x: number; y: number; blur: number; esp: number; inset: boolean };
 export type Visual = {
   fundo?: Fundo | null;
@@ -62,6 +63,12 @@ export function limparVisual(v: unknown): Visual | null {
   const lados = (x: unknown, max: number) => (Array.isArray(x) && x.length === 4 ? x.map((n) => Math.max(0, Math.min(max, Math.round(Number(n) || 0)))) as [number, number, number, number] : null);
   const be = o.bordaEst;
   if (be && ESTILOS_BORDA.some(([k]) => k === be.estilo)) { const w = lados(be.w, 20); if (w) out.bordaEst = { estilo: be.estilo, w, cor: hex(be.cor) || "#d4af37" }; }
+  else if (be && be.estilo === "custom") {
+    const w = lados(be.w, 20), c0 = hex(be.cor) || "#d4af37";
+    const ls = [0, 1, 2, 3].map((i) => (Array.isArray(be.ls) && ESTILOS_BORDA.some(([k]) => k === be.ls[i]) ? be.ls[i] : "solid"));
+    const cs = [0, 1, 2, 3].map((i) => (Array.isArray(be.cs) && hex(be.cs[i])) || c0);
+    if (w) out.bordaEst = { estilo: "custom", w, cor: c0, ls, cs };
+  }
   const rr = lados(o.raio, 200); if (rr) out.raio = rr;
   const sc = o.sombraCx, faixa = (n: unknown, a: number, b: number) => Math.max(a, Math.min(b, Math.round(Number(n) || 0)));
   if (sc && hex(sc.cor)) out.sombraCx = { cor: hex(sc.cor), a: faixa(sc.a, 0, 100), x: faixa(sc.x, -100, 100), y: faixa(sc.y, -100, 100), blur: faixa(sc.blur, 0, 100), esp: faixa(sc.esp, -100, 100), inset: sc.inset === true };
@@ -110,6 +117,7 @@ export function cssVisual(v: Visual | null | undefined, tipo: "card" | "botao" |
   // Borda completa e cantos (editor novo) valem por cima do contorno e do formato simples.
   if (v.bordaEst) {
     if (v.bordaEst.estilo === "none") imp("border-style", "none");
+    else if (v.bordaEst.estilo === "custom") { const b = v.bordaEst; imp("border-style", (b.ls || []).join(" ") || "solid"); imp("border-width", b.w.map((n) => n + "px").join(" ")); imp("border-color", (b.cs || []).join(" ") || b.cor); }
     else { imp("border-style", v.bordaEst.estilo); imp("border-width", v.bordaEst.w.map((n) => n + "px").join(" ")); imp("border-color", v.bordaEst.cor); }
   }
   if (v.raio) imp("border-radius", v.raio.map((n) => n + "px").join(" "));

@@ -1670,3 +1670,11 @@ html[data-tema="claro"] .cur-tit { color: #1a1206; }
 .mca-pequeno i svg { width: 20px; height: 20px; }
 .mca-grande > button, .mca-grande > a { width: 116px; padding: 18px 10px; font-size: 12.5px; }
 .mca-grande i svg { width: 28px; height: 28px; }
+
+/* Menu central: botão com vários conteúdos */
+.mcg-lista { display: grid; gap: 8px; margin-top: 14px; }
+.mcg-it { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; color: inherit; font: inherit; background: var(--card, #17171b); border: 1px solid rgba(214, 179, 106, .18); border-radius: 12px; cursor: pointer; }
+.mcg-it i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: #d6b36a; }
+.mcg-it i svg { width: 22px; height: 22px; }
+.mcg-it span { flex: 1; font-size: 15px; }
+.mcg-it em { font-style: normal; font-size: 20px; color: #8a8378; }
