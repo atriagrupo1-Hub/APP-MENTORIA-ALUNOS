@@ -783,7 +783,7 @@ export function montar(app: HTMLElement) {
     rp: null as null | { rodando: boolean; etapa: string; erro: string; res: null | { url: string; nome: string; antes: number; depois: number; paginas: number } },
     cn: null as null | { tipo: string; cat: string; rotulo: string; nome: string; desc: string; doc: null | DocIA; capa: null | CapaCn; capaPe: null | CapaCn; ia: null | { slot: SlotCn; texto: string; refs: { nome: string; url: string }[]; doc: null | { nome: string; texto: string }; gerando: boolean; pronta: string; lendo: boolean }; capaTexto: string; ebook: null | DocIA; passo: number; extr: null | { lendo: boolean; etapa: string; achou: null | ExtraidoEb; aba?: string; modo?: string; ver?: string }; itens: ItemEb[]; mods: { nome: string; aulas: { nome: string }[] }[]; partes: { nome: string }[]; hist: string[]; gerando: boolean; reduzindo: boolean; etapa: string; novaCat: boolean; novaCatNome: string; erro: string },
     tab: "inicio", curso: null as string | null, aula: null as string | null, busca: "",
-    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", mcNovo: null as null | { nome: string; alvo: string; busca: string }, mcSec: "botoes", mcCfg: null as null | (Required<Pick<MenuCentral, "itens">> & MenuCentral), entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
+    filtroCom: "moderar" as string, filtroEq: "todos", aparCfg: null as null | Aparencia, aparAlvo: "", mbSec: "botoes", mcNovo: null as null | { nome: string; alvo: string; busca: string }, mcSec: "botoes", mcCfg: null as null | (Required<Pick<MenuCentral, "itens">> & MenuCentral), entCfg: null as null | Entrada, entSec: "logo", exmPn: "", exmAntes: "", menuCfg: null as null | { botoes: BotaoMenu[]; estilo: string; cores: Record<string, string>; tamanho: string }, cfgAba: "inicio", cfgPrevia: "celular", pvNotif: false, opEdit: "", capaIa: null as null | { alvo: "aula" | "modh" | "modv"; id: string; aberto: boolean; gerando: boolean; descricao: string; guia: string; retrato: boolean; pronta: string }, ia: null as null | { aula: string; doc?: DocIA; gerando: string; extra: string; sobre?: string; instrucoes?: string; editando: boolean; pdf: null | { path: string; url: string; titulo: string; conteudo: { titulo: string; subtitulo: string; secoes: { titulo: string; paragrafos: string[]; itens: string[] }[]; fechamento: string }; salvo: boolean } }, perfCor: "", perfCod: "", perfVerCod: false, eqBusca: "", eqOrdem: "recentes", eqVista: "lista", regFiltro: "todos", regOrdem: "recentes", regData: "todas", regDe: "", regAte: "", regSel: "", regAba: "hist", regHistOrdem: "recentes", regMais: {} as Record<string, number>, regDias: new Set<string>(), comAberto: new Set<string>(), comBusca: "", comCurso: "", comMod: "", comAula: "", comData: "", comOrdem: "antigos", comVista: "grade", comPag: 1, modal: null as null | Record<string, string>,
     linkEdit: null as string | null,
     cfgAntes: "",
     acSel: "android" as "android" | "iphone",
@@ -4213,11 +4213,15 @@ export function montar(app: HTMLElement) {
   const FIXOS_MENU = new Set(["inicio", "perfil"]);
   function cfgMenu() {
     const M = menuRascunho();
+    const PASSOS: [string, string][] = [["botoes", "Botões"], ["aparencia", "Aparência"]];
+    const sec = PASSOS.some(([k]) => k === ui.mbSec) ? ui.mbSec : "botoes", iSec = PASSOS.findIndex(([k]) => k === sec), pct = Math.round(((iSec + 1) / PASSOS.length) * 100), ult = iSec === PASSOS.length - 1;
     return `
       <div class="cfg-grade">
-        <form data-f="cfg-menu" class="cfg-painel cfg-form" id="cfgMenu">
-          <div class="cfg-ptopo"><span class="cfg-pic">${IC_CFG.menu}</span><div><h2>Menu inferior</h2><p>Configure os botões que aparecem na barra inferior do aplicativo da aluna.</p></div></div>
-          <div class="cfg-info">${IC_EQ.info}<span>Aqui você define quais botões aparecem no menu inferior, o nome, o ícone, a cor e a ordem. As alterações aparecem na área da aluna quando você clica em Salvar alterações.</span></div>
+        <form data-f="cfg-menu" class="cfg-painel cfg-form exm" id="cfgMenu">
+          <div class="exm-topo1"><span class="exm-tt1">Menu inferior ${dicaCampo("Os botões da barra de baixo do app (no computador, no alto). Na etapa Aparência ficam o estilo, as cores e o tamanho. Vai para o app quando você clica em Salvar.", "cfg.menu-inferior")}</span><span class="exm-pg">${iSec + 1} DE ${PASSOS.length} · ${pct}%</span></div>
+          <span class="exm-barra"><i style="width:${pct}%"></i></span>
+          <span class="exm-chips" role="tablist">${PASSOS.map(([k, t], i) => `<button type="button" role="tab" class="exm-chip${k === sec ? " on" : ""}${i < iSec ? " feito" : ""}" data-a="mb-sec" data-v="${k}" aria-selected="${k === sec}">${i < iSec ? "✓ " : ""}${t}</button>`).join("")}</span>
+          <div class="exm-corpo">${sec === "botoes" ? `<div class="exm-cab"><h2 class="exm-tit">Botões</h2><p class="exm-desc">Quais botões aparecem, o nome, o ícone, o estilo do texto e a ordem.</p></div>
           <div class="cfg-bloco">
             <div class="cfg-blcab"><div><h3>Botões do menu ${dicaCampo(`Os botões da barra de baixo do app (no computador, no alto). Dá para mudar o nome, o ícone, a cor quando está ativo, esconder e arrastar para mudar a ordem. Início e Perfil ficam sempre. "Adicionar botão" cria um botão que abre um link.`, "cfg.bot-es-do-menu")}</h3><p class="cfg-sub">Arraste para mudar a ordem dos botões.</p></div><button type="button" class="al-botao-ouro pequeno" data-a="mb-editar" data-v="novo">${IC_EQ.mais}Adicionar botão</button></div>
             <div class="cfg-mbtodos">
@@ -4235,6 +4239,9 @@ export function montar(app: HTMLElement) {
                 <button type="button" class="cfg-vis${b.visivel !== false ? " on" : ""}" data-a="mb-vis" data-v="${i}" aria-pressed="${b.visivel !== false}" ${fixo ? 'disabled title="Início e Perfil ficam sempre no menu"' : ""}><i></i>${b.visivel !== false ? "Visível" : "Oculto"}</button>
                 ${b.url ? `<button type="button" class="cfg-lixo" data-a="mb-remover" data-v="${i}" aria-label="Excluir ${h(b.rotulo)}">${IC_MOD.lixo}</button>` : `<span class="cfg-lixo vazio" title="Botão do app: use Visível para esconder"></span>`}
               </div>`; }).join("")}</div>
+          </div>
+` : `<div class="exm-cab"><h2 class="exm-tit">Aparência</h2><p class="exm-desc">Estilo, cores, tamanho dos ícones e o botão aberto do menu.</p></div>
+          <div class="cfg-bloco"><h3>Barra e botão aberto</h3>
             <div class="cfg-ordem cfg-mbbarra">${linhasEstilo("inicio", PARTES_INICIO.filter((x) => x.k === "menu" || x.k === "mbaberto"))}</div>
           </div>
           <div class="cfg-bloco">
@@ -4249,6 +4256,8 @@ export function montar(app: HTMLElement) {
               <div class="cfg-tams">${[["pequeno", "Pequeno"], ["medio", "Médio"], ["grande", "Grande"]].map(([k, t]) => `<label class="cfg-tam"><input type="radio" name="mbTamanho" value="${k}" ${M.tamanho === k ? "checked" : ""} /><span>${t}</span></label>`).join("")}</div>
             </div>
           </div>
+`}</div>
+          <div class="exm-rodape"><button type="button" class="exm-bt" data-a="mb-cancelar">Cancelar</button><span class="exm-esp"></span>${iSec > 0 ? `<button type="button" class="exm-bt" data-a="mb-sec" data-v="${PASSOS[iSec - 1][0]}">Voltar</button>` : ""}${ult ? `<button type="submit" class="exm-bt ouro">Salvar</button>` : `<button type="button" class="exm-bt ouro" data-a="mb-sec" data-v="${PASSOS[iSec + 1][0]}">Próximo</button>`}</div>
         </form>
         ${previaCfgBox(previaMenu())}
       </div>`;
@@ -10082,6 +10091,8 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
       case "mcn-criar": { const N = ui.mcNovo; if (!N) return; if (!N.alvo) { toast("Escolha a que o botão vai ficar vinculado."); return; } if (N.alvo.startsWith("link:") && !/^https?:\/\/\S+\.\S+/.test(N.alvo.slice(5))) { toast("Escreva o endereço do link (começando com https://)."); return; } if (!N.nome.trim()) { toast("Escreva o nome do botão."); return; }
         const M = mcRascunho(); M.itens.push({ id: N.alvo, rotulo: N.nome.trim(), icone: N.alvo === "tudo" ? "tudo" : N.alvo.startsWith("link:") ? "estrela" : "", visivel: true }); M.fora = (M.fora || []).filter((x) => x !== N.alvo); ui.mcNovo = null; ui.sujo = { f: "cfg-mcentral", id: "" }; toast("Botão criado. Clique em Salvar."); break; }
       case "mc-sec": ui.mcSec = d.v; ui.exmPn = ""; break;
+      case "mb-sec": ui.mbSec = d.v; break;
+      case "mb-cancelar": ui.menuCfg = null; ui.sujo = null; toast("Alterações descartadas."); break;
       case "mc-cancelar": ui.mcCfg = null; ui.exmPn = ""; ui.sujo = null; toast("Alterações descartadas."); break;
       case "mc-exibir": { const M = mcRascunho(); M.exibir = M.exibir === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
       case "mc-vis": { const M = mcRascunho(), b = M.itens[Number(d.v)]; if (b) b.visivel = b.visivel === false; ui.sujo = { f: "cfg-mcentral", id: "" }; break; }
@@ -11055,7 +11066,7 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- alterações não salvas ---------- */
   const NAO_RASTREIA = new Set(["entrar", "confirmar", "lote"]);
   const CANCELA = new Set(["pm-cancelar", "fechar", "cancelar-edicao", "curso-cancelar", "aula-add-cancelar", "com-responder-cancelar", "voltar-sem-salvar"]);
-  const LIVRE = new Set(["mcn-abrir", "mcn-fechar", "mcn-esc", "mcn-criar", "mc-novo", "mc-sec", "mc-cancelar", "mc-exibir", "mc-vis", "mc-remover", "mc-add", "mc-ic", "mc-cores-padrao", "ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
+  const LIVRE = new Set(["mb-sec", "mb-cancelar", "mcn-abrir", "mcn-fechar", "mcn-esc", "mcn-criar", "mc-novo", "mc-sec", "mc-cancelar", "mc-exibir", "mc-vis", "mc-remover", "mc-add", "mc-ic", "mc-cores-padrao", "ent-fundo-trocar", "ent-fundo-ajustar", "ent-fundo-remover", "ent-prox", "ent-volta", "ent-cancelar", "ent-selos", "ent-corrigir", "ent-est", "ent-vis", "exm-aplicar", "exm-cancelar", "exm-reset", "exm-set", "ent-sec", "ent-logo-editar", "ent-logo-trocar", "ent-logo-remover", "ent-limpar", "ent-padrao", "pm-editar", "catx-publicar", "curso-est", "curso-previa", "catx-est", "catx-previa", "catx-imagem", "pv-notif", "apar-cores-tema", "apar-img", "apar-img-tirar", "mb-icone", "mb-vis", "mb-remover", "mb-editar", "cfg-previa", "cfg-modelo", "cfg-salvar", "cfg-banner-img", "cfg-banner-tirar", "cfg-logo-img", "cfg-logo-tirar", "escolher-capa", "enviar-arquivo", "gerar-codigo", "tema", "ajuda", "extra-tipo", "preencher-datas"]);
   function marcarSujo(t: HTMLElement) {
     const fm = t.closest?.<HTMLFormElement>("form[data-f]");
     if (fm && !NAO_RASTREIA.has(fm.dataset.f!)) ui.sujo = { f: fm.dataset.f!, id: fm.dataset.id || "" };
