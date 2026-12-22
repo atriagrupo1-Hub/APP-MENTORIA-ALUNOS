@@ -25,6 +25,9 @@ export function montar(raiz: HTMLElement) {
   const PREVIA_PAINEL = PREVIA && window.parent !== window;
   /** Cadastro de demonstração (profiles.ver_tudo, 0132): tudo aberto, sem cadeado e sem ordem. */
   let VER_TUDO = false;
+  // Intercessão Sagrada (0160): o banco diz se o aluno tem (tenho_intercessao); o produto vem de configuracoes.
+  let TEM_IC = false, IC_PROD = null;
+  const IC = { aba: "atual", pedidos: null, erroCarga: false, erro: "", sel: [], dias: null, desejo: "", enviando: false, aberto: null, janela: false, wa: "", timer: 0 };
   // Tela de entrada configurada no painel (0156): lida sem sessão; vazio = o visual de sempre.
   let ENT = {};
   const aplicarEntrada = () => { let el = document.getElementById("entCfgCss"); if (!el) { el = document.createElement("style"); el.id = "entCfgCss"; document.head.append(el); } el.textContent = cssEntrada(ENT) + (ENT.logo && ENT.logo !== "-" ? "html .ent-logo img{background:transparent}" : ""); try { carregarFontes(fontesEntrada(ENT)); } catch { /* */ } };
@@ -181,6 +184,7 @@ export function montar(raiz: HTMLElement) {
     const [perfil, cat, libs, abert, prodLib, inicio] = await Promise.all([api.meuPerfil(), pCat, api.minhasAulas(), api.minhasAberturas().catch(() => new Map()), pProd, pVersao.then((v) => api.dadosDoInicio(v === "geral")).catch(() => null)]);
     GERAL = (await pVersao) === "geral";
     if (perfil?.id) { try { const r = await supabase.rpc("ver_tudo", { p_aluna: perfil.id }); VER_TUDO = r.data === true; } catch { VER_TUDO = false; } }
+    try { const [t, c] = await Promise.all([supabase.rpc("tenho_intercessao"), supabase.from("configuracoes").select("produto_intercessao, intercessao_whatsapp").maybeSingle()]); TEM_IC = t.data === true; IC_PROD = (c.data && c.data.produto_intercessao) || null; IC.wa = (c.data && c.data.intercessao_whatsapp) || ""; } catch { TEM_IC = false; }
     // A versão geral pode ter a sua própria aparência (Configurações → Versão geral → Aparência).
     if (GERAL && inicio && inicio.aparencia) { APAR_GERAL = true; APAR = inicio.aparencia; aplicarAparencia(APAR, (c) => api.urlDaCapa(c) || ""); }
     const prog = new Map(libs.map((l) => [l.aulaId, l]));
@@ -359,6 +363,7 @@ export function montar(raiz: HTMLElement) {
 
   /* ---------- ícones (da maquete) ---------- */
   const ICONES = {
+    vela: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.6 2 2.4 3.3 2.4 4.6A2.4 2.4 0 0 1 12 10a2.4 2.4 0 0 1-2.4-2.4C9.6 6.3 10.4 5 12 3z"/><rect x="9" y="12" width="6" height="9" rx="1"/><path d="M6 21h12"/></svg>',
     meus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6C10.4 5.4 7.9 4.8 4 4.8v13c3.9 0 6.4.6 8 1.8 1.6-1.2 4.1-1.8 8-1.8v-13c-3.9 0-6.4.6-8 1.8z"/><path d="M12 6.6v13"/></svg>',
     novos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2l2.5 5.1 5.6.8-4 3.9 1 5.5-5.1-2.7-5.1 2.7 1-5.5-4-3.9 5.6-.8z"/></svg>',
     resumo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>',
@@ -395,7 +400,7 @@ export function montar(raiz: HTMLElement) {
   const ABAS = () => (D && D.abas) || null;
   const abaAtual = () => { const l = ABAS(); if (!l || !l.length) return null; return l.find((a) => a.id === S.aba) || l.find((a) => /presente/i.test(a.titulo)) || l[0]; };
   // Versão geral (0103): Início, Meus Cursos, Novos e Perfil, como no desenho.
-  const NAVL_BASE = () => { const l = ABAS(); if (GERAL) return [["inicio", "Início"], ["meus", "Meus Cursos", "meus"], ["novos", "Novos", "novos"], ["perfil", "Perfil"]]; return [["inicio", "Início"], ["modulos", "Módulos"], ...(l ? l.map((a) => ["aba:" + a.id, a.titulo, a.icone]) : [["presentes", "Presentes"]]), ["meus-cursos", "Meus cursos", "livro"], ["perfil", "Perfil"]]; };
+  const NAVL_BASE = () => { const l = ABAS(); if (GERAL) return [["inicio", "Início"], ["meus", "Meus Cursos", "meus"], ["novos", "Novos", "novos"], ["perfil", "Perfil"]]; return [["inicio", "Início"], ["modulos", "Módulos"], ...(l ? l.map((a) => ["aba:" + a.id, a.titulo, a.icone]) : [["presentes", "Presentes"]]), (TEM_IC ? ["intercessao", "Intercessão", "vela"] : ["meus-cursos", "Meus cursos", "livro"]), ["perfil", "Perfil"]]; };
   /** Menu do app como o painel deixou (Configurações → Menu inferior): ordem, nome, ícone, cor, visível e links extras. */
   const MENU = () => (D && D.inicio && D.inicio.menu) || { botoes: null, estilo: "padrao", cores: null, tamanho: "medio" };
   const NAVL = () => {
@@ -405,9 +410,11 @@ export function montar(raiz: HTMLElement) {
     for (const b of cfg) {
       if (b.url) { if (b.visivel !== false) out.push(["link:" + b.url, b.rotulo, b.icone || "mais", b.cor]); continue; }
       if (Array.isArray(b.alvos) && b.alvos.length) { if (b.visivel !== false) out.push(["mc:" + b.id, b.rotulo, b.icone || "presentes", b.cor]); continue; }
-      const x = base.find((y) => y[0] === b.id); if (!x) continue;
-      usados.add(b.id);
-      if (b.visivel !== false) out.push([x[0], b.rotulo || x[1], b.icone || x[2], b.cor]);
+      // Quem tem a Intercessão vê "Intercessão" no lugar de "Meus cursos".
+      const troca = TEM_IC && b.id === "meus-cursos", bid = troca ? "intercessao" : b.id;
+      const x = base.find((y) => y[0] === bid); if (!x) continue;
+      usados.add(bid);
+      if (b.visivel !== false) out.push([x[0], troca ? x[1] : b.rotulo || x[1], troca ? x[2] : b.icone || x[2], b.cor]);
     }
     // Botão novo do app (ex.: Meus cursos) que o menu salvo ainda não tem: entra antes do Perfil.
     for (const x of base.filter((y) => !usados.has(y[0]))) { const ip = out.findIndex((y) => y[0] === "perfil"); if (ip >= 0 && x[0] !== "perfil") out.splice(ip, 0, x); else out.push(x); }
@@ -477,13 +484,130 @@ export function montar(raiz: HTMLElement) {
     if (!S.entrou && S.saiu) { document.body.classList.add("sem-nav"); app.innerHTML = telaSaiu(); return; }
     if (!S.entrou || (PREVIA && S.previaEntrada)) { document.body.classList.add("sem-nav"); app.innerHTML = telaEntrada(); return; }
     document.body.classList.remove("sem-nav");
-    const telas = { meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor, mcGrupo: telaMcGrupo, meuEspaco: telaMeuEspaco, meuCurso: telaMeuCurso, meuMod: telaMeuMod };
+    const telas = { intercessao: telaIntercessao, meus: telaMeus, novos: telaNovos, inicio: telaInicio, modulos: telaModulos, modulo: telaModulo, aula: telaAula, presentes: telaPresentes, categoria: telaCategoria, cursoPres: telaCursoPres, presente: telaPresente, opcao: telaOpcao, perfil: telaPerfil, jornada: telaJornada, leitor: telaLeitor, mcGrupo: telaMcGrupo, meuEspaco: telaMeuEspaco, meuCurso: telaMeuCurso, meuMod: telaMeuMod };
     if (!telas[S.tela]) S.tela = "inicio";
     const n = navAtual();
     app.innerHTML = `
       ${S.tela === "aula" || S.tela === "modulo" || S.tela === "presente" || S.tela === "opcao" || S.tela === "leitor" || S.tela === "cursoPres" ? "" : topoApp(n)}
       <main>${telas[S.tela]()}</main>
       ${S.tela === "leitor" ? "" : navBase(n)}`;
+  }
+
+  /* ---------- Intercessão Sagrada (0160) ----------
+     Veio do app separado do Santuário. Pedidos: intercessao_meus_pedidos (banco); criar: Edge `intercessao` (gera a oração);
+     encerrar: intercessao_encerrar. Quantos missionários já oram sai da agenda gravada no pedido (mesma regra do app antigo). */
+  const IC_MIS = [["Missionário Joseph", "joseph"], ["Missionário Alfredo", "alfredo"], ["Missionário Matteo", "matteo"], ["Missionário Gabriel", "gabriel"], ["Missionário Francesco", "francesco"]];
+  const icFoto = (n) => { const m = IC_MIS.find((x) => x[0] === n); return m ? `/intercessao/${m[1]}.jpg` : ""; };
+  const icAtivo = () => (IC.pedidos || []).find((p) => p.status === "Em Oração") || null;
+  const icOrando = (p, ref) => { const min = ((ref ? new Date(ref).getTime() : Date.now()) - new Date(p.inicio).getTime()) / 60000; return Math.min((p.agenda || []).filter((o) => min >= o).length, (p.guias || []).length); };
+  const icData = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "—");
+  const icNum = () => { const w = String(IC.wa || ""); const m = w.match(/wa\.me\/(\d+)/); return m ? m[1] : w.replace(/\D/g, ""); };
+  const icWa = (nm) => { const n = icNum(); if (!n) return ""; const t = `Olá! Sou ${(S.nome || "").trim() || "aluno do Santuário"}${nm ? ` e gostaria de falar com o ${nm}` : " e ainda não recebi a graça do meu pedido"}.`; return `https://wa.me/${n}?text=${encodeURIComponent(t)}`; };
+  async function icCarregar() {
+    const { data, error } = await supabase.rpc("intercessao_meus_pedidos");
+    IC.erroCarga = !!error; IC.pedidos = error ? IC.pedidos || [] : data || [];
+    if (S.tela === "intercessao") render();
+    clearInterval(IC.timer);
+    const a = icAtivo();
+    // Os missionários "começam" a orar ao longo do tempo: a tela se atualiza sozinha a cada minuto enquanto falta alguém.
+    if (a && icOrando(a) < a.guias.length) IC.timer = setInterval(() => { if (S.tela !== "intercessao" || !icAtivo()) { clearInterval(IC.timer); return; } if (document.visibilityState === "visible" && !IC.janela) render(); }, 60000);
+  }
+  async function icEnviar() {
+    const desejo = IC.desejo.trim();
+    IC.erro = !desejo ? "Escreva seu desejo ou pedido." : !IC.sel.length ? "Escolha pelo menos 1 missionário." : IC.dias === null ? "Escolha por quanto tempo vocês vão orar juntos." : "";
+    if (IC.erro) { render(); return; }
+    IC.enviando = true; render();
+    try {
+      const { error } = await supabase.functions.invoke("intercessao", { body: { desejo, guias: IC.sel, duracaoDias: IC.dias } });
+      if (error) {
+        let m = "Não foi possível enviar agora. Tente de novo.";
+        try { const j = await error.context.json(); if (j && j.mensagem) m = j.mensagem; } catch { /* */ }
+        IC.erro = m;
+      } else { IC.desejo = ""; IC.sel = []; IC.dias = null; IC.enviando = false; await icCarregar(); topo(); return; }
+    } catch { IC.erro = "Não foi possível enviar agora. Tente de novo."; }
+    IC.enviando = false; render();
+  }
+  async function icEncerrar(m) {
+    const a = icAtivo(); if (!a) return;
+    const bloq = m === "bloqueio";
+    if (!confirm(bloq ? "Isso vai encerrar seu pedido atual e abrir o WhatsApp para você falar com um missionário. Deseja continuar?" : "Tem certeza que deseja encerrar este pedido? Você poderá fazer um novo pedido em seguida.")) return;
+    const w = bloq && icWa("") ? window.open(icWa(""), "_blank") : null;
+    const { data, error } = await supabase.rpc("intercessao_encerrar", { p_id: a.id, p_motivo: bloq ? "bloqueio" : "graca" });
+    if (error || data !== true) { if (w) w.close(); IC.erro = "Não foi possível encerrar agora. Tente novamente."; render(); return; }
+    IC.erro = ""; await icCarregar(); topo();
+  }
+  function telaIntercessao() {
+    const ligar = icNum() ? `<button class="ic-ligar" data-a="ic-janela"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Falar com um missionário</button>` : "";
+    const ab = (v, t) => `<button role="tab" aria-selected="${IC.aba === v}" data-a="ic-aba" data-v="${v}">${t}</button>`;
+    let corpo;
+    if (IC.pedidos === null) corpo = `<p class="ic-carga">verificando seus pedidos…</p>`;
+    else if (IC.aba === "hist") corpo = icHistorico();
+    else { const a = icAtivo(); corpo = a ? icAtivoHtml(a) : icForm(); }
+    return `<div class="ic">
+      <header class="ic-cab"><span class="ic-vela">${ICONES.vela}</span><h1 class="serif">Santuário Sagrado</h1><p>Seus pedidos de oração, com os missionários orando por você.</p></header>
+      ${ligar}
+      <div class="ic-abas" role="tablist">${ab("atual", "Minha intercessão")}${ab("hist", "Meus desejos em oração")}</div>
+      ${corpo}
+    </div>${IC.janela ? icJanela() : ""}`;
+  }
+  function icForm() {
+    const n = IC.sel.length;
+    return `<div class="ic-form">
+      <label class="ic-rot" for="icDesejo">Seu desejo ou pedido</label>
+      <textarea id="icDesejo" maxlength="500" placeholder="O que você gostaria de pedir, agradecer ou entregar em oração?">${h(IC.desejo)}</textarea>
+      <p class="ic-rot">Quais missionários vão orar por você?</p>
+      <p class="ic-dica">Escolha até 3 missionários. <b>${n ? `${n} de 3 escolhido${n > 1 ? "s" : ""}.` : "Nenhum escolhido."}</b></p>
+      <div class="ic-mis">${IC_MIS.map(([nm]) => { const on = IC.sel.includes(nm); return `<button class="ic-m${on ? " on" : ""}" role="checkbox" aria-checked="${on}" data-a="ic-mis" data-v="${h(nm)}"><span class="ic-m-f"><img src="${icFoto(nm)}" alt="" loading="lazy" />${on ? `<i aria-hidden="true">✓</i>` : ""}</span><span class="ic-m-t">Missionário</span><b>${h(nm.replace("Missionário ", ""))}</b></button>`; }).join("")}</div>
+      <p class="ic-rot">Por quanto tempo vocês vão orar juntos?</p>
+      <div class="ic-dias">${[[30, "30", "dias"], [90, "90", "dias"], [0, "∞", "todos os dias"]].map(([v, nu, l]) => `<button class="${IC.dias === v ? "on" : ""}" aria-pressed="${IC.dias === v}" data-a="ic-dias" data-v="${v}"><b>${nu}</b><span>${l}</span></button>`).join("")}</div>
+      <button class="ic-enviar" data-a="ic-enviar" ${IC.enviando ? "disabled" : ""}>${IC.enviando ? "Acendendo a vela e preparando suas palavras…" : "Enviar meu pedido"}</button>
+      ${IC.erro ? `<p class="ic-erro" role="alert">${h(IC.erro)}</p>` : ""}
+    </div>`;
+  }
+  const icOracaoHtml = (p) => `${p.titulo ? `<h2 class="ic-tit serif">${h(p.titulo)}</h2>` : ""}${p.versiculo ? `<p class="ic-vers">${h(p.versiculo)}</p>` : ""}<p class="ic-oracao">${h(p.oracao || "")}</p>`;
+  function icAtivoHtml(p) {
+    const tot = p.guias.length, on = icOrando(p), nome1 = (S.nome || "").trim().split(" ")[0];
+    const aviso = on >= tot ? "Todos os missionários escolhidos estão orando por você." : on > 0 ? `${on} de ${tot} missionário(s) estão orando por você.` : `${nome1 ? nome1 + ", os" : "Os"} missionários que você escolheu vão começar a orar por você hoje.`;
+    const fim = p.duracao_dias ? new Date(new Date(p.inicio).getTime() + p.duracao_dias * 864e5) : null;
+    const prazo = p.duracao_dias ? `Intercessão de ${p.duracao_dias} dias, iniciada em ${icData(p.inicio)}. Previsão até ${icData(fim)}.` : `Intercessão todos os dias, iniciada em ${icData(p.inicio)}, sem data para terminar.`;
+    return `<section class="ic-card">
+      <p class="ic-sob">Pedido enviado</p>
+      <p class="ic-aviso">${h(aviso)}</p>
+      <p class="ic-cont"><span aria-hidden="true">🕯️</span> <b>${on}</b> de ${tot} missionário(s) já estão orando por você</p>
+      <div class="ic-orando">${p.guias.map((g, i) => `<div class="${i < on ? "on" : ""}"><img src="${icFoto(g)}" alt="" /><span>${h(g)}<em>${i < on ? "Orando por você" : "Vai começar em breve"}</em></span></div>`).join("")}</div>
+      <div class="ic-texto">${icOracaoHtml(p)}</div>
+      <div class="ic-inst"><p class="ic-sob">Agora, o que você deve fazer</p><p class="ic-nota">Enquanto os missionários se preparam para orar com você, você já pode iniciar a sua oração hoje mesmo.</p><ol>${(p.instrucoes || []).map((x) => `<li>${h(x)}</li>`).join("")}</ol></div>
+      <p class="ic-prazo">${h(prazo)}</p>
+      <button class="ic-graca" data-a="ic-encerrar" data-v="graca">Já recebi essa graça</button>
+      ${icNum() ? `<button class="ic-bloq" data-a="ic-encerrar" data-v="bloqueio">Ainda não recebi, acho que estou bloqueado(a). Falar com um missionário</button>` : ""}
+      ${IC.erro ? `<p class="ic-erro" role="alert">${h(IC.erro)}</p>` : ""}
+    </section>`;
+  }
+  function icHistorico() {
+    const l = IC.pedidos || [];
+    if (!l.length) return `<p class="ic-vazio">${IC.erroCarga ? "Não foi possível carregar seu histórico agora." : "Você ainda não fez nenhum pedido de intercessão."}</p>`;
+    return `<div class="ic-hist">${l.map((p) => {
+      const em = p.status === "Em Oração", ab = IC.aberto === p.id;
+      return `<article class="ic-item${ab ? " aberto" : ""}">
+        <button class="ic-item-cab" data-a="ic-abrir" data-v="${h(p.id)}" aria-expanded="${ab}"><span class="ic-desejo">“${h(p.desejo)}”</span>
+          <span class="ic-meta"><i class="${em ? "em" : "ok"}">${h(em ? "Em oração" : p.motivo || "Respondido")}</i><span>${icData(p.criado_em)}</span><span>${icOrando(p, p.encerrado_em)} de ${p.guias.length} missionário(s)</span></span></button>
+        ${ab ? `<div class="ic-item-det">
+          <p><b>Início da intercessão:</b> ${icData(p.inicio)}</p>
+          ${p.guias.length ? `<p><b>Missionários:</b> ${h(p.guias.join(", "))}</p>` : ""}
+          <p><b>Encerramento:</b> ${p.encerrado_em ? icData(p.encerrado_em) : "ainda em andamento"}</p>
+          ${p.motivo ? `<p><b>Motivo:</b> ${h(p.motivo)}</p>` : ""}
+          <div class="ic-texto">${icOracaoHtml(p)}</div>
+          ${(p.instrucoes || []).length ? `<ol>${p.instrucoes.map((x) => `<li>${h(x)}</li>`).join("")}</ol>` : ""}
+        </div>` : ""}
+      </article>`; }).join("")}</div>`;
+  }
+  function icJanela() {
+    return `<div class="ic-fundo" data-a="ic-fechar"><div class="ic-jan" role="dialog" aria-modal="true" aria-labelledby="icJanT" data-a="ic-nada">
+      <button class="ic-x" data-a="ic-fechar" aria-label="Fechar">×</button>
+      <h2 class="serif" id="icJanT">Missionários disponíveis</h2>
+      <p>Escolha com quem você quer falar. A conversa abre no seu WhatsApp.</p>
+      ${IC_MIS.map(([nm]) => `<div class="ic-jm"><img src="${icFoto(nm)}" alt="" /><span><b>${h(nm)}</b><em>Disponível</em></span><a class="ic-jl" href="${h(icWa(nm))}" target="_blank" rel="noopener">Falar</a></div>`).join("")}
+    </div></div>`;
   }
 
   function telaEntrada() {
@@ -1609,7 +1733,7 @@ export function montar(raiz: HTMLElement) {
     const ebook = ehEbook(curso);
     const freq = chaveCat(cat) === "Frequências";
     const tipo = (TIPO_CAT[chaveCat(cat)] || "conteúdo").toLowerCase();
-    const plural = ebook ? "Leitura" : freq ? p(curso.itens.length, "frequência", "frequências") : curso.itens.length ? p(curso.itens.length, tipo, tipo + "s") : "Será adicionado em breve";
+    const plural = IC_PROD && curso.id === IC_PROD ? "Pedidos de oração" : ebook ? "Leitura" : freq ? p(curso.itens.length, "frequência", "frequências") : curso.itens.length ? p(curso.itens.length, tipo, tipo + "s") : "Será adicionado em breve";
     const meta = `<p class="mc-meta"><span>${ebook ? ICONES.livro : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>`}${h(plural)}</span></p>`;
     if (!cursoLiberado(curso) && !(curso.ehCurso && PREVIA_PAINEL) && !VER_TUDO) {
       // Igual ao print: imagem embaçada com o cadeado nítido e "Em breve, só para você"; não abre.
@@ -2463,7 +2587,7 @@ export function montar(raiz: HTMLElement) {
     switch (a) {
       case "ir": if (d.v === "meus-cursos") { S.config = false; document.documentElement.classList.remove("trava-rolagem"); pararVideo(); S.perfilDe = null; S.meCurso = null; S.meVolta = "meuEspaco"; S.tela = "meuEspaco"; ME.aba = "cursos"; void carregarMeuEspaco(true); topo(); break; }
         S.meVolta = null; if (String(d.v).startsWith("aba:")) { S.aba = d.v.slice(4); d = { ...d, v: "presentes" }; } else if (d.v === "presentes" && S.tela !== "categoria" && S.tela !== "cursoPres") S.aba = null;
-        S.config = false; document.documentElement.classList.remove("trava-rolagem"); pararVideo(); if (S.tela !== d.v || d.v !== "perfil") S.perfilDe = null; S.tela = d.v; topo(); break;
+        S.config = false; document.documentElement.classList.remove("trava-rolagem"); pararVideo(); if (S.tela !== d.v || d.v !== "perfil") S.perfilDe = null; S.tela = d.v; if (d.v === "intercessao") { IC.erro = ""; void icCarregar(); } topo(); break;
       case "perfil-av": if (S.tela !== "perfil") { pararVideo(); S.perfilDe = { tela: S.tela, mod: S.mod, aula: S.aula, presente: S.presente, y: window.scrollY }; S.tela = "perfil"; topo(); } break;
       case "jornada": pararVideo(); if (S.tela !== "jornada") S.jornadaDe = { tela: S.tela, mod: S.mod, aula: S.aula, presente: S.presente, y: window.scrollY }; S.tela = "jornada"; topo(); break;
       case "voltar-jornada": case "voltar-perfil": {
@@ -2621,6 +2745,7 @@ export function montar(raiz: HTMLElement) {
       case "me-filc": ME.filC = d.v; break;
       case "mc-grupo": S.mcGrupo = d.v; S.tela = "mcGrupo"; scrollTo(0, 0); break;
       case "curso-pres": { const [ci, i] = d.v.split("-").map(Number); if (!CATS()[ci]?.cursos[i]) return;
+        if (IC_PROD && CATS()[ci].cursos[i].id === IC_PROD && TEM_IC) { pararVideo(); S.perfilDe = null; S.tela = "intercessao"; IC.erro = ""; void icCarregar(); topo(); break; }
         if (CATS()[ci].cursos[i].sub != null) { pararVideo(); S.perfilDe = null; S.cat = CATS()[ci].cursos[i].sub; S.tela = "categoria"; topo(); break; }
         if (!cursoLiberado(CATS()[ci].cursos[i])) { aviso(CATS()[ci].cursos[i].nome + ": libera em breve."); return; } pararVideo(); S.perfilDe = null; S.cursoPres = d.v; S.tela = "cursoPres"; topo(); break; }
       case "dest-fechado": aviso("Em breve, só para você."); return;
@@ -2708,13 +2833,23 @@ export function montar(raiz: HTMLElement) {
       case "sair-sim": {
         camada.innerHTML = ""; pararVideo();
         void api.sair().finally(() => {
-          S = ini(); S.carregando = false; S.saiu = true; D = null; ultimaTela = "";
+          S = ini(); S.carregando = false; S.saiu = true; D = null; ultimaTela = ""; TEM_IC = false; clearInterval(IC.timer); Object.assign(IC, { aba: "atual", pedidos: null, erro: "", sel: [], dias: null, desejo: "", enviando: false, aberto: null, janela: false });
           document.documentElement.classList.remove("trava-rolagem"); render();
           try { window.close(); } catch { /* o navegador não deixa */ }
         });
         return;
       }
       case "entrar-de-novo": S.saiu = false; break;
+      case "ic-aba": IC.aba = d.v === "hist" ? "hist" : "atual"; IC.erro = ""; if (IC.aba === "hist") void icCarregar(); break;
+      case "ic-mis": { const k = IC.sel.indexOf(d.v); IC.erro = "";
+        if (k >= 0) IC.sel.splice(k, 1); else if (IC.sel.length >= 3) IC.erro = "Você pode escolher até 3 missionários. Toque em um escolhido para trocar."; else IC.sel.push(d.v); break; }
+      case "ic-dias": IC.dias = +d.v; IC.erro = ""; break;
+      case "ic-enviar": void icEnviar(); return;
+      case "ic-encerrar": void icEncerrar(d.v); return;
+      case "ic-abrir": IC.aberto = IC.aberto === d.v ? null : d.v; break;
+      case "ic-janela": IC.janela = true; break;
+      case "ic-fechar": IC.janela = false; break;
+      case "ic-nada": return;
       case "notif-ativar": ativarNotif(); return;
       case "notif-depois": camada.innerHTML = ""; void api.adiarAvisoNotificacao().catch(() => {}); return;
       default: return;
@@ -2850,7 +2985,7 @@ export function montar(raiz: HTMLElement) {
   document.addEventListener("pointercancel", () => { arrastando = null; });
 
   document.addEventListener("submit", (e) => { const f = e.target.closest("form[data-f]"); if (!f || !raiz.contains(f)) return; e.preventDefault(); void enviar(f.dataset.f, f); });
-  document.addEventListener("input", (e) => { if (e.target.id === "txtCom") S.rascunho = e.target.value; });
+  document.addEventListener("input", (e) => { if (e.target.id === "txtCom") S.rascunho = e.target.value; if (e.target.id === "icDesejo") IC.desejo = e.target.value; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && camada.innerHTML) camada.innerHTML = ""; });
   // Saindo do app no meio da aula, a posição vai junto.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") gravarPosicao(true); });

@@ -113,6 +113,12 @@ configuração evita a próxima interrupção.
   foto em `equipe_removida`, e as funções de leitura usam isso. Aluno removido continua tendo
   os comentários apagados. `comentarios.autora_id` não tem mais FK.
 - Meu espaço (decisão do dono, 22/12/2026; 0159): botão "Meus cursos" sempre no Perfil (1º sem ordem salva) abre "Meu espaço" com abas Meus cursos (cards da mentoria, filtros Recentes/Em andamento/Concluídos/E-books, liberado há ≤7 dias e não começado = "Acabou de ser liberado" no topo; datas de `acessos`) ; todo curso (mentoria, combo, acervo, curso de categoria) aparece como CURSO (capa do curso, "Ver curso" + "Continuar de onde parei"); "Ver curso" abre a tela do curso (`meuCurso`: capa, progresso, Módulos) → módulo (`meuMod`) → aulas; e-book fica card próprio, e o Voltar sempre volta para Meus cursos; e Comentários (`meu_espaco_comentarios()`, com respostas e curtida da equipe). Sem aba Respostas.
+- Intercessão Sagrada (decisão do dono, 22/12/2026; 0160): o app do Santuário (antes separado, branch
+  `intersecao-sagrada` do APP-OFICIAL) virou a tela `intercessao` do app. Libera pelo produto
+  `configuracoes.produto_intercessao` ("Intercessão Sagrada", categoria A NOVA INTERCESSÃO SAGRADA) em `acessos`;
+  o banco decide com `tenho_intercessao()`. Quem tem vê "Intercessão" no menu de baixo no lugar de "Meus cursos".
+  Pedidos em `intercessao_pedidos` (ler: `intercessao_meus_pedidos()`, encerrar: `intercessao_encerrar()`); criar
+  pela Edge `intercessao` (gera a oração com a IA). WhatsApp dos missionários: `configuracoes.intercessao_whatsapp`.
 - Uma versão só do app (decisão do dono, 22/12/2026): todos veem a versão MENTORIA (`minha_versao()` sempre "mentoria", 0157); o botão "Versão geral" saiu de Configurações. A versão geral (0103, `configuracoes.versao_geral`) ficou guardada, sem uso.
 - Cores do modo escuro (decisão do dono, 05/12/2026): fundo do painel #101113; cards,
   tabelas e janelas #222227 (mais claros que o fundo); cabeçalho de tabela/realce #2a2a30;
