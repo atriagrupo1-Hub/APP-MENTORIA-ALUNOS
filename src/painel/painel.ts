@@ -367,11 +367,20 @@ type UltLib = { aula: string; titulo: string; mod: number | null; num: number | 
 const ULT_LIB = new Map<string, UltLib>();
 const NOME_APARELHO = { android: "Android", iphone: "iPhone" } as const;
 /** As linhas do acesso que vão na mensagem: link, login, código e, se houver, o vídeo do celular dela. */
-function linhasAcesso(link: string, login: string, codigo: string, aparelho?: "android" | "iphone" | "") {
-  let t = "Link do aplicativo: " + link + "\nLogin: " + login + "\nCódigo: " + codigo;
-  const vid = aparelho ? VIDEOS_ACESSO[aparelho] : undefined;
-  if (aparelho && vid) t += "\n\nVídeo de como instalar no " + NOME_APARELHO[aparelho] + ": " + supabase.storage.from("capas").getPublicUrl(vid).data.publicUrl;
-  return t;
+/** Mensagem de acesso do aluno (0163): um modelo só para todos, editável em "Copiar acesso" → "Editar modelo". */
+const MSG_ALUNO_PADRAO = "Olá, {primeiro_nome}! Aqui abaixo está o seu acesso ao aplicativo.\n\nLink do aplicativo: {link}\nLogin: {login}\nCódigo: {codigo}\n\n{video}\n\nQualquer dúvida, é só me chamar por aqui.";
+let msgAluno: string | null = null;
+async function carregarMsgAluno() {
+  const { data } = await supabase.from("configuracoes").select("mensagem_acesso_aluno").limit(1).maybeSingle();
+  msgAluno = (data?.mensagem_acesso_aluno as string | null) || null;
+}
+/** Troca as variáveis; a linha do {video} some quando não há vídeo do aparelho. */
+function preencherMsgAluno(modelo: string, v: { nome: string; login: string; codigo: string; link: string; aparelho?: "android" | "iphone" | "" }) {
+  const vid = v.aparelho ? VIDEOS_ACESSO[v.aparelho] : undefined;
+  const video = v.aparelho && vid ? "Vídeo de como instalar no " + NOME_APARELHO[v.aparelho] + ": " + supabase.storage.from("capas").getPublicUrl(vid).data.publicUrl : "";
+  const t = modelo.split("\n").filter((l) => !(l.includes("{video}") && !video && !l.replace("{video}", "").trim())).join("\n");
+  return t.replace(/\{primeiro_nome\}/g, v.nome.split(" ")[0]).replace(/\{nome\}/g, v.nome).replace(/\{login\}/g, v.login).replace(/\{codigo\}/g, v.codigo)
+    .replace(/\{link\}/g, v.link).replace(/\{video\}/g, video).replace(/\n{3,}/g, "\n\n").trim();
 }
 const linkDe = (id: string) => LINKS.aluna.get(id) || LINKS.geral || enderecoDaMentoria();
 async function carregarLinks(euP: Promise<Eu | null>) {
@@ -5017,6 +5026,9 @@ export function montar(app: HTMLElement) {
       });
       return;
     }
+    if (m.tipo === "aluno-msg-modelo") { void abrirModeloAluno(); return; }
+    if (m.tipo === "aluno-copiar") { const al = aluna(String(m.id || "")); if (al) void abrirAcessoAluno(al.id); return; }
+    if (m.tipo === "aluno-excluir") { const id = String(m.id || ""); if (aluna(id)) acao("remover-aluna", { id }, document.body, null); return; }
     if (m.tipo === "aluno-acesso") {
       const al = aluna(String(m.id || "")), sim = !!m.enviado;
       if (!al) return;
@@ -8450,6 +8462,82 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
   /* ---------- AÇÕES ---------- */
   const rpc = async (nome: string, args: Record<string, unknown>) => falhou(await supabase.rpc(nome, args)).data;
 
+  /* Janela "Acesso de <aluno>" (decisão do dono, 23/12/2026): igual à dos colaboradores. */
+  let acJan: { id: string; ver: "acesso" | "modelo"; texto: string; modelo: string; salvando?: boolean } | null = null;
+  const msgDoAluno = (al: Aluna, modelo = msgAluno || MSG_ALUNO_PADRAO) => preencherMsgAluno(modelo, { nome: al.nome, login: al.login, codigo: al.codigo, link: linkDe(al.id), aparelho: APARELHO.get(al.id) });
+  /** Botão "Editar mensagem" do topo da aba Alunos: edita o modelo sem escolher aluno (prévia com um exemplo). */
+  const ALUNO_EXEMPLO = { id: "", nome: "Maria Silva", login: "maria.silva", codigo: "1234", celular: "" } as Aluna;
+  async function abrirModeloAluno() {
+    if (msgAluno === null) await carregarMsgAluno().catch(() => undefined);
+    acJan = { id: "", ver: "modelo", texto: "", modelo: msgAluno || MSG_ALUNO_PADRAO };
+    acDesenhar();
+  }
+  async function abrirAcessoAluno(id: string) {
+    if (msgAluno === null) await carregarMsgAluno().catch(() => undefined);
+    const al = aluna(id); if (!al) return;
+    acJan = { id, ver: "acesso", texto: msgDoAluno(al), modelo: msgAluno || MSG_ALUNO_PADRAO };
+    acDesenhar();
+  }
+  function acDesenhar() {
+    let el = document.getElementById("alAcessoJan");
+    const al = acJan ? (acJan.id ? S.alunas.find((x) => x.id === acJan!.id) : ALUNO_EXEMPLO) : undefined;
+    if (!acJan || !al) { acJan = null; el?.remove(); return; }
+    if (!el) {
+      el = document.createElement("div"); el.id = "alAcessoJan"; document.body.appendChild(el);
+      el.addEventListener("click", acClique);
+      el.addEventListener("input", (e) => { const t = e.target as HTMLTextAreaElement; if (!acJan) return; if (t.dataset.acTexto !== undefined) acJan.texto = t.value; if (t.dataset.acModelo !== undefined) { acJan.modelo = t.value; const p = document.getElementById("acPrevia"); if (p) p.textContent = msgDoAluno(al, t.value); } });
+      el.addEventListener("keydown", (e) => { if (e.key === "Escape") { acJan = null; acDesenhar(); } });
+    }
+    const xis = `<button type="button" class="cx-x" data-ac="fechar" aria-label="Fechar">✕</button>`;
+    const caixa = (titulo: string, sub: string, corpo: string, pe: string) => `<div class="cx-fundo" data-ac="fundo"><div class="cx-jan" role="dialog" aria-modal="true" aria-label="${h(titulo)}"><header class="cx-jcab"><div><h2>${h(titulo)}</h2>${sub ? `<p>${h(sub)}</p>` : ""}</div>${xis}</header><div class="cx-jcorpo">${corpo}</div><footer class="cx-jpe">${pe}</footer></div></div>`;
+    const linha = (rot: string, v: string) => `<div class="cx-campo-c"><span class="cx-rot">${rot}</span><span class="cx-copia"><input class="campo" value="${h(v)}" readonly /><button type="button" class="cx-bt p" data-ac="copiar" data-v="${h(v)}">copiar</button></span></div>`;
+    if (acJan.ver === "acesso") {
+      const cel = (al.celular || "").replace(/\D/g, "");
+      el.innerHTML = caixa("Acesso de " + al.nome, "Mande para o aluno: ele entra pelo link com o login e o código.",
+        `${linha("Nome", al.nome)}<div class="cx-duas">${linha("Login", al.login)}${linha("Código", al.codigo)}</div>${linha("Link do aplicativo", linkDe(al.id))}
+        <div class="cx-msg-cab"><span class="cx-rot">Mensagem (pode editar)</span><button type="button" class="cx-link" data-ac="modelo">Editar modelo</button></div>
+        <textarea class="campo cx-texto" rows="11" data-ac-texto>${h(acJan.texto)}</textarea>
+        <p class="cx-nota">Dá para copiar de novo quando quiser: menu ⋮ do aluno → Copiar acesso.</p>`,
+        `<button type="button" class="cx-bt" data-ac="whats"${cel ? "" : ' title="Sem WhatsApp cadastrado: abre o WhatsApp para você escolher o contato."'}>Enviar pelo WhatsApp</button><button type="button" class="cx-bt ouro" data-ac="copiar-msg">Copiar acesso</button>`);
+    } else {
+      el.innerHTML = caixa("Editar mensagem de acesso", "Vale para todos os alunos.",
+        `<p class="cx-nota">É o texto do “Copiar acesso” e do “Enviar pelo WhatsApp”. Variáveis: <code>{nome}</code> <code>{primeiro_nome}</code> <code>{login}</code> <code>{codigo}</code> <code>{link}</code> <code>{video}</code> ({video} = vídeo de instalação do aparelho do aluno, quando houver)</p>
+        <textarea class="campo cx-texto" rows="10" data-ac-modelo>${h(acJan.modelo)}</textarea>
+        <div class="cx-msg-cab"><span class="cx-nota">Prévia com ${acJan.id ? h(primeiroNome(al.nome)) : "um exemplo"}:</span><button type="button" class="cx-link" data-ac="padrao">Voltar ao padrão</button></div>
+        <pre class="cx-previa" id="acPrevia">${h(msgDoAluno(al, acJan.modelo))}</pre>`,
+        `<button type="button" class="cx-bt" data-ac="voltar">Cancelar</button><button type="button" class="cx-bt ouro" data-ac="salvar"${acJan.salvando ? " disabled" : ""}>${acJan.salvando ? "Aguarde…" : "Salvar mensagem"}</button>`);
+    }
+    (el.querySelector(acJan.ver === "acesso" ? "[data-ac-texto]" : "[data-ac-modelo]") as HTMLElement | null)?.focus({ preventScroll: true });
+  }
+  function acClique(e: Event) {
+    const alvo = e.target as HTMLElement, b = alvo.closest("[data-ac]") as HTMLElement | null;
+    if (!b || !acJan) return;
+    const k = b.dataset.ac, al = acJan.id ? S.alunas.find((x) => x.id === acJan!.id) : ALUNO_EXEMPLO;
+    if (k === "fundo" && alvo !== b) return;
+    if (k === "fechar" || k === "fundo" || !al) { acJan = null; acDesenhar(); return; }
+    const copiar = (t: string, ok: string) => { if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(() => toast(ok), () => toast("Selecione o texto e copie.")); else toast("Selecione o texto e copie."); };
+    if (k === "copiar") { copiar(b.dataset.v || "", "Copiado."); return; }
+    if (k === "copiar-msg") { copiar(acJan.texto, "Acesso de " + primeiroNome(al.nome) + " copiado."); return; }
+    if (k === "whats") {
+      const cel = (al.celular || "").replace(/\D/g, "");
+      window.open((cel ? "https://wa.me/55" + cel : "https://wa.me/") + "?text=" + encodeURIComponent(acJan.texto), "_blank", "noopener");
+      void executar(async () => { await registrar(al.id, "Acesso enviado pelo WhatsApp"); });
+      return;
+    }
+    if (k === "modelo") { acJan.ver = "modelo"; acJan.modelo = msgAluno || MSG_ALUNO_PADRAO; acDesenhar(); return; }
+    if (k === "voltar") { if (!acJan.id) acJan = null; else acJan.ver = "acesso"; acDesenhar(); return; }
+    if (k === "padrao") { acJan.modelo = MSG_ALUNO_PADRAO; acDesenhar(); return; }
+    if (k === "salvar") {
+      const novo = acJan.modelo.trim();
+      acJan.salvando = true; acDesenhar();
+      void rpc("salvar_mensagem_acesso_aluno", { p_texto: novo === MSG_ALUNO_PADRAO ? "" : novo }).then(() => {
+        msgAluno = novo && novo !== MSG_ALUNO_PADRAO ? novo : null;
+        if (acJan && !acJan.id) acJan = null; else if (acJan) { acJan.salvando = false; acJan.ver = "acesso"; acJan.texto = msgDoAluno(al); }
+        toast("Mensagem salva para todos os alunos."); acDesenhar();
+      }, (err: unknown) => { if (acJan) acJan.salvando = false; acDesenhar(); toast(err instanceof Error ? err.message : "Não foi possível salvar."); });
+    }
+  }
+
   function acao(a: string, d: Record<string, string>, el: HTMLElement, alvo: EventTarget | null) {
     const al = d.id ? S.alunas.find((x) => x.id === d.id) : undefined;
     if (a !== "menu") ui.menu = null;
@@ -8665,19 +8753,13 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => toast("Link do painel, login e código de " + primeiroNome(e.nome) + " copiados."), falha); else falha();
         return;
       }
-      case "copiar-acesso": {
-        const txt = "Olá, " + primeiroNome(al!.nome) + "! Aqui abaixo está o seu acesso ao aplicativo.\n\n" + linhasAcesso(linkDe(al!.id), al!.login, al!.codigo, APARELHO.get(al!.id));
-        const ok = () => toast("Link, login e código de " + primeiroNome(al!.nome) + " copiados.");
-        const falha = () => toast("Login " + al!.login + " · código " + al!.codigo);
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, falha); else falha();
-        return;
-      }
+      case "copiar-acesso": { void abrirAcessoAluno(al!.id); return; }
       case "whatsapp": case "whatsapp-volta": {
         if (!al!.celular) { toast("Cadastre o WhatsApp dela em Editar dados."); return; }
         const nome = primeiroNome(al!.nome);
         const ult = al!.ultimaAula ? acharAula(al!.ultimaAula) : null;
         const msg = a === "whatsapp"
-          ? "Olá, " + nome + "! Aqui abaixo está o seu acesso ao aplicativo.\n\n" + linhasAcesso(linkDe(al!.id), al!.login, al!.codigo, APARELHO.get(al!.id)) + "\n\nQualquer dúvida, é só me chamar por aqui."
+          ? msgDoAluno(al!)
           : "Olá, " + nome + "! Sentimos sua falta na mentoria." + (ult ? " Sua próxima aula está esperando: " + ult.a.nome + "." : "") + "\n\nSe tiver qualquer dificuldade para entrar, me chame por aqui.";
         // Abre antes de qualquer espera: o navegador só deixa abrir janela no clique.
         window.open("https://wa.me/55" + al!.celular.replace(/\D/g, "") + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
@@ -8794,11 +8876,11 @@ ${ehCursoTeste(c) ? `<div class="cv-pub">${blocoPubCurso(c)}</div>` : `        <
         });
         return;
       case "remover-aluna":
-        confirmar({ titulo: "Remover " + al!.nome + "?", texto: "A ficha, as liberações e o cronograma dela são apagados. Não dá para desfazer.", palavra: "REMOVER", rotulo: "Remover aluna" }, async () => {
+        confirmar({ titulo: "Remover " + al!.nome + "?", texto: "A ficha, as liberações e o cronograma do aluno são apagados. Não dá para desfazer.", palavra: "REMOVER", rotulo: "Remover aluno" }, async () => {
           await rpc("remover_aluna", { p_aluna: al!.id });
-          await registrar(null, "Aluna removida: " + al!.nome);
+          await registrar(null, "Aluno removido: " + al!.nome);
           ui.sel = ui.sel.filter((x) => x !== al!.id); if (ui.tab === "ficha") ui.tab = "alunas";
-          return al!.nome + " foi removida.";
+          return al!.nome + " foi removido.";
         });
         break;
 
