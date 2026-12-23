@@ -1804,6 +1804,13 @@ export function montar(raiz: HTMLElement) {
       ${curso.itens.length ? `<div class="lista-aulas-mod${aberto ? " aberto" : ""}" id="lc-${key}"><div class="la-in">${curso.itens.map((t, j) => itemPresente(ci, i, j, curso, t, freq)).join("")}</div></div>` : ""}
     </div>`;
   }
+  /** Curso com vários módulos (ex.: Combo Frequências): a lista sai separada por módulo, com o título de cada um. */
+  function listaPorModulo(ci, i, curso, freq) {
+    const mods = (curso.mods || []).filter((m) => curso.itens.some((t) => t.mod === m.id));
+    if (mods.length < 2) return curso.itens.map((t, j) => itemPresente(ci, i, j, curso, t, freq)).join("");
+    return mods.map((m) => `<div class="mv-mod-cab"><span>${h(m.rot)}${m.num !== "" ? " " + h(String(m.num)) : ""}</span><b class="serif">${h(m.titulo)}</b></div>` +
+      curso.itens.map((t, j) => (t.mod === m.id ? itemPresente(ci, i, j, curso, t, freq) : "")).join("")).join("");
+  }
   function itemPresente(ci, i, j, curso, t, freq) {
     const livre = aulaAdmin(t.id);
     // E-book: cartão com a capa em pé, como no modelo ("Ver ebook").
@@ -1821,7 +1828,7 @@ export function montar(raiz: HTMLElement) {
     return `
         <button class="la-item${livre ? "" : " fechada"}" data-a="presente" data-v="${ci}-${i}-${j}">
           <span class="la-capa">${img(t.capa, "")}<span class="la-ic">${livre ? (feitaId(t.id) ? "✓" : "") : '<span class="cadeado"></span>'}</span></span>
-          <span class="la-info"><b>${t.rot ? h(t.rot) + (t.semNum ? "" : " " + (t.num || j + 1)) : h(curso.nome) + " · " + (j + 1)}</b><span>${h(t.titulo)}</span>${livre ? `<em>${feitaId(t.id) ? "Concluído" : "Disponível"}</em>` : `<span class="aviso-lib">${ICONES.cadeado}Libera em breve</span>`}</span>
+          <span class="la-info"><b>${t.rot ? h(t.rot) + (t.semNum ? "" : " " + (t.num || j + 1)) : (curso.mods || []).length > 1 ? "Aula " + (t.num || j + 1) : h(curso.nome) + " · " + (j + 1)}</b><span>${h(t.titulo)}</span>${livre ? `<em>${feitaId(t.id) ? "Concluído" : "Disponível"}</em>` : `<span class="aviso-lib">${ICONES.cadeado}Libera em breve</span>`}</span>
           ${livre ? `<span class="la-assistir" aria-hidden="true">${ICONES.play}${freq ? "Ouvir" : "Assistir"}</span>` : ""}
         </button>`;
   }
@@ -1916,7 +1923,7 @@ export function montar(raiz: HTMLElement) {
       </section>`}
       <section class="mv-aulas" aria-labelledby="h-cp">
         <div class="mv-aulas-topo"><h2 id="h-cp">${ebookC ? (curso.itens.length > 1 ? "E-books" : "E-book") : freq ? "Frequências " + h(deste) : mestres ? "Vídeos deste volume" : "Conteúdos " + h(deste)}</h2><span>${p(curso.itens.length, nomeTipo[0], nomeTipo[1])}</span></div>
-        <div class="mv-lista">${curso.itens.map((t, j) => itemPresente(ci, i, j, curso, t, freq)).join("") || `<div class="vazio">Aula será adicionada em breve.</div>`}</div>
+        <div class="mv-lista">${listaPorModulo(ci, i, curso, freq) || `<div class="vazio">Aula será adicionada em breve.</div>`}</div>
       </section>
       <div class="mv-entre">
         <button data-a="curso-pres" data-v="${ci}-${i - 1}" ${i === 0 ? "disabled" : ""}>${ICONES.chev_esq}${h(Un)} anterior</button>

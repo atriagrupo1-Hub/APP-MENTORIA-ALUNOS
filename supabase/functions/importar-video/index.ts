@@ -38,7 +38,8 @@ Deno.serve(async (req) => {
 
   const doUsuario = createClient(URL_SUPABASE, CHAVE_ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
   // Chamada de servidor (chave de serviço, que nunca vai ao navegador): usada para importar cursos inteiros.
-  const servico = (req.headers.get("Authorization") ?? "") === `Bearer ${CHAVE_SERVICO}`;
+  // (verify_jwt: o Supabase já conferiu a assinatura do token antes de chegar aqui; aqui só se lê o papel.)
+  const servico = (() => { try { return JSON.parse(atob((req.headers.get("Authorization") ?? "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role"; } catch { return false; } })();
   const { data: pode } = servico ? { data: true } : await doUsuario.rpc("pode", { p_acao: "cur_editar" });
   if (pode !== true) return resposta({ erro: "sem_permissao", mensagem: "Acesso bloqueado." }, 403);
   if (!TOKEN) return resposta({ erro: "sem_chave", mensagem: "O token da Cloudflare ainda não foi cadastrado no Supabase." }, 503);

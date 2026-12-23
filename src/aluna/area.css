@@ -244,6 +244,11 @@
   .mv-aulas-topo span { font-size: 13px; color: var(--ouro-claro); }
   .mv-lista { display: flex; flex-direction: column; gap: 0; border-bottom: 1px solid var(--linha); }
   .mv-lista .la-item:first-child { border-top: 0; }
+  .mv-mod-cab { display: flex; flex-direction: column; gap: 3px; padding: 22px 0 10px; border-top: 1px solid var(--linha); }
+  .mv-mod-cab:first-child { border-top: 0; padding-top: 6px; }
+  .mv-mod-cab span { font-size: .75rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--ouro); }
+  .mv-mod-cab b { font-size: 1.125rem; font-weight: 500; line-height: 1.3; }
+  .mv-mod-cab + .la-item { border-top: 0; }
   .mv-lista .la-item.atual .la-capa { border-color: var(--ouro); }
   .mv-lista .la-capa { flex-basis: 112px; }
   .mv-lista .la-item { padding: 10px 0; }
