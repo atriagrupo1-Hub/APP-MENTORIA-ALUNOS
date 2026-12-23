@@ -2528,7 +2528,8 @@ let alxTab="todos";
 // A aba Alunos usa exatamente a mesma tela da aba Alunos do produto (cards, abas, busca, status, ordem, filtros, tabela, seleção, páginas)
 const ALX_TODOS="__todos__";let alxIds=null;
 function alxDias(iso){if(!iso)return 999;return Math.max(0,Math.round((new Date(isoHoje()+"T12:00:00")-new Date(iso+"T12:00:00"))/864e5))}
-let alxVis=null;const alxF={per:"",mod:"",cur:"",st:"",eng:""};let alxOrd2="rec";
+// Ao abrir a aba Alunos: Modalidade Geral e Período Hoje (decisão do dono, 23/12/2026).
+let alxVis=null;const ALXF0={per:"0",mod:"geral",cur:"",st:"",eng:""},alxF=Object.assign({},ALXF0);let alxOrd2="rec";
 function alxSync(){const L=alunosDe[ALX_TODOS];if(NPE||!L||!alxVis)return;const ficam=new Set(L.map(x=>x.id));let mudou=false;
   ALX=ALX.filter(a=>{if(alxVis.has(a.id)&&!ficam.has(a.id)){mudou=true;return false}return true});
   L.forEach(x=>{const a=ALX.find(y=>y.id===x.id);if(a&&a.st!==x.st){a.st=x.st;mudou=true}});if(mudou)salvarAlx()}
@@ -2554,16 +2555,16 @@ function desenharAlx(){const el=document.getElementById("alxPag");if(!el)return;
   ppNome=ALX_TODOS;const d={nome:ALX_TODOS,tipo:"",mod:0,aul:0,alu:ALX.length};
   alunosDe[ALX_TODOS]=todos;let h=ppAlunos(d);alunosDe[ALX_TODOS]=vis;alxVis=new Set(vis.map(x=>x.id));
   const ini=h.indexOf('<div class="cm-fil">'),fim=h.indexOf('<div class="al-tab">');
-  const sel=(id,ic,rot,ops,v)=>'<label class="alx-f'+(v?" on":"")+'">'+ppI(ic)+'<select id="'+id+'" aria-label="'+rot+'"><option value="">'+rot+'</option>'+ops.map(([k,t])=>'<option value="'+esc(k)+'"'+(v===k?" selected":"")+'>'+esc(t)+'</option>').join("")+'</select><svg class="alx-fs" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></label>';
+  const sel=(id,ic,rot,ops,v,vazio)=>'<label class="alx-f'+(v?" on":"")+'">'+ppI(ic)+'<select id="'+id+'" aria-label="'+rot+'">'+(vazio===false?"":'<option value="">'+(vazio||rot)+'</option>')+ops.map(([k,t])=>'<option value="'+esc(k)+'"'+(v===k?" selected":"")+'>'+esc(t)+'</option>').join("")+'</select><svg class="alx-fs" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></label>';
   const barra='<div class="alx-fbar"><label class="alx-fq">'+ppI('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>')+'<input type="search" id="alxQ" placeholder="Buscar por nome, e-mail, telefone ou matrícula…" value="'+esc(alxQ)+'" autocomplete="off"></label>'+
     sel("alxFMod",'<path d="M2.5 9.5L12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.5c3.3 2.2 7.7 2.2 11 0v-4.5"/>',"Modalidade",[["mentoria","Mentoria"],["geral","Geral"]],alxF.mod)+
-    sel("alxFPer",'<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',"Período",[["0","Hoje"],["7","Últimos 7 dias"],["30","Últimos 30 dias"],["90","Últimos 90 dias"],["365","Último ano"]],alxF.per)+
+    sel("alxFPer",'<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',"Período",[["0","Hoje"],["7","Últimos 7 dias"],["30","Últimos 30 dias"],["90","Últimos 90 dias"],["365","Último ano"],["","Todo o período"]],alxF.per,false)+
     sel("alxFCur",'<path d="M12 3.5l8.5 4.5L12 12.5 3.5 8z"/><path d="M3.5 12L12 16.5 20.5 12"/><path d="M3.5 16L12 20.5 20.5 16"/>',"Produto/Curso",PRODS.map(x=>[x.nome,x.nome]),alxF.cur)+
-    sel("alxFSt",'<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l2.5 2.5M14 9l2 2"/>',"Status de acesso",[["ativos","Ativos"],["bloq","Bloqueados"],["desat","Desativados"]],alxF.st)+
+    sel("alxFSt",'<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l2.5 2.5M14 9l2 2"/>',"Status de acesso",[["ativos","Ativos"],["bloq","Bloqueados"],["desat","Desativados"]],alxF.st,"Todos")+
     '<label class="alx-f alx-ford">'+ppI('<path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/>')+'<select id="alxFOrd" aria-label="Ordenar">'+[["rec","Mais recentes"],["ant","Mais antigos"],["az","Nome (A–Z)"],["za","Nome (Z–A)"],["ult","Último acesso"],["eng","Mais engajados"]].map(([k,t])=>'<option value="'+k+'"'+(alxOrd2===k?" selected":"")+'>'+t+'</option>').join("")+'</select><svg class="alx-fs" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></label>'+
     sel("alxFEng",'<path d="M5 20v-5M10 20v-9M15 20V7M20 20V4"/>',"Engajamento",[["alto","Alto"],["medio","Médio"],["baixo","Baixo"]],alxF.eng)+
     '<button type="button" class="alx-funil'+(alxNM()?" on":"")+'" data-alxmais="1" aria-label="Mais filtros" title="Mais filtros">'+ppI('<path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/>')+(alxNM()?'<i>'+alxNM()+'</i>':'')+'</button>'+
-    (Object.values(alxF).some(Boolean)||alxQ||alxNM()?'<button type="button" class="alx-fl" data-alxlimpa="1">Limpar filtros</button>':'')+'</div>';
+    (Object.keys(alxF).some(k=>alxF[k]!==ALXF0[k])||alxQ||alxNM()?'<button type="button" class="alx-fl" data-alxlimpa="1">Limpar filtros</button>':'')+'</div>';
   if(ini>=0&&fim>ini)h=h.slice(0,ini)+barra+alxTabela2();
   el.innerHTML='<div class="pp-painel alx-pn">'+h+'</div>'}
 // Tabela da aba Alunos: as mesmas informações de antes (Aluno, Modalidade, Produtos, Último acesso, Engajamento, WhatsApp, Ver detalhes, ⋮)
@@ -2876,7 +2877,7 @@ function cxSalvar(msg,ex){
   cx.fim={titulo:ex?(qtos===1?"Aluno adicionado com sucesso":"Alunos adicionados com sucesso"):"Aluno cadastrado com sucesso",sub:"",dados:[["Curso",cs.join(", ")||"—"],...nomes.flatMap(x=>[["Aluno",x.nome],["Celular",celFmt(x.cel)||"—"],["Data de cadastro",dataBR(x.ent)]])],msg};cx.yIni=0;desenharCx()}
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(NPE&&b.dataset.alac&&b.dataset.alac.startsWith("ver:")){const a=(alunosDe[ppNome]||[]).find(x=>x.i===+b.dataset.alac.split(":")[1]);if(a&&a.id)npAvisar({tipo:"ficha",id:a.id});return}
-  if(b.dataset.alxlimpa){alxQ="";for(const k in alxF)alxF[k]="";alxM=alxM0();alPag=1;desenharAlx();return}
+  if(b.dataset.alxlimpa){alxQ="";Object.assign(alxF,ALXF0);alxM=alxM0();alPag=1;desenharAlx();return}
   if(b.dataset.cxabrir!==undefined){abrirCad(b.dataset.cxabrir||"");return}
   if(b.dataset.alxac){fecharMenuC();const[k,id]=b.dataset.alxac.split(":"),a=ALX.find(x=>x.id===id);if(!a)return;
     if(k==="ver"){toast(a.nome+" · login "+a.login+" · código "+a.cod+" · acesso até "+dataBR(a.val));return}
