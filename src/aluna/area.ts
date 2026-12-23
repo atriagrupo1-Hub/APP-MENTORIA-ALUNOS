@@ -27,6 +27,8 @@ export function montar(raiz: HTMLElement) {
   let VER_TUDO = false;
   // Intercessão Sagrada (0160): o banco diz se o aluno tem (tenho_intercessao); o produto vem de configuracoes.
   let TEM_IC = false, IC_PROD = null;
+  // Sem a mentoria (0164): "Bênçãos Ilimitadas" fica oculta (sem Módulos e sem o bloco do Início). Na dúvida, mostra (trancado).
+  let TEM_MENT = true;
   const IC = { aba: "atual", pedidos: null, erroCarga: false, erro: "", sel: [], dias: null, desejo: "", enviando: false, aberto: null, janela: false, wa: "", timer: 0 };
   // Tela de entrada configurada no painel (0156): lida sem sessão; vazio = o visual de sempre.
   let ENT = {};
@@ -184,6 +186,7 @@ export function montar(raiz: HTMLElement) {
     const [perfil, cat, libs, abert, prodLib, inicio] = await Promise.all([api.meuPerfil(), pCat, api.minhasAulas(), api.minhasAberturas().catch(() => new Map()), pProd, pVersao.then((v) => api.dadosDoInicio(v === "geral")).catch(() => null)]);
     GERAL = (await pVersao) === "geral";
     if (perfil?.id) { try { const r = await supabase.rpc("ver_tudo", { p_aluna: perfil.id }); VER_TUDO = r.data === true; } catch { VER_TUDO = false; } }
+    try { const r = await supabase.rpc("tenho_mentoria"); TEM_MENT = r.error ? true : r.data !== false; } catch { TEM_MENT = true; }
     try { const [t, c] = await Promise.all([supabase.rpc("tenho_intercessao"), supabase.from("configuracoes").select("produto_intercessao, intercessao_whatsapp").maybeSingle()]); TEM_IC = t.data === true; IC_PROD = (c.data && c.data.produto_intercessao) || null; IC.wa = (c.data && c.data.intercessao_whatsapp) || ""; } catch { TEM_IC = false; }
     // A versão geral pode ter a sua própria aparência (Configurações → Versão geral → Aparência).
     if (GERAL && inicio && inicio.aparencia) { APAR_GERAL = true; APAR = inicio.aparencia; aplicarAparencia(APAR, (c) => api.urlDaCapa(c) || ""); }
@@ -193,7 +196,7 @@ export function montar(raiz: HTMLElement) {
     const catOculta = new Set(cat.categorias.filter((c) => c.publicado === false).map((c) => c.id));
     const jornadaOculta = (() => { const pj = cat.produtos.find((x) => x.id === jornada); return !!(pj && catOculta.has(pj.categoriaId)); })();
     const mods = cat.modulos
-      .filter((m) => !GERAL && !jornadaOculta && (jornada ? m.produtoId === jornada : true))
+      .filter((m) => !GERAL && !jornadaOculta && TEM_MENT && (jornada ? m.produtoId === jornada : true))
       .sort((a, b) => a.ordem - b.ordem || a.numero - b.numero)
       .map((m, k) => {
         const vivo = cat.aoVivo[m.id];
@@ -418,7 +421,7 @@ export function montar(raiz: HTMLElement) {
     }
     // Botão novo do app (ex.: Meus cursos) que o menu salvo ainda não tem: entra antes do Perfil.
     for (const x of base.filter((y) => !usados.has(y[0]))) { const ip = out.findIndex((y) => y[0] === "perfil"); if (ip >= 0 && x[0] !== "perfil") out.splice(ip, 0, x); else out.push(x); }
-    return out;
+    return TEM_MENT ? out : out.filter((y) => y[0] !== "modulos");
   };
   const icNav = (id, ic) => ICONES[ic] || ICONES[id] || ICONES.presentes;
   function navBase(n) {
@@ -1150,11 +1153,11 @@ export function montar(raiz: HTMLElement) {
       </section>
       ${bannerInicio()}
       ${menuCentral()}
-      <section class="mt-bloco" aria-labelledby="h-cont-rot">
+      ${MODS().length ? `<section class="mt-bloco" aria-labelledby="h-cont-rot">
         ${cabMentoria}
         <p class="pa-rot mt-passo" id="h-cont-rot">Continue de onde parou</p>
         ${heroi}
-      </section>
+      </section>` : ""}
       ${versNo("depois")}
       ${divisorIni()}
       ${cardsExtra}
@@ -1768,13 +1771,14 @@ export function montar(raiz: HTMLElement) {
       const tp = tipoDoCurso({ nome: cat }, curso);
       const cls = { mestres: "mestres", freq: "pres", video: "doc" }[tp];
       const ic = { mestres: ICONE_DESTAQUE.estrela, freq: ICONE_DESTAQUE.som, video: ICONE_DESTAQUE.video }[tp];
-      const chama = "Em breve, só para você";
+      // Intercessão sem acesso (decisão do dono, 23/12/2026): só o cadeado, sem "Em breve".
+      const chama = IC_PROD && curso.id === IC_PROD ? "" : "Em breve, só para você";
       return `
     <section class="ex-card ex-banner pres-banner-card pres-fech ${cls}" aria-labelledby="h-cur-${key}">
       <button class="pres-fech-alvo" data-a="curso-pres" data-v="${key}" aria-label="${h(curso.nome)}. Bloqueado, ainda não liberado.">
         <span class="pres-fech-area" aria-hidden="true">
           <span class="ex-img ex-img-banner cat-fech-fosco">${img(curso.capa, "")}</span>
-          <span class="cat-fech-veu"><span class="cat-fech-cad">${ICONES.cadeado}</span><span class="cat-fech-chama">${h(chama)}</span></span>
+          <span class="cat-fech-veu"><span class="cat-fech-cad">${ICONES.cadeado}</span>${chama ? `<span class="cat-fech-chama">${h(chama)}</span>` : ""}</span>
         </span>
         <span class="ex-info">
           <span class="ex-rot">${ic}${h(cat)}</span>
@@ -2786,7 +2790,7 @@ export function montar(raiz: HTMLElement) {
       case "curso-pres": { const [ci, i] = d.v.split("-").map(Number); if (!CATS()[ci]?.cursos[i]) return;
         if (IC_PROD && CATS()[ci].cursos[i].id === IC_PROD && TEM_IC) { pararVideo(); S.perfilDe = null; S.tela = "intercessao"; IC.erro = ""; void icCarregar(); topo(); break; }
         if (CATS()[ci].cursos[i].sub != null) { pararVideo(); S.perfilDe = null; S.cat = CATS()[ci].cursos[i].sub; S.tela = "categoria"; topo(); break; }
-        if (!cursoLiberado(CATS()[ci].cursos[i])) { aviso(CATS()[ci].cursos[i].nome + ": libera em breve."); return; } pararVideo(); S.perfilDe = null; S.cursoPres = d.v; S.tela = "cursoPres"; topo(); break; }
+        if (!cursoLiberado(CATS()[ci].cursos[i])) { const cx = CATS()[ci].cursos[i]; aviso(cx.nome + (IC_PROD && cx.id === IC_PROD ? ": bloqueado." : ": libera em breve.")); return; } pararVideo(); S.perfilDe = null; S.cursoPres = d.v; S.tela = "cursoPres"; topo(); break; }
       case "dest-fechado": aviso("Em breve, só para você."); return;
       case "ig-busca": abrirBuscaIg(); return;
       case "ig-slide": { const tr = app.querySelector("[data-ig-trilho]"); if (tr) tr.scrollTo({ left: +d.v * tr.clientWidth, behavior: "smooth" }); return; }
