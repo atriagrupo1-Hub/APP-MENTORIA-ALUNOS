@@ -122,6 +122,8 @@ type Aluna = {
   concessoes: { escopo: string; alvo: string; em: string; abre: string }[]; concluidas: number; nota: number; nComentarios: number;
   /** Quando foi cadastrada (data e hora), para a lista sair na ordem em que entraram. */
   criadaEm: string;
+  /** 0162: quando a equipe marcou "Enviado" na coluna Acesso (vazio = Enviar acesso). */
+  acessoEnviado?: string;
   feitas: Set<string>;
   notas: Nota[]; contatos: Contato[];
 };
@@ -493,7 +495,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
     supabase.from("contatos_aluna").select("id, aluna_id, resultado, observacao, autor_nome, quando").order("quando"),
     supabase.from("sugestoes").select("id, texto, autor_id, autor_nome, quando").order("quando", { ascending: false }),
     supabase.from("historico_acoes").select("id, aluna_id, autor_id, autor_nome, quando, texto, ref_tipo, ref_id, contexto").order("quando", { ascending: false }).limit(1000),
-    supabase.from("profiles").select("id, criada_em").eq("papel", "aluna"),
+    supabase.from("profiles").select("id, criada_em, acesso_enviado_em").eq("papel", "aluna"),
     Promise.resolve(null), // as fotos chegam depois (carregarFotos), para a tela abrir antes
     supabase.from("configuracoes").select("marca_titulo, marca_sub, frase_retorno, inicio_saudacao, exibir_destaques, produto_jornada, inicio_banner, inicio_banner_imagem, inicio_banner_video, inicio_estilo, modulos_titulo, modulos_titulo_estilo, modulos_progresso, modulos_layout, modulos_tamanho, modulos_formato, cursos_rotulo, cursos_botao, presentes_titulo, presentes_titulo_estilo, presentes_layout, presentes_estilo, perfil_titulo, perfil_saudacao, perfil_imagem, perfil_texto, perfil_layout, perfil_botoes, menu_central, menu_botoes, menu_estilo, menu_cores, menu_tamanho, vers_exibir, vers_estilo, vers_posicao, vers_referencia, vers_fundo, vers_fonte, vers_tamanho, vers_cores, vers_titulo, aparencia, notif, novidades_ativas, capa_guia, inicio_divisor, marca_tipo, marca_logo, topo_saudacao, topo_estilo, inicio_comece, estilo_aula, estilo_inicio, estilo_perfil, estilo_notif, versao_geral").maybeSingle(),
     supabase.from("versiculos").select("id, texto, referencia, visivel").order("ordem").order("criado_em"),
@@ -508,6 +510,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
   // Rodada 2 (0043). Se alguma leitura destas falhar, o painel abre do mesmo jeito, sem ela.
   const [eng, feitas, notas, contatosAl, sugs, hist, cadastro, , cfgIni, versos, dests, vivos, catsAbaR, catItensR, ajudasR, sessR] = await ondaB;
   const criadaEm = new Map<string, string>(((cadastro.data ?? []) as Array<{ id: string; criada_em: string }>).map((x) => [x.id, x.criada_em]));
+  const enviado = new Map<string, string>(((cadastro.data ?? []) as Array<{ id: string; acesso_enviado_em: string | null }>).map((x) => [x.id, x.acesso_enviado_em ?? ""]));
   for (const r of [cats, prods, mods, aulas, extras, alunas, acessos, crono, coms]) falhou(r);
 
   const video = new Map<string, string>();
@@ -572,7 +575,7 @@ async function lerTudoBanco(quem: Eu | Promise<Eu | null>): Promise<Dados> {
     bloqueada: a.status === "bloqueada", liberadas: Number(a.aulas_liberadas ?? 0),
     acesso: { cursos: [], modulos: [], aulas: [] }, datas: {}, cronograma: {},
     ultimoAcesso: "", ultimaAula: "", concluidas: 0, nota: 0, nComentarios: 0,
-    criadaEm: criadaEm.get(String(a.id)) ?? "",
+    criadaEm: criadaEm.get(String(a.id)) ?? "", acessoEnviado: enviado.get(String(a.id)) ?? "",
     feitas: new Set<string>(), notas: [], contatos: [], concessoes: [],
   }));
   const porId = new Map(listaAlunas.map((a) => [a.id, a]));
@@ -4717,7 +4720,7 @@ export function montar(app: HTMLElement) {
     // Todos os alunos (aba Alunos e "Aluno existente"): cursos pelo nome, modalidade, último acesso e engajamento
     const cursosDe = new Map<string, Set<string>>();
     for (const c of S.cursos) for (const x of alunasDoCurso(c)) { let st = cursosDe.get(x.a.id); if (!st) cursosDe.set(x.a.id, st = new Set()); st.add(c.nome); }
-    const todos = S.alunas.map((a) => ({ id: a.id, nome: a.nome, login: a.login, email: a.email || "", cel: a.celular || "", cod: a.codigo || "", ent: (a.entrada || "").slice(0, 10), val: (a.validade || "").slice(0, 10), apar: APARELHO.get(a.id) || "", st: a.bloqueada ? "bloq" : vencida(a) ? "desat" : "ativos", cursos: [...(cursosDe.get(a.id) || [])], tipo: daMentoria(a) ? "mentoria" : "geral", ult: (a.ultimoAcesso || "").slice(0, 10), eng: a.nota || 0,
+    const todos = S.alunas.map((a) => ({ id: a.id, nome: a.nome, login: a.login, email: a.email || "", cel: a.celular || "", cod: a.codigo || "", ent: (a.entrada || "").slice(0, 10), val: (a.validade || "").slice(0, 10), apar: APARELHO.get(a.id) || "", st: a.bloqueada ? "bloq" : vencida(a) ? "desat" : "ativos", cursos: [...(cursosDe.get(a.id) || [])], tipo: daMentoria(a) ? "mentoria" : "geral", env: a.acessoEnviado ? a.acessoEnviado.slice(0, 10) : "", ult: (a.ultimoAcesso || "").slice(0, 10), eng: a.nota || 0,
       // As mesmas informações da lista de antes
       foto: S.fotos[a.id] || "", cadBR: br(cadastroDe(a)), ultTxt: ultimoAcessoTxt(a), niv: nivel(a)[2], nota: a.nota || 0, etq: ETQ.get(a.id) || [],
       prods: (() => { const libs = new Set(aulasDaLiberacao(a)); return S.cursos.filter((c) => c.modulos.some((m) => m.aulas.some((x) => libs.has(x.id)))).map((c) => c.nome); })(),
@@ -5011,6 +5014,16 @@ export function montar(app: HTMLElement) {
         await rpc("moderar_comentario", { p_comentario: k.id, p_status: st });
         if (st === "removido") for (const rid of k.respIds ?? []) await rpc("moderar_comentario", { p_comentario: rid, p_status: "removido" });
         await registrar(k.autoraId || null, (a === "aprovar" ? "Aprovou" : a === "ocultar" ? "Ocultou" : a === "apagar" ? "Apagou" : "Mostrou de novo") + " um comentário de " + k.autora, ["comentario", k.id, ctxAula(k.aula)]);
+      });
+      return;
+    }
+    if (m.tipo === "aluno-acesso") {
+      const al = aluna(String(m.id || "")), sim = !!m.enviado;
+      if (!al) return;
+      npExec(async () => {
+        await rpc("marcar_acesso_enviado", { p_aluna: al.id, p_enviado: sim });
+        al.acessoEnviado = sim ? new Date().toISOString() : "";
+        await registrar(al.id, sim ? "Acesso marcado como enviado" : "Acesso voltou para Enviar acesso");
       });
       return;
     }

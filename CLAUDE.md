@@ -119,6 +119,7 @@ configuração evita a próxima interrupção.
   o banco decide com `tenho_intercessao()`. Quem tem vê "Intercessão" no menu de baixo no lugar de "Meus cursos".
   Pedidos em `intercessao_pedidos` (ler: `intercessao_meus_pedidos()`, encerrar: `intercessao_encerrar()`); criar
   pela Edge `intercessao` (gera a oração com a IA). WhatsApp dos missionários: `configuracoes.intercessao_whatsapp`.
+- Aba Alunos (decisão do dono, 23/12/2026; 0162): abre em Geral + Todo o período + status Todos. Coluna "Acesso": Enviar acesso (amarelo) → Enviado (`profiles.acesso_enviado_em`, `marcar_acesso_enviado()`); voltar pede confirmação; filtro Acesso (Enviar acesso/Enviados). Quem já era aluno em 23/12 ficou Enviado; aluno novo entra em Enviar acesso.
 - Uma versão só do app (decisão do dono, 22/12/2026): todos veem a versão MENTORIA (`minha_versao()` sempre "mentoria", 0157); o botão "Versão geral" saiu de Configurações. A versão geral (0103, `configuracoes.versao_geral`) ficou guardada, sem uso.
 - Cores do modo escuro (decisão do dono, 05/12/2026): fundo do painel #101113; cards,
   tabelas e janelas #222227 (mais claros que o fundo); cabeçalho de tabela/realce #2a2a30;
