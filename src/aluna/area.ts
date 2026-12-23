@@ -222,7 +222,7 @@ export function montar(raiz: HTMLElement) {
           id: k.id, nome: k.titulo, icone: k.icone || "", cor: k.cor || "", catAbaId: k.id, estilo: limparEstilo(k.estilo), descricao: k.descricao || "", ehCurso: false, cardEstilo: null, cardRotulo: "", cardBotao: "", capa: fotoOuSite(k.capaPath || ""), conteudos: [],
           liberadoDireto: !k.bloqueadaGeral, bloq: k.bloqueadaGeral, itens: [], vazia: !c.produtos.some((x) => x.catAbaId === k.id && x.id !== jornada && x.publicado !== false),
         }) : ({
-          id: x.id, nome: x.titulo, icone: x.catIcone || "", cor: x.catCor || "", catAbaId: x.catAbaId || "", estilo: limparEstilo(x.catEstilo), descricao: x.descricao || "", ehCurso: ehCursoDeVerdade(x), cardEstilo: limparEstilo(x.cardEstilo), cardRotulo: x.cardRotulo || "", cardBotao: x.cardBotao || "", capa: fotoOuSite(x.capaPath || ""), conteudos: x.conteudos || [],
+          id: x.id, nome: x.titulo, icone: x.catIcone || "", cor: x.catCor || "", catAbaId: x.catAbaId || "", estilo: limparEstilo(x.catEstilo), descricao: x.descricao || "", ehCurso: ehCursoDeVerdade(x), cardEstilo: limparEstilo(x.cardEstilo), cardAp: x.cardAp && typeof x.cardAp === "object" ? x.cardAp : null, cardRotulo: x.cardRotulo || "", cardBotao: x.cardBotao || "", capa: fotoOuSite(x.capaPath || ""), conteudos: x.conteudos || [],
           mods: x.modulos.slice().sort((a, b) => a.ordem - b.ordem).map((m) => ({ id: m.id, num: m.semNumero ? "" : m.numero ?? "", rot: (m.rotulo || "").trim() || "Módulo", titulo: m.titulo || "", intro: m.intro || "", capa: fotoOuSite(m.capaHorizontalPath || m.capaPath || ""), botao: m.botaoTexto || "" })),
           liberadoDireto: prodLib.has(x.id),
           itens: x.modulos.slice().sort((a, b) => a.ordem - b.ordem).flatMap((m) => m.aulas.filter((a) => a.publicado !== false).sort((a, b) => a.ordem - b.ordem)).map((a) => ({ id: a.id, mod: a.moduloId, bloq: !!a.bloqueadoGeral, criado: a.criadoEm || "", rot: a.rotulo && a.rotulo !== "Aula" ? a.rotulo : "", num: a.numero, semNum: !!a.semNumero, titulo: a.titulo, texto: a.texto || "", exercicio: a.exercicio || "", capa: fotoOuSite(a.capaPath), ...ebookDe(a) })),
@@ -1003,6 +1003,31 @@ export function montar(raiz: HTMLElement) {
    * Menu central (Experiência do aluno → Menu central, 0158): a fileira de atalhos do Início,
    * entre o versículo e "Sua mentoria". Sem configuração: "Tudo" + as categorias dos Presentes.
    */
+  /** Aparência do card salva no editor de produto (0161): textos (fonte, tamanho, peso, cor, alinhamento, maiúsculas) e visual (card e botão). */
+  function cssCardAp(ap, raiz, sel) {
+    if (!ap || typeof ap !== "object") return "";
+    const cor = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || "") ? c : ""), n = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
+    const sombra = (v) => { if (!v.sh) return ""; const c = cor(v.shc) || "#000000", o = n(v.sho, 0, 100) / 100, rr = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16); return `box-shadow:${n(v.shx, -60, 60)}px ${n(v.shy, -60, 60)}px ${n(v.shb, 0, 120)}px rgba(${rr},${g},${b},${o}) !important;`; };
+    let css = ""; const fontes = [];
+    for (const [k, e] of Object.entries(ap.est || {})) {
+      if (!sel[k] || !e) continue; let d = "";
+      if (e.f && /^[\w \-]{2,40}$/.test(e.f)) { d += `font-family:"${e.f}",sans-serif !important;`; fontes.push(e.f); }
+      if (e.t) d += `font-size:${n(e.t, 8, 60)}px !important;`;
+      if (e.p && /^[1-9]00$/.test(String(e.p))) d += `font-weight:${e.p} !important;`;
+      if (cor(e.c)) d += `color:${cor(e.c)} !important;`;
+      if (["left", "center", "right"].includes(e.a)) d += `text-align:${e.a} !important;`;
+      if (typeof e.m === "boolean") d += `text-transform:${e.m ? "uppercase" : "none"} !important;`;
+      if (e.i) d += "font-style:italic !important;";
+      if (e.sh && cor(e.shc)) { const c = cor(e.shc), o = n(e.sho, 0, 100) / 100; d += `text-shadow:0 1px ${n(e.shb, 0, 40)}px rgba(${parseInt(c.slice(1, 3), 16)},${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${o}) !important;`; }
+      if (d) css += `${raiz} ${sel[k]}{${d}}`;
+    }
+    const v = ap.vis || {};
+    if (v.card) { const c = v.card; css += `${raiz}{${cor(c.fundo) ? `background:${cor(c.fundo)} !important;` : ""}${cor(c.borda) ? `border:${n(c.esp, 0, 8)}px solid ${cor(c.borda)} !important;` : ""}${c.raio != null ? `border-radius:${n(c.raio, 0, 60)}px !important;overflow:hidden;` : ""}${sombra(c)}}`; }
+    if (v.botao && sel.bt) { const c = v.botao; css += `${raiz} ${sel.bt}{${cor(c.fundo) ? `background:${cor(c.fundo)} !important;` : ""}${cor(c.borda) ? `border:${n(c.esp, 0, 8)}px solid ${cor(c.borda)} !important;` : ""}${c.raio != null ? `border-radius:${n(c.raio, 0, 60)}px !important;` : ""}${c.largura === "texto" ? "width:auto !important;align-self:flex-start;" : c.largura ? "width:100% !important;" : ""}${sombra(c)}}`;
+      if (c.icone === false) css += `${raiz} ${sel.bt} svg:first-child{display:none !important}`; }
+    if (fontes.length) { try { carregarFontes([...new Set(fontes)]); } catch { /* */ } }
+    return css;
+  }
   /** O que um item do Menu central abre: categoria, curso ou aula (o mesmo que o aluno teria nas outras telas). */
   function alvoMC(idS, cats) {
     cats = cats || PRESENTES_TODOS().filter((x) => x.curso.catAbaId);
@@ -1779,7 +1804,7 @@ export function montar(raiz: HTMLElement) {
       const cssProprio = curso.cardEstilo ? cssDaTela([{ k: "card", tipo: "card", sel: sc("") }, { k: "botao", tipo: "botao", sel: sc(" .cur-bt") }, { k: "rot", tipo: "texto", sel: sc(" .cur-rot") }, { k: "titulo", tipo: "texto", sel: sc(" .cur-tit") }, { k: "desc", tipo: "texto", sel: sc(" .cur-desc") }, { k: "botaotx", tipo: "texto", sel: sc(" .cur-bt b") + "," + sc(" .cur-bt svg") + "," + sc(" .cur-bt i") }], curso.cardEstilo) : "";
       const feitos = curso.itens.filter((x) => feitaId(x.id)).length, pct = curso.itens.length ? Math.round((feitos / curso.itens.length) * 100) : 0;
       return `
-    ${cssProprio ? `<style>${cssProprio}</style>` : ""}<article class="cur-card" data-cid="${curso.id}" style="--mc:${COR}">
+    ${cssProprio ? `<style>${cssProprio}</style>` : ""}${curso.cardAp ? `<style>${cssCardAp(curso.cardAp, `.cur-card[data-cid="${curso.id}"]`, { rot: ".cur-rot", nome: ".cur-tit", desc: ".cur-desc", bt: ".cur-bt" })}</style>` : ""}<article class="cur-card" data-cid="${curso.id}" style="--mc:${COR}">
       <button class="cur-capa" data-a="curso-pres" data-v="${key}" aria-label="Abrir ${h(curso.nome)}">${img(curso.capa, "")}</button>
       <div class="cur-info">
         ${rot ? `<p class="cur-rot">${curso.itens.length && curso.itens.every((x) => (MIDIA.get(x.id) || {}).tipo === "pdf") ? "" : `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.3v5.4l4.6-2.7z"/></svg>`}${h(rot)}</p>` : ""}
@@ -2277,7 +2302,8 @@ export function montar(raiz: HTMLElement) {
       const chave = men ? "mentoria" : y.tipo === "combo" ? "s:" + y.sub : "c:" + y.x.ci + "-" + y.x.i;
       const ver = `data-a="me-curso" data-v="${h(chave)}"`, cont = continuarDe(y), tx = textosMe(y);
       const desc = men ? jr.descricao || "" : cu.descricao || "";
-      return `<section class="ex-card ex-banner mh-card me-card" aria-label="${h(y.nome)}">${selo}
+      const apCss = cu && cu.cardAp ? cssCardAp(cu.cardAp, `.me-card[data-cid="${cu.id}"]`, { rot: ".ex-rot", nome: "h2", desc: ".ex-desc", bt: ".ex-botao" }) : "";
+      return `${apCss ? `<style>${apCss}</style>` : ""}<section class="ex-card ex-banner mh-card me-card"${cu ? ` data-cid="${h(cu.id)}"` : ""} aria-label="${h(y.nome)}">${selo}
           <button class="ex-img ex-img-banner" ${ver} aria-label="Ver o curso ${h(y.nome)}">${img(capa, y.nome)}</button>
           <div class="ex-info">
             <p class="ex-rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>${h(rot)}</p>

@@ -1847,3 +1847,7 @@ html[data-tema="claro"] .ic-abas button[aria-selected="true"], html[data-tema="c
 html[data-tema="claro"] .ic-m.on, html[data-tema="claro"] .ic-dias button.on { background: #fbf6ea; }
 html[data-tema="claro"] .ic-form textarea { background: #fff; border-color: #d9d4ca; }
 html[data-tema="claro"] .ic-jan { background: #fff; border-color: #e5e0d6; }
+/* Sem progresso na tela (decisão do dono, 22/12/2026): o aluno não vê barra nem porcentagem do próprio avanço. */
+html body :is(.mc-prog, .cur-prog, .mv-prog, .me-barra, .me-prog-t, .me-prog > p, .me-est, .mp-visto, .jn-resumo, .jn-prog, .heroi .barra, .barra-progresso) { display: none; }
+html body .me-prog { padding: 0; background: none; border: 0; }
+html body .me-prog .me-cont { margin-top: 0; }
